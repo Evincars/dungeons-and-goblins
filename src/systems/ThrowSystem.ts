@@ -5,24 +5,26 @@ import { IMPROVISED_DAMAGE, IMPROVISED_RANGE_FEET, THROWABLES, isThrowableId } f
 import type { ThrowableDef, ThrowableId, ThrownKind } from '../rules/Throwables';
 import type { AttackProfile } from '../rules/Combat';
 import type { DamageType } from '../rules/DamageTypes';
-import { plus, rollDice } from '../rules/Dice';
+import { plus } from '../rules/Dice';
 import { feetToPx } from '../rules/Scale';
 import { weaponRule } from '../rules/Equipment';
 import { characterSheet, weaponAttack } from '../rules/CharacterSheet';
 import { setDownItem } from '../entities/LootFactory';
 import { strike } from './Strike';
 import { hitMob } from './Hits';
-import { recordEvent } from './CombatLogSystem';
 import { CLOSE_QUARTERS_PX } from '../rules/CloseQuarters';
 import { ATTACK_PERIOD } from '../entities/WeaponStats';
 import { nearby, Sense } from '../ai/perception/spatial';
 import { MAX_MOB_RADIUS } from '../entities/MobFactory';
 import { playVfx } from '../render/VfxPlayer';
+import { POTION_VFX } from '../render/SpellVfx';
+import { SPELL_IMPACTS } from '../audio/SoundBank';
+import { applyPotion, harms } from './Potions';
 import { sound } from '../audio/SoundPlayer';
 import { isBackingOff } from '../ai/execution/skirmish';
 import { targetFor } from './EnemyRangedSystem';
 import { burn, isDown, setAlight, spreadSurface } from './Surfaces';
-import { logHeal, logLine } from './RollLogSystem';
+import { logLine } from './RollLogSystem';
 import { bodySave } from './BodySaves';
 import { text } from '../core/texts';
 
@@ -31,9 +33,11 @@ import { text } from '../core/texts';
  * then, at a hero it sees on their screen, beyond arm's reach and within the flask's range — where most heroes stand
  * together. The flask flies in an arc (`thrown`) and bursts where it lands: Alchemist's Fire splashes everyone near with
  * fire (a Dexterity save, or they burn) and leaves the floor burning; the Grease Bottle leaves slick grease (systems/Surfaces.ts).
- * A hero throws anything out of the bag (the inventory's Throw, aimed in the world: game/ThrowAim.ts): a flask splashes as an
- * enemy's does, a potion of healing heals every creature its splash wets (a foe too), and anything else strikes the foe it
- * lands on (D&D's improvised weapon, 1d4 + STR; a dagger or a javelin as its own table says) and lies where it fell.
+ * A hero throws anything out of the bag (the inventory's Throw or Use, or a flask or potion on the quick bar, aimed in the
+ * world: game/ThrowAim.ts): a flask splashes as an enemy's does (acid, poison and holy water their damage on a failed save,
+ * holy water only to undead and fiends), a potion does to every creature its splash wets what drinking it does (healing a
+ * foe too; systems/Potions.ts), and anything else strikes the foe it lands on (D&D's improvised weapon, 1d4 + STR; a dagger
+ * or a javelin as its own table says) and lies where it fell.
  * The host's work alone; guests see the flask fly in the world it sends.
  */
 
@@ -54,8 +58,6 @@ const THROWN_ICON = 12;
 export const OBJECT_HIT_RADIUS = 12;
 /** An improvised weapon flies this far (feet) before its throw has disadvantage. */
 const IMPROVISED_NORMAL_FEET = 20;
-/** A healing potion's glow plays this far above the feet of whoever it heals. */
-const HEAL_LIFT = 8;
 
 const carriers = world.with('position', 'velocity', 'mobType', 'mobThrowable', 'health', 'ai');
 type Carrier = (typeof carriers)['entities'][number];
@@ -175,9 +177,9 @@ function fly(flask: Flask): void {
 /** A save against the flask's splash, shown over the head of whoever rolls it (systems/BodySaves.ts). */
 const dodges = (body: Entity, def: ThrowableDef): boolean => def.save !== null && bodySave(body, def.save, def.dc);
 
-/** One body in the splash of liquid fire: a save, or it takes the fire and burns on. */
+/** One body in the splash of a flask: a save, or it takes the damage (fire burns on); holy water harms only undead and fiends. */
 function splash(body: Entity, def: ThrowableDef, owner: number): void {
-  if (dodges(body, def)) return;
+  if (!harms(def, body) || dodges(body, def)) return;
   if (def.damage) burn(body, owner, def.damage, def.damageType);
   if (def.burnTicks > 0) setAlight(body, owner, def.burnTicks);
 }
@@ -190,31 +192,27 @@ function splashed(x: number, y: number, radius: number, act: (body: Entity) => v
   }
 }
 
-/**
- * A healing potion mends a body (drunk, or wet by its splash): up to its full health, with the healing light, the number
- * over its head and a line in the combat log. Returns how much it healed.
- */
-export function quaff(body: Entity, def: ThrowableDef): number {
-  const h = body.health;
-  if (!def.heal || !h || !body.position || h.current <= 0) return 0;
-  const healed = Math.min(h.max - h.current, Math.max(1, rollDice(def.heal)));
-  h.current += healed;
-  playVfx('prayer-of-healing', body.position.x, body.position.y, HEAL_LIFT);
-  logHeal(body, healed);
-  recordEvent(body, 'regain', { item: def.name, amount: healed });
-  return healed;
+/** A potion bursts where it landed: its glass and liquid, and on every creature it wets what drinking it does. */
+function splashPotion(def: ThrowableDef, x: number, y: number): void {
+  const art = POTION_VFX[def.id].splash;
+  if (art) playVfx(art, x, y);
+  sound.playSound('cast_healing_word', x, y);
+  splashed(x, y, def.radius, (body) => applyPotion(body, def));
 }
 
-/** The flask bursts where it landed: its particles, its splash (fire hurts and sets alight, a potion heals), and what it leaves on the floor. */
+/**
+ * The flask bursts where it landed: its particles, its splash (fire hurts and sets alight, acid and poison and holy water
+ * hurt; a potion does what drinking it does), and what it leaves on the floor.
+ */
 export function land(item: ThrowableId, x: number, y: number, owner: number): void {
   const def = THROWABLES[item];
-  if (def.heal) {
-    sound.playSound('cast_healing_word', x, y);
-    splashed(x, y, def.radius, (body) => quaff(body, def));
+  if (def.effect) {
+    splashPotion(def, x, y);
     return;
   }
-  playVfx(def.surface === 'fire' ? 'alchemists-fire' : 'grease-splash', x, y);
-  sound.playSound(def.surface === 'fire' ? 'impact_fire' : 'impact_dark', x, y);
+  const art = POTION_VFX[def.id].splash;
+  if (art) playVfx(art, x, y);
+  sound.playSound(def.damage ? SPELL_IMPACTS[def.damageType] : 'impact_dark', x, y);
   if (def.damage || def.burnTicks > 0) splashed(x, y, def.radius, (body) => splash(body, def, owner));
   if (def.surface) spreadSurface(def.surface, x, y, def.radius, owner, def.surfaceTicks, def.surfaceDc);
 }

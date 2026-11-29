@@ -48,7 +48,7 @@ export function isStatName(value: unknown): value is StatName {
   return STAT_NAMES.some((stat) => stat === value);
 }
 
-export const ITEM_TYPES = ['weapon', 'shield', 'helmet', 'armor', 'boots', 'ring', 'medal', 'consumable'] as const;
+export const ITEM_TYPES = ['weapon', 'shield', 'helmet', 'armor', 'boots', 'ring', 'medal', 'consumable', 'scroll'] as const;
 export type ItemType = (typeof ITEM_TYPES)[number];
 
 export function isItemType(value: unknown): value is ItemType {
@@ -79,13 +79,18 @@ export type InventoryItem = {
    * (doubled on a critical), and fire sets the one struck alight for a couple of rounds (systems/WeaponHits.ts).
    */
   extraDamage?: { count: number; sides: DieSides; type: DamageType };
+  /**
+   * A poison put on a weapon (the inventory's Coat weapon, src/data/throwables.json `coat`): every hit of it deals the poison's
+   * damage more, for the ticks left (they run down while it is worn, systems/Potions.ts).
+   */
+  coating?: { kind: ThrowableId; ticks: number };
 };
 
 /** A square of the bag: an item, or empty (the bag keeps items where they were put). */
 export type BagSquare = InventoryItem | null;
 
 /** How a line of the roll log reads: a hit, a miss, a natural 20 or 1, or the damage dealt. */
-export const ROLL_TONES = ['hit', 'miss', 'crit', 'fumble', 'damage', 'heal', 'gold'] as const;
+export const ROLL_TONES = ['hit', 'miss', 'crit', 'fumble', 'damage', 'heal', 'gold', 'potion'] as const;
 export type RollTone = (typeof ROLL_TONES)[number];
 
 export function isRollTone(value: unknown): value is RollTone {
@@ -431,8 +436,13 @@ export type Entity = {
    * Prone is the foe's own mark (`status.prone`); a disarmed foe fights barehanded (`mobWeapon`).
    */
   weaponMarks?: WeaponMarks;
-  /** Hit points the hero loses before their own (Rally's temporary hit points). */
+  /** Hit points the hero loses before their own (Rally's temporary hit points, an Elixir of Heroism's). */
   tempHealth?: number;
+  /**
+   * What potions drunk do to a hero (systems/Potions.ts): the ticks left of a Potion of Speed's haste (twice the speed, +2 Armor
+   * Class), and the elixir at work until the next long rest ('' for none; one at a time, the newest taking the place of the last).
+   */
+  potion?: { haste: number; elixir: ThrowableId | '' };
   /**
    * What a hero's maneuvers or spells have done to a foe, as ticks left of each: tripped, frightened, goaded (disadvantage
    * against anyone but `by`, the entity id of whoever did it), distracted (the next attacker of someone else has advantage)
@@ -641,8 +651,11 @@ export type Entity = {
     keyAim: { x: number; y: number } | null;
     /** The quick-bar square last picked (its key, or a click): the spell right click and the cast key cast. */
     spellSlot: number;
-    /** One-tick commands raised by key presses; `swap` trades the 1st and 2nd weapon. */
-    intents: { use: boolean; attack: boolean; cast: boolean; inventoryOpen: boolean; swap: boolean };
+    /**
+     * One-tick commands raised by key presses; `swap` trades the 1st and 2nd weapon; `tap`: the quick-bar key that cast was only
+     * tapped, not held (a potion there is drunk, not thrown).
+     */
+    intents: { use: boolean; attack: boolean; cast: boolean; inventoryOpen: boolean; swap: boolean; tap: boolean };
   };
   /** Breadcrumbs of where this player walked, for enemies to follow. */
   trail?: Trail;
@@ -970,7 +983,7 @@ export type PlayerInput = NonNullable<Entity['playerInput']>;
 export type Intents = PlayerInput['intents'];
 
 export function noIntents(): Intents {
-  return { use: false, attack: false, cast: false, inventoryOpen: false, swap: false };
+  return { use: false, attack: false, cast: false, inventoryOpen: false, swap: false, tap: false };
 }
 
 /** Lets go of every key and button, e.g. for a remote player whose input stopped arriving. */

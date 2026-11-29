@@ -742,5 +742,131 @@
     "item": "Jug of Water",
     "url": "https://bg3.wiki/w/images/1/1b/Jug_of_Water_Unfaded.png",
     "file": "grenades/Jug of Water.png"
+  },
+  {
+    "category": "coatings",
+    "item": "Arsonist's Oil",
+    "url": "https://bg3.wiki/w/images/d/de/Coat_Arsonist%27s_Oil_Unfaded_Icon.png",
+    "file": "coatings/Arsonist's Oil.png"
+  },
+  {
+    "category": "coatings",
+    "item": "Assassin's Blood",
+    "url": "https://bg3.wiki/w/images/e/e3/COAT_Assassin%27s_Blood_Unfaded_Icon.png",
+    "file": "coatings/Assassin's Blood.png"
+  },
+  {
+    "category": "coatings",
+    "item": "Basic Poison",
+    "url": "https://bg3.wiki/w/images/0/0f/COAT_Basic_Poison_Unfaded_Icon.png",
+    "file": "coatings/Basic Poison.png"
+  },
+  {
+    "category": "coatings",
+    "item": "Crawler Mucus",
+    "url": "https://bg3.wiki/w/images/8/83/COAT_Crawler_Mucus_Unfaded_Icon.png",
+    "file": "coatings/Crawler Mucus.png"
+  },
+  {
+    "category": "coatings",
+    "item": "Diluted Oil of Sharpness",
+    "url": "https://bg3.wiki/w/images/0/06/COAT_Diluted_Oil_of_Sharpness_Unfaded_Icon.png",
+    "file": "coatings/Diluted Oil of Sharpness.png"
+  },
+  {
+    "category": "coatings",
+    "item": "Drow Poison",
+    "url": "https://bg3.wiki/w/images/8/8a/COAT_Drow_Poison_Unfaded_Icon.png",
+    "file": "coatings/Drow Poison.png"
+  },
+  {
+    "category": "coatings",
+    "item": "Karabasan's Gift",
+    "url": "https://bg3.wiki/w/images/1/1b/COAT_Karabasan%27s_Gift_Unfaded_Icon.png",
+    "file": "coatings/Karabasan's Gift.png"
+  },
+  {
+    "category": "coatings",
+    "item": "Malice",
+    "url": "https://bg3.wiki/w/images/9/93/COAT_Malice_Unfaded_Icon.png",
+    "file": "coatings/Malice.png"
+  },
+  {
+    "category": "coatings",
+    "item": "Oil of Accuracy",
+    "url": "https://bg3.wiki/w/images/5/52/COAT_Oil_of_Accuracy_Unfaded_Icon.png",
+    "file": "coatings/Oil of Accuracy.png"
+  },
+  {
+    "category": "coatings",
+    "item": "Oil of Bane",
+    "url": "https://bg3.wiki/w/images/4/4c/COAT_Oil_of_Bane_Unfaded_Icon.png",
+    "file": "coatings/Oil of Bane.png"
+  },
+  {
+    "category": "coatings",
+    "item": "Oil of Combustion",
+    "url": "https://bg3.wiki/w/images/5/57/COAT_Oil_of_Combustion_Unfaded_Icon.png",
+    "file": "coatings/Oil of Combustion.png"
+  },
+  {
+    "category": "coatings",
+    "item": "Oil of Diminution",
+    "url": "https://bg3.wiki/w/images/6/6f/COAT_Oil_of_Diminution_Unfaded_Icon.png",
+    "file": "coatings/Oil of Diminution.png"
+  },
+  {
+    "category": "coatings",
+    "item": "Oil of Freezing",
+    "url": "https://bg3.wiki/w/images/f/f5/COAT_Oil_of_Freezing_Unfaded_Icon.png",
+    "file": "coatings/Oil of Freezing.png"
+  },
+  {
+    "category": "coatings",
+    "item": "Oil of Sharpness",
+    "url": "https://bg3.wiki/w/images/f/fa/COAT_Oil_of_Sharpness_Unfaded_Icon.png",
+    "file": "coatings/Oil of Sharpness.png"
+  },
+  {
+    "category": "coatings",
+    "item": "Purple Worm Toxin",
+    "url": "https://bg3.wiki/w/images/d/d0/COAT_Purple_Worm_Toxin_Unfaded_Icon.png",
+    "file": "coatings/Purple Worm Toxin.png"
+  },
+  {
+    "category": "coatings",
+    "item": "Serpent Fang Toxin",
+    "url": "https://bg3.wiki/w/images/5/5b/COAT_Serpent_Fang_Toxin_Unfaded_Icon.png",
+    "file": "coatings/Serpent Fang Toxin.png"
+  },
+  {
+    "category": "coatings",
+    "item": "Simple Toxin",
+    "url": "https://bg3.wiki/w/images/c/c5/COAT_Simple_Toxin_Unfaded_Icon.png",
+    "file": "coatings/Simple Toxin.png"
+  },
+  {
+    "category": "coatings",
+    "item": "Thisobald's Brewed-Up Bellyglummer",
+    "url": "https://bg3.wiki/w/images/0/0a/COAT_Thisobald%27s_Brewed-Up_Bellyglummer_Unfaded_Icon.png",
+    "file": "coatings/Thisobald's Brewed-Up Bellyglummer.png"
+  },
+  {
+    "category": "coatings",
+    "item": "Wyvern Poison",
+    "url": "https://bg3.wiki/w/images/2/2a/COAT_Wyvern_Poison_Unfaded_Icon.png",
+    "file": "coatings/Wyvern Poison.png"
+  },
+  {
+    "category": "coatings",
+    "item": "Wyvern Toxin",
+    "url": "https://bg3.wiki/w/images/3/36/COAT_Wyvern_Toxin_Unfaded_Icon.png",
+    "file": "coatings/Wyvern Toxin.png"
+  },
+  {
+    "category": "coatings",
+    "item": "Holy Water",
+    "url": "https://bg3.wiki/w/images/c/c1/GRN_Holy_Water_Unfaded_Icon.png",
+    "file": "coatings/Holy Water.png"
   }
 ]

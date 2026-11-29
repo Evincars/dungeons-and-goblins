@@ -1,10 +1,13 @@
 import { q, isActivePlayer, isPlayer } from '../world';
-import { THROWABLES, isThrowableId } from '../rules/Throwables';
-import { quaff, throwItem } from '../systems/ThrowSystem';
+import { THROWABLES, bindingItemId, coats, drinkable, isThrowableId, itemBinding } from '../rules/Throwables';
+import type { ThrowableId } from '../rules/Throwables';
+import { bindingScrollId, isScrollSpell, scrollBinding } from '../rules/Scrolls';
+import { throwItem } from '../systems/ThrowSystem';
+import { applyPotion, coat } from '../systems/Potions';
 import { heroHeld } from '../systems/SpellHolds';
 import { bindingActionId, weaponsWithAction } from '../rules/WeaponActions';
 import type { WeaponActionId } from '../rules/WeaponActions';
-import type { BagSquare, EquipSlot, Entity, InventoryItem, Player, PlayerSlot } from '../world';
+import type { BagSquare, EquipSlot, Entity, InventoryItem, ItemType, Player, PlayerSlot } from '../world';
 import { sound } from '../audio/SoundPlayer';
 import { coop } from '../network/CoopSession';
 import type { GuestCommand, ItemSquare } from '../network/protocol';
@@ -32,10 +35,10 @@ import type { FeatId } from '../rules/Feats';
 import { passiveFeats } from '../rules/Build';
 import { heroClass, weaponProficient } from '../rules/Classes';
 import { chooseDeparture } from '../systems/ExitSystem';
-import { characterSheet } from '../rules/CharacterSheet';
+import { carryCapacity, characterSheet } from '../rules/CharacterSheet';
 import { endMageArmour } from '../systems/LastingSpells';
+import { queueScroll } from '../systems/SpellSystem';
 import { needsBothHands, strengthNeeded, strongEnough } from '../rules/Equipment';
-import { MAX_CARRY_KG as CARRY_KG } from '../rules/Encumbrance';
 import { validVariant } from '../rules/SpellVariants';
 import type { SpellVariant } from '../rules/SpellVariants';
 
@@ -60,9 +63,7 @@ export type Loadout = { inventory: BagSquare[]; equipped: Partial<Record<EquipSl
 /** A square of the inventory screen: one in the bag's grid, or an equipment slot. */
 export type ItemPlace = ItemSquare;
 
-/** Kilograms a player can carry, bag and worn gear together, without strain (past 80 % of it they slow, rules/Encumbrance.ts). */
-export const MAX_CARRY_KG = CARRY_KG;
-/** A hero can strain under up to this share of that (115 kg); anything more and they are overloaded. */
+/** A hero can strain under up to this share of what their STR lets them carry (rules/Encumbrance.ts); anything more and they are overloaded. */
 const OVERLOAD_SHARE = 1.15;
 
 /** The items in a bag, without its empty squares. */
@@ -85,7 +86,7 @@ export function carriedWeight(player: Pick<Player, 'inventory' | 'equipped'>): n
 /** Why an item can't go in the bag (no free square, or the hero would be overloaded); null when it can. */
 export function bagRefusal(player: Player, item: InventoryItem): TextId | null {
   if (freeSquare(player.inventory ?? []) < 0) return 'roll.bag_full';
-  return carriedWeight(player) + (item.weight ?? 0) > MAX_CARRY_KG * OVERLOAD_SHARE ? 'roll.overloaded' : null;
+  return carriedWeight(player) + (item.weight ?? 0) > carryCapacity(player) * OVERLOAD_SHARE ? 'roll.overloaded' : null;
 }
 
 /** Puts an item in the first empty square, if there is one and it isn't too heavy to carry; returns whether it went in. */
@@ -138,27 +139,123 @@ function handsFree(player: Player): boolean {
   return isActivePlayer(player) && !heroHeld(player) && (player.attackCooldown ?? 0) <= 0;
 }
 
+/** Drinking takes a moment: the hero's arm is busy this long (ticks) after, so one press drinks one potion. */
+const DRINK_PAUSE = 30;
+
+/** The item on a square of the hero's bag (or worn), if any. */
+function itemOn(player: Player, place: ItemPlace): InventoryItem | undefined {
+  return itemAt({ inventory: player.inventory ?? [], equipped: player.equipped ?? {} }, place);
+}
+
+/** The first square of the bag holding an item of this type and kind (a flask's or potion's id, a scroll's spell), or null. */
+export function firstOfKind(player: Pick<Player, 'inventory'>, type: ItemType, kind: string): ItemPlace | null {
+  const bag = player.inventory ?? [];
+  for (let i = 0; i < bag.length; i++) if (bag[i]?.type === type && bag[i]?.kind === kind) return { bag: i };
+  return null;
+}
+
+/** How many items of this type and kind the bag holds (a quick-bar square's count). */
+export function countOfKind(inventory: readonly BagSquare[] | undefined, type: ItemType, kind: string): number {
+  if (!inventory) return 0;
+  let count = 0;
+  for (const item of inventory) if (item?.type === type && item.kind === kind) count++;
+  return count;
+}
+
+/** The quick-bar binding that uses an item of this sort (a flask's or potion's `item:`, a scroll's `scroll:`), if it has one. */
+export function bindingOfItem(item: Pick<InventoryItem, 'type' | 'kind'>): string | null {
+  if (item.type === 'scroll' && isScrollSpell(item.kind)) return scrollBinding(item.kind);
+  return item.type === 'consumable' && isThrowableId(item.kind) ? itemBinding(item.kind) : null;
+}
+
 /**
- * The inventory's "Throw", aimed in the world (game/ThrowAim.ts): the item leaves the hero's hands towards (x, y), as far as
- * it can be thrown (systems/ThrowSystem.ts). Not while the hero cannot throw. Returns whether it flew.
+ * The last of a kind was used (drunk, thrown, read): the quick-bar squares holding it are emptied, its icon fading away there
+ * (ui/QuickBar.ts). Dropped, sold or given, it stays bound, its count at 0, until another of its kind comes back.
+ */
+function forgetUsedUp(player: Player, item: InventoryItem): void {
+  const binding = bindingOfItem(item);
+  const bound = player.spellbook?.bound;
+  if (!binding || !bound || !item.kind || firstOfKind(player, item.type, item.kind)) return;
+  for (let slot = 0; slot < bound.length; slot++) if (bound[slot]?.spell === binding) putOnSquare(player, slot, EMPTY_SQUARE);
+}
+
+/** A thing used up (a scroll read, systems/SpellSystem.ts): out of the bag, and off the quick bar if it was the last of its kind. */
+export function spendItem(player: Player, from: ItemPlace): InventoryItem | null {
+  const item = takeOut(player, from);
+  if (item) forgetUsedUp(player, item);
+  return item;
+}
+
+/**
+ * The inventory's "Throw", aimed in the world (game/ThrowAim.ts), or a flask's quick-bar key: the item leaves the hero's
+ * hands towards (x, y), as far as it can be thrown (systems/ThrowSystem.ts). Not while the hero cannot throw. Returns
+ * whether it flew.
  */
 export function throwFromBag(player: Player, from: ItemPlace, x: number, y: number): boolean {
   if (!handsFree(player)) return false;
   const item = takeOut(player, from);
   if (!item) return false;
   throwItem(player, item, x, y);
+  forgetUsedUp(player, item);
   return true;
 }
 
-/** The inventory's "Drink": a potion of healing heals the hero who drinks it, and is gone. Returns whether it was drunk. */
+/**
+ * The inventory's "Drink" (or "Use"), or a potion's quick-bar key tapped: the potion or elixir works on the hero who drinks
+ * it (systems/Potions.ts), and is gone. A flask or a poison is not drunk. Returns whether it was drunk.
+ */
 export function drinkPotion(player: Player, from: ItemPlace): boolean {
-  const kind = itemAt({ inventory: player.inventory ?? [], equipped: player.equipped ?? {} }, from)?.kind;
-  if (!isThrowableId(kind) || !THROWABLES[kind].heal || !handsFree(player)) return false;
-  if (!takeOut(player, from)) return false;
-  logLine(player, text('roll.drinks', { item: THROWABLES[kind].name }), 'heal');
+  const kind = itemOn(player, from)?.kind;
+  if (!isThrowableId(kind) || !drinkable(kind) || !handsFree(player)) return false;
+  const item = takeOut(player, from);
+  if (!item) return false;
+  const def = THROWABLES[kind];
+  logLine(player, text('roll.drinks', { item: def.name }), 'potion');
   sound.playSound('cast_healing_word', player.position.x, player.position.y);
-  quaff(player, THROWABLES[kind]);
+  applyPotion(player, def);
+  player.attackCooldown = Math.max(player.attackCooldown ?? 0, DRINK_PAUSE);
+  forgetUsedUp(player, item);
   return true;
+}
+
+/**
+ * A flask or potion's quick-bar key: the first of its kind in the bag is drunk (a potion, the key tapped) or thrown at (x, y)
+ * (the key held and let go, or a flask, which is never drunk). What happened: done, none left, or the hands are busy.
+ */
+export function useBarItem(player: Player, id: ThrowableId, tap: boolean, x: number, y: number): 'ok' | 'none' | 'busy' {
+  const from = firstOfKind(player, 'consumable', id);
+  if (!from) return 'none';
+  if (tap && drinkable(id)) return drinkPotion(player, from) ? 'ok' : 'busy';
+  return throwFromBag(player, from, x, y) ? 'ok' : 'busy';
+}
+
+/**
+ * The inventory's "Coat weapon": the poison on one square goes on the weapon on another (worn or in the bag), which deals
+ * its damage more on every hit while it lasts (systems/Potions.ts). The poison is gone. Returns whether the weapon was coated.
+ */
+export function coatWeapon(player: Player, from: ItemPlace, weaponAt: ItemPlace): boolean {
+  const poison = itemOn(player, from);
+  const weapon = itemOn(player, weaponAt);
+  if (!poison || !weapon || weapon.type !== 'weapon' || !isThrowableId(poison.kind) || !coats(poison.kind) || !isActivePlayer(player)) return false;
+  const kind = poison.kind;
+  if (!takeOut(player, from)) return false;
+  coat(weapon, kind);
+  logLine(player, text('roll.coated', { item: weapon.name, poison: THROWABLES[kind].name }), 'potion');
+  sound.playSound('pickup', player.position.x, player.position.y);
+  forgetUsedUp(player, poison);
+  return true;
+}
+
+/** "Coat weapon": at once here, or asked of the host for a guest. */
+export function requestCoat(player: Player, from: ItemPlace, weapon: ItemPlace): void {
+  if (coop.role === 'guest') coop.sendCommand({ kind: 'coat', from, weapon });
+  else coatWeapon(player, from, weapon);
+}
+
+/** A scroll read from the inventory ("Use", aimed or not): the host casts it on its next tick (systems/SpellSystem.ts). */
+export function requestRead(player: Player, from: ItemPlace): void {
+  if (coop.role === 'guest') coop.sendCommand({ kind: 'read', from });
+  else queueScroll(player, from);
 }
 
 /** "Throw" aimed: at once here, or asked of the host for a guest. */
@@ -465,9 +562,13 @@ export function preparesSpells(player: Player): boolean {
   return !!player.inSafeRoom;
 }
 
-/** Whether this may go on the quick bar now: a spell only in a safe room, a class feature or a Passive Feat anywhere. */
+/** Whether a binding names a flask, potion or scroll (bound anywhere, at level 0, whether the bag holds one now or not). */
+const consumableBinding = (spell: string): boolean => bindingItemId(spell) !== null || bindingScrollId(spell) !== null;
+
+/** Whether this may go on the quick bar now: a spell only in a safe room; a class feature, a Passive Feat, a potion or a scroll anywhere. */
 export function mayPrepare(player: Player, spell: string): boolean {
-  return bindingFeatureId(spell) !== null || bindingFeatId(spell) !== null || bindingActionId(spell) !== null || preparesSpells(player);
+  return bindingFeatureId(spell) !== null || bindingFeatId(spell) !== null || bindingActionId(spell) !== null || consumableBinding(spell)
+    || preparesSpells(player);
 }
 
 /** A Passive Feat the hero has that is switched or used from the quick bar (Great Weapon Master, Charger) may be bound; at level 0. */
@@ -498,7 +599,7 @@ export function bindSpell(player: Player, slot: number, spell: string, level: nu
   if (!Number.isInteger(slot) || slot < 0 || slot >= QUICK_SLOTS || !mayPrepare(player, spell)) return false;
   const feat = bindingFeatId(spell);
   const action = bindingActionId(spell);
-  const allowed = action ? actionBindable(player, action, level) : feat ? featBindable(player, feat, level)
+  const allowed = consumableBinding(spell) ? level === 0 : action ? actionBindable(player, action, level) : feat ? featBindable(player, feat, level)
     : canBind(list, player.playerStats.level, spell, level, player.build?.spells) || featSpellBindable(player, spell, level);
   if (!allowed) return false;
   const feature = bindingFeatureId(spell);
@@ -604,6 +705,14 @@ export function handleGuestCommand(slot: PlayerSlot, command: GuestCommand): voi
   }
   if (command.kind === 'drink') {
     drinkPotion(player, command.from);
+    return;
+  }
+  if (command.kind === 'read') {
+    queueScroll(player, command.from);
+    return;
+  }
+  if (command.kind === 'coat') {
+    coatWeapon(player, command.from, command.weapon);
     return;
   }
   if (isCustomizeCommand(command)) {

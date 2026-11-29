@@ -87,8 +87,8 @@ export function logSaveDamage(target: Entity, total: number, saved: boolean): vo
 }
 
 /** Hit points given back, over the one healed: "+24 HP". */
-export function logHeal(target: Entity, amount: number): void {
-  logLine(target, text('roll.heal', { amount }), 'heal');
+export function logHeal(target: Entity, amount: number, tone: Extract<RollTone, 'heal' | 'potion'> = 'heal'): void {
+  logLine(target, text('roll.heal', { amount }), tone);
 }
 
 /** Ages every log; the top line goes once it has been up long enough, and the one under it lingers a little. */

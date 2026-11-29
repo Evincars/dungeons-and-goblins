@@ -132,6 +132,7 @@ const SCHEMAS: Readonly<Record<string, Schema>> = {
   fogCloud: { owner: 'number', radius: 'number', ticks: 'number' },
   spellHolds: {},
   invisible: { ticks: 'number', by: 'number' },
+  potion: { haste: 'number', elixir: 'string' },
   afflicted: { kind: 'string', ticks: 'number' },
   shove: { x: 'number', y: 'number', ticks: 'number' },
   gust: { owner: 'number', ticks: 'number', pulse: 'number', dirX: 'number', dirY: 'number', level: 'number' },
@@ -322,7 +323,9 @@ function checkDetails(data: EntityState): void {
   const slot = data.playerInput?.spellSlot;
   ensure(slot === undefined || (Number.isInteger(slot) && slot >= 0 && slot < QUICK_SLOTS), 'Invalid quick-bar square');
   const intents = data.playerInput?.intents;
-  ensure(!intents || ['use', 'attack', 'cast', 'inventoryOpen', 'swap'].every((k) => hasKey(intents, k) && typeof intents[k] === 'boolean'),
+  // `tap` came later: a game saved before it has none.
+  const tapOk = !intents || !hasKey(intents, 'tap') || typeof intents.tap === 'boolean';
+  ensure(!intents || (tapOk && ['use', 'attack', 'cast', 'inventoryOpen', 'swap'].every((k) => hasKey(intents, k) && typeof intents[k] === 'boolean')),
     'Invalid controls');
 }
 

@@ -330,8 +330,8 @@ function rammed(zone: Zone): Entity | undefined {
 
 /**
  * Flaming Sphere rolls towards where its caster aims, 30 feet a round, never into a wall (over a pit it leaps). It sets grease
- * and webs alight on its way, and rams the first foe it runs into: that foe saves against it at once, and the sphere stops
- * there for the rest of the round.
+ * and webs alight on its way, and stops at the first foe it runs into for the rest of the round. Its fire fills the whole of its
+ * radius (its particles, systems/VfxSystem.ts): every round (6 s) every foe within it saves or takes its damage (`pulseZone`).
  */
 function rollSphere(level: Level, zone: Zone, caster: Player): void {
   const z = zone.zone;
@@ -351,11 +351,7 @@ function rollSphere(level: Level, zone: Zone, caster: Player): void {
   zone.position.x = nx;
   zone.position.y = ny;
   igniteGrease(nx, ny, SPHERE_BODY, z.owner);
-  const foe = rammed(zone);
-  if (!foe) return;
-  const def = castDef(SPELLS[z.spell], z.castLevel, caster.playerStats.level);
-  zoneStrikes(caster, def, foe, spellcastingFor(characterSheet(caster), def.id).dc);
-  z.stopped = Math.max(1, z.pulse);
+  if (rammed(zone)) z.stopped = Math.max(1, z.pulse);
 }
 
 /** A zone follows its caster if it should, shows itself, strikes every round, and goes when it ends or its caster falls. */
@@ -516,5 +512,7 @@ export function endUntilRest(hero: Player): void {
   if (hero.arcana) hero.arcana.darkvision = hero.arcana.seeInvisible = false;
   if (hero.seesInvisible !== undefined) world.removeComponent(hero, 'seesInvisible');
   if (hero.spellHolds) world.removeComponent(hero, 'spellHolds');
+  // An elixir works until a long rest, and haste goes with it (systems/Potions.ts).
+  if (hero.potion) world.removeComponent(hero, 'potion');
   endConcentration(hero);
 }

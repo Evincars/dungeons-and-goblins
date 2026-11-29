@@ -2,13 +2,15 @@ import { q } from '../world';
 import type { LevelTheme } from '../level/Theme';
 import { LEVEL_THEMES } from '../level/Theme';
 import type { Entity, InventoryItem, Player } from '../world';
-import { ARMORS, HAND_WEAPONS, SHIELDS, consumable, freshCopy } from '../entities/ItemCatalog';
+import { ARMORS, HAND_WEAPONS, SHIELDS, consumable, freshCopy, scroll } from '../entities/ItemCatalog';
+import type { SpellId } from '../rules/Spells';
 import { WEAPON_BASES } from '../rules/WeaponTable';
 import { ARMOR_BASES } from '../rules/ArmorTable';
 import type { ItemBase } from '../rules/Equipment';
 import type { Build } from '../rules/Build';
 import { heroClass, itemTrained } from '../rules/Classes';
-import { LOAD_EASY, MAX_CARRY_KG } from '../rules/Encumbrance';
+import { LOAD_EASY } from '../rules/Encumbrance';
+import { carryCapacity } from '../rules/CharacterSheet';
 
 /** A fresh copy (freshCopy) of the first catalogue entry of each of these D&D bases (in that order), skipping any the catalogue lacks. */
 function onePerBase(from: readonly InventoryItem[], bases: readonly ItemBase[]): InventoryItem[] {
@@ -18,24 +20,38 @@ function onePerBase(from: readonly InventoryItem[], bases: readonly ItemBase[]):
   });
 }
 
-/** How many flasks of Alchemist's Fire every hero sets out with. */
-const STARTING_FLASKS = 2;
+/** How many flasks of Alchemist's Fire and vials of Basic Poison every hero sets out with. */
+export const STARTING_FLASKS = 2;
+export const STARTING_POISONS = 1;
+/** The spell scrolls every hero sets out with, one of each (rules/Scrolls.ts): anyone can read them, once. */
+export const STARTING_SCROLLS: readonly SpellId[] = ['magic_missile', 'cure_wounds', 'burning_hands'];
+
+/** The things to throw, drink and read at the top of a new hero's bag: the flasks, the poison and the scrolls. */
+function startingConsumables(): InventoryItem[] {
+  return [
+    ...Array.from({ length: STARTING_FLASKS }, () => consumable('alchemists_fire')),
+    ...Array.from({ length: STARTING_POISONS }, () => consumable('basic_poison')),
+    ...STARTING_SCROLLS.map(scroll),
+  ];
+}
 
 /**
- * What a hero sets out with: two flasks of Alchemist's Fire, then one of each kind of weapon, shield and armour they are
- * trained in (a wizard's dagger, quarterstaff, light crossbow… and robe; a fighter's martial arms and every armour), in that
- * order, as long as the load stays light enough not to slow them (rules/Encumbrance.ts); the rest the trader sells.
+ * What a hero sets out with: two flasks of Alchemist's Fire, a vial of Basic Poison and three scrolls, then one of each kind
+ * of weapon, shield and armour they are trained in (a wizard's dagger, quarterstaff, light crossbow… and robe; a fighter's
+ * martial arms and every armour), in that order, as long as the load stays light enough for their STR not to slow them
+ * (rules/Encumbrance.ts); the rest the trader sells.
  */
 export function giveStartingKit(player: Entity): void {
   const cls = heroClass(player.heroClass);
   const trained = [...onePerBase(HAND_WEAPONS, WEAPON_BASES), ...onePerBase(SHIELDS, ARMOR_BASES), ...onePerBase(ARMORS, ARMOR_BASES)]
     .filter((item) => itemTrained(cls, item));
-  // Two flasks of Alchemist's Fire to throw, at the top of the bag.
-  const kit: InventoryItem[] = Array.from({ length: STARTING_FLASKS }, () => consumable('alchemists_fire'));
+  const kit = startingConsumables();
+  const stats = player.playerStats ?? { level: 1 };
+  const easy = carryCapacity({ heroClass: player.heroClass, build: player.build, playerStats: stats }) * LOAD_EASY;
   let kg = kit.reduce((sum, item) => sum + (item.weight ?? 0), 0);
   for (const item of trained) {
     const weight = item.weight ?? 0;
-    if (kg + weight > MAX_CARRY_KG * LOAD_EASY) continue;
+    if (kg + weight > easy) continue;
     kit.push(item);
     kg += weight;
   }

@@ -122,9 +122,16 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   made by `scripts/iso-sheets.py` into each tileset's `mainlevbuild-isometric.png` copy (keep the two in step); the Wizard's bind table, Bladesong's blades
   and the undead's stats in `src/rules/Schools.ts`, the school features' timings in `src/systems/SchoolSystem.ts`; enemy AI knobs (sight, squad sizes, flanking, trail
   following, how many press in hand to hand at once and where the rest wait, the distance skirmishers keep) in `src/ai/constants.ts`;
-  the flasks and potions (Alchemist's Fire, the Grease Bottle, the potions of healing: range, splash, save, damage, burning,
-  healing, what they leave on the floor, and the item's price, weight and picture from `public/potions`, downloaded by
-  `scripts/download-potion-icons.py` and pixelated by `scripts/potion-icons.sh`) in `src/data/throwables.json` (`rules/Throwables.ts`); the D&D weapons in `src/data/weapons.json`
+  the flasks, poisons, potions and elixirs (Alchemist's Fire, the Grease Bottle, Acid Vial, Holy Water — `creatures` it alone
+  harms —, Basic Poison and its weapon coat, `coat`; the potions of healing, Speed, Invisibility, the elixirs of Heroism, Hill
+  Giant Strength, Barkskin and the resistances, `effect`: range, splash, save, damage, burning, healing, what drinking does and
+  how long, what they leave on the floor, and the item's price, weight and picture from `public/potions`, downloaded by
+  `scripts/download-potion-icons.py` and pixelated by `scripts/potion-icons.sh`; their particles `POTION_VFX`,
+  `render/SpellVfx.ts`) in `src/data/throwables.json` (`rules/Throwables.ts`; what an elixir does to the sheet, `rules/Elixirs.ts`); the spell
+  scrolls in `src/data/scrolls.json` (each a spell of `spell-list.json` matched by name, its name and icon in `public/scrolls`,
+  made by `scripts/download-scroll-icons.py` and pixelated by `scripts/scroll-icons.sh`; only spells the game casts are made into
+  scrolls, priced by level, `rules/Scrolls.ts`); how much a hero carries (15 pounds a point of STR, in kilograms) in
+  `src/rules/Encumbrance.ts`; the D&D weapons in `src/data/weapons.json`
   (every weapon of both D&D tables: damage, sort, properties, range in feet (every distance the game tells or reads is in feet, `rules/Scale.ts`), versatile dice, price, weight, and its pictures in
   `public/weapons`, one found weapon each, no two kinds sharing a picture) and the armour and robe in `src/data/armors.json` (AC, DEX
   cap, the STR needed to put it on at all, stealth, price, weight; a suit's picture a column of `public/armors.png`, whose first four
@@ -405,8 +412,10 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   right, the trader and both sides' gold between; each column with the inventory's filters and search; a row's icon, a line of
   what it does (`ui/ItemSummary.ts`) and price, the inventory's tooltip under the pointer) asks before each trade; it buys for
   half the price, `SELL_SHARE`, and offers what it bought back once, `shopNpc.resale`. Heroes set out with 10 gold
-  (`STARTING_GOLD`), two flasks of Alchemist's Fire (`STARTING_FLASKS`) and one of each weapon, shield and armour they are
-  trained in, as long as it does not slow them (`giveStartingKit`); past 80 % of what they carry they slow, to a walk with no sprint at all of it (`rules/Encumbrance.ts`).
+  (`STARTING_GOLD`), two flasks of Alchemist's Fire (`STARTING_FLASKS`), a vial of Basic Poison (`STARTING_POISONS`), three
+  scrolls (`STARTING_SCROLLS`) and one of each weapon, shield and armour they are trained in, as long as it does not slow them
+  (`giveStartingKit`); a hero carries 15 pounds a point of STR (`carryCapacity`, `rules/CharacterSheet.ts`; an Elixir of Hill
+  Giant Strength lifts it), past 80 % of it they slow, to a walk with no sprint at all of it, and past 115 % they take nothing more (`rules/Encumbrance.ts`).
   Blood splashes from a hero or a foe a blow
   hurts (`entities/Blood.ts`, `public/blood`, small). A dead enemy, its death clip played, lies where it fell as a corpse
   (`entities/Corpse.ts`, `corpse`, synced; the newest `MAX_CORPSES` kept) on its last death frame over a pool of blood that
@@ -432,8 +441,8 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
 - Enemies carry a flask now and then (`mobThrowable`) and throw it (`systems/ThrowSystem.ts`, an arc, `thrown`) at a hero
   they see, from beyond arm's reach, where most heroes stand: Alchemist's Fire splashes fire (a DEX save, or the body takes
   it and burns, `burning`, a round at a time until it burns out or stands in water) and leaves the floor burning; the Grease
-  Bottle leaves grease. Grease (the Grease spell too) is difficult terrain (half pace) and slick: a DEX save on appearing
-  and on stepping in, or the body slips prone (`knockedDown` for a hero, the foe's `status.prone`: it neither moves nor its
+  Bottle leaves grease. Grease (the Grease spell too) is difficult terrain (half pace) and slick: a DEX save on appearing,
+  on stepping in and every round (6 s) a body stands in it, or the body slips prone (`knockedDown` for a hero, the foe's `status.prone`: it neither moves nor its
   AI acts; blows at it within 5 feet have advantage, its own at disadvantage); fire takes grease (`igniteGrease`: fire spells,
   fiery bolts, alchemist's fire) (`systems/Surfaces.ts`; flames in particles). A specter or a shadow never slips (SRD
   condition immunities, `defences.conditions` in `stats.json`, `immuneTo`). Every save against the floor or a flask shows
@@ -479,8 +488,10 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   can neither swing, shoot nor cast (`heroHeld`). Enemy casters cast Hold Person at heroes (`hexHero`).
 - Web (`kind: surface`, `surface: web`, a cube) is a square of webs (`systems/Surfaces.ts`): difficult terrain, a DEX save on
   appearing and on stepping in or `restrained`; fire burns it away in a round (2d4 fire to all in it). Flaming Sphere (a
-  zone that `rolls`) rolls 30 feet a round towards its caster's aim, sheds light, sets grease and webs alight and rams the
-  first foe it meets (a save at once; it stops for the round, `zone.stopped`). Gust of Wind (`kind: gust`,
+  zone that `rolls`) rolls 30 feet a round towards its caster's aim, sheds light, sets grease and webs alight and stops at the
+  first foe it meets for the rest of the round (`zone.stopped`); its fire fills its whole radius (its particles) and every round
+  (6 s) every foe in it saves or takes its damage. Fire on the floor asks a DEX save of whoever steps in and, every round, of
+  everyone standing in it: failed, 1d4 fire and they catch fire. Gust of Wind (`kind: gust`,
   `systems/GustOfWind.ts`, a `gust` entity held by concentration) blows a line from the caster that turns where they aim: a
   STR save at once and each round, or `shove`d 15 feet along it (`MovementSystem`: a shove may carry a body over a brink,
   `dropAlong`); walking back into it is at half pace. An enemy caster casts it only when it would blow a hero over a drop.
@@ -493,10 +504,22 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   `kindle` message.
 - Heroes throw anything in the bag (its right-click menu's Throw; held ready in `game/ThrowAim.ts`, a left click on the world
   throws it, a right click or Escape puts it away; `systems/ThrowAimSystem.ts`, the `throw` command): a flask or potion bursts
-  where it lands (`systems/ThrowSystem.ts` `throwItem`), a potion of healing healing every creature its splash wets, foes too
-  (`quaff`; drunk from the menu, `drink`); anything else strikes the foe it lands on (`objectAttack`: a throwing weapon as its
+  where it lands (`systems/ThrowSystem.ts` `throwItem`), a potion doing to every hero its splash wets what drinking it does,
+  healing foes too (`applyPotion`, `systems/Potions.ts`); anything else strikes the foe it lands on (`objectAttack`: a throwing weapon as its
   table says, else 1d4 + STR improvised, disadvantage past its normal range) and lies where it fell. The aim guide shows the
   throw's flight, its splash and a mark under each body it would reach, green under heroes, red under foes.
+- The bag's right-click menu: Use (a potion or elixir drunk, `drink`; a flask held ready to throw; a scroll read — aimed first,
+  held ready as `readyThrow(place, 'read')`, when its spell is aimed —, the `read` command, cast on the host's next tick,
+  `queueScroll`), Coat weapon for a poison (a submenu of the hero's weapons, the `coat` command: `coating` on the item, its
+  damage on every hit, `AttackProfile.coated`, drying while worn; the poison's picture in the weapon's cell), Put on quick bar,
+  Throw, Drop, Compare and Send (a submenu of the other players, greyed out alone). A potion of healing's healing shows over the
+  head in blue (`potion` tone) with blue crosses rising (`fx_heal_plus`, built at load); a Potion of Speed hastes (`potion.haste`:
+  twice the speed, +2 AC, a golden aura), an elixir works until a long rest, one at a time (`potion.elixir`, `rules/Elixirs.ts`).
+- Flasks, potions and scrolls go on the quick bar anywhere, not only in a safe room (`item:<id>`, `scroll:<spell>`; its square
+  shows the item's picture and how many the bag holds, dimmed at none): a potion's key tapped (`intents.tap`, under `TAP_TICKS`)
+  drinks it, held it shows the throw's guide and let go throws it; a flask's always throws; a scroll's casts its spell as the
+  spell is (aim guide and all) at its own level with the reader's own spellcasting, anyone may read one, and it is gone
+  (`readScroll`, `systems/SpellSystem.ts`). The last of a kind used empties its squares, its picture flaring away there.
 - Weapon actions (`systems/WeaponActions.ts`): bound as `action:<id>`, used with the main-hand weapon that unlocks them and
   proficiency in it, each once until a short or long rest (`actionsSpent`, hit or miss; Tenacity at will, its square switches
   it). A strike or shot is readied (`weaponAction`) and goes with the next blow, at once if none is under way; Cleave's swing

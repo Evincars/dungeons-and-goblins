@@ -842,12 +842,15 @@ effect('darkness', 1, [
   emitter('bank', { max: 30, rate: 10, ring: 3.2, filled: true, life: [2.4, 3.4], vmin: [-0.12, -0.08], vmax: [0.12, 0.1], orbit: 0.1, size: [1.8, 2.8], colors: C6.dark, round: true, blend: 'alpha' }),
   emitter('rim', { max: 50, rate: 18, ring: 3.9, life: [2.2, 3], vmin: [-0.1, -0.05], vmax: [0.1, 0.1], orbit: 0.16, size: [1.4, 2.2], colors: C6.darkRim, round: true, blend: 'alpha' }),
 ]);
-// Flaming Sphere: a ball of fire, flames licking up off it, embers and smoke; a burst of flame as it is called up.
+// Flaming Sphere (its fire 40 px round, src/data/spells.json radius): a ball of fire in its middle, and its flames filling the
+// whole of its reach but a few pixels — every foe they lick takes its damage each round — embers and smoke over it.
 effect('flaming-sphere', 1, [
-  emitter('core', { max: 30, rate: 90, ring: 0.3, filled: true, at: [0, 0.6], life: [0.12, 0.22], size: [0.7, 0.35], colors: C.fireCore, round: true }),
-  emitter('flames', { max: 60, rate: 80, ring: 0.5, filled: true, at: [0, 0.6], life: [0.3, 0.55], vmin: [-0.3, 0.8], vmax: [0.3, 2], drag: 0.8, size: [0.5, 0.1], colors: C.flame, round: true }),
-  emitter('embers', { max: 20, rate: 10, ring: 0.4, at: [0, 0.6], life: [0.6, 1], vmin: [-1, 1.5], vmax: [1, 3], gravity: 1.5, size: [0.1, 0.04], colors: C.ember }),
-  emitter('smoke', { max: 16, rate: 8, at: [0, 1.2], life: [0.8, 1.2], vmin: [-0.2, 0.6], vmax: [0.2, 1.2], size: [0.4, 0.9], colors: C.smoke, round: true, blend: 'alpha' }),
+  emitter('core', { max: 30, rate: 90, ring: 0.4, filled: true, at: [0, 0.6], life: [0.12, 0.22], size: [0.8, 0.4], colors: C.fireCore, round: true }),
+  emitter('ball', { max: 60, rate: 80, ring: 0.6, filled: true, at: [0, 0.6], life: [0.3, 0.55], vmin: [-0.3, 0.8], vmax: [0.3, 2], drag: 0.8, size: [0.55, 0.12], colors: C.flame, round: true }),
+  emitter('flames', { max: 150, rate: 120, ring: 2.2, filled: true, life: [0.35, 0.7], vmin: [-0.2, 0.8], vmax: [0.2, 2.2], drag: 0.7, size: [0.45, 0.1], colors: C.flame, round: true }),
+  emitter('rim', { max: 60, rate: 50, ring: 2.25, life: [0.3, 0.6], vmin: [-0.1, 0.6], vmax: [0.1, 1.6], drag: 0.7, size: [0.35, 0.08], colors: C.flame, round: true }),
+  emitter('embers', { max: 40, rate: 18, ring: 2, filled: true, life: [0.6, 1], vmin: [-1, 1.5], vmax: [1, 3], gravity: 1.5, size: [0.1, 0.04], colors: C.ember }),
+  emitter('smoke', { max: 24, rate: 10, ring: 1.6, filled: true, at: [0, 1.2], life: [0.8, 1.2], vmin: [-0.2, 0.6], vmax: [0.2, 1.2], size: [0.5, 1.1], colors: C.smoke, round: true, blend: 'alpha' }),
 ]);
 // Gust of Wind (a line along +x, 192 px long): streaks of wind tear along the whole of it, dust whipped up along the floor.
 effect('gust-of-wind', 1.2, [
@@ -881,6 +884,95 @@ effect('afflict-lightning', 1, [
   emitter('sparks', { max: 40, rate: 30, box: [1, 1.5], life: [0.08, 0.18], vmin: [-4, -4], vmax: [4, 4], size: [0.18, 0.05], colors: C6.spark }),
   emitter('arcs', { max: 12, rate: 6, box: [0.8, 1.3], life: [0.06, 0.12], vmin: [-8, -8], vmax: [8, 8], size: [0.3, 0.08], colors: C6.spark }),
   emitter('glow', { max: 6, rate: 5, box: [0.6, 1], life: [0.08, 0.16], size: [1.2, 0.4], colors: C6.spark, round: true }),
+]);
+
+// ── Potions, elixirs, poisons and scrolls (src/data/throwables.json, render/SpellVfx.ts POTION_VFX) ───────────
+// A potion's splash is 48 px round (3 units); a body's glow plays at its middle. Healing is blue (the blue crosses rise with
+// it, a strip of their own), haste gold, heroism a warm gold, the giant's might red, barkskin brown and green, each
+// resistance in its element's colour.
+
+const C7 = {
+  heal: gradient([[0, [0.9, 0.97, 1]], [0.4, [0.45, 0.72, 1]], [1, [0.15, 0.35, 0.95]]], [[0, 0.95], [0.6, 0.75], [1, 0]]),
+  healGlow: gradient([[0, [0.55, 0.8, 1]], [1, [0.25, 0.5, 1]]], [[0, 0], [0.3, 0.45], [1, 0]]),
+  haste: gradient([[0, [1, 1, 0.85]], [0.4, [1, 0.85, 0.3]], [1, [0.9, 0.55, 0.1]]], [[0, 0.95], [0.6, 0.7], [1, 0]]),
+  hero: gradient([[0, [1, 0.98, 0.85]], [0.4, [1, 0.8, 0.4]], [1, [0.85, 0.45, 0.15]]], [[0, 0.95], [0.6, 0.75], [1, 0]]),
+  might: gradient([[0, [1, 0.85, 0.75]], [0.4, [0.95, 0.35, 0.2]], [1, [0.5, 0.08, 0.05]]], [[0, 0.95], [0.6, 0.8], [1, 0]]),
+  bark: gradient([[0, [0.75, 0.6, 0.35]], [0.5, [0.5, 0.36, 0.18]], [1, [0.28, 0.2, 0.1]]], [[0, 0.95], [0.7, 0.85], [1, 0]]),
+  leaf: gradient([[0, [0.75, 0.95, 0.5]], [1, [0.3, 0.6, 0.2]]], [[0, 0.9], [0.7, 0.7], [1, 0]]),
+  fire: gradient([[0, [1, 0.95, 0.7]], [0.4, [1, 0.55, 0.2]], [1, [0.8, 0.2, 0.05]]], [[0, 0.95], [0.6, 0.75], [1, 0]]),
+  cold: gradient([[0, [1, 1, 1]], [0.4, [0.7, 0.9, 1]], [1, [0.35, 0.6, 1]]], [[0, 0.95], [0.6, 0.75], [1, 0]]),
+  storm: gradient([[0, [1, 1, 1]], [0.3, [0.75, 0.9, 1]], [1, [0.45, 0.45, 1]]], [[0, 1], [0.6, 0.8], [1, 0]]),
+  venom: gradient([[0, [0.85, 1, 0.6]], [0.4, [0.5, 0.85, 0.25]], [1, [0.2, 0.45, 0.1]]], [[0, 0.95], [0.6, 0.75], [1, 0]]),
+  acid: gradient([[0, [1, 1, 0.6]], [0.4, [0.75, 0.95, 0.2]], [1, [0.35, 0.6, 0.05]]], [[0, 0.95], [0.6, 0.75], [1, 0]]),
+  fumes: gradient([[0, [0.55, 0.8, 0.3]], [1, [0.3, 0.45, 0.12]]], [[0, 0], [0.25, 0.45], [1, 0]]),
+  glass: gradient([[0, [1, 1, 1]], [1, [0.75, 0.85, 0.95]]], [[0, 1], [0.6, 0.8], [1, 0]]),
+  liquid: gradient([[0, [0.8, 0.9, 1]], [0.5, [0.5, 0.7, 0.95]], [1, [0.3, 0.45, 0.8]]], [[0, 0.9], [0.7, 0.7], [1, 0]]),
+  holy: gradient([[0, [1, 1, 1]], [0.4, [1, 0.95, 0.7]], [1, [0.95, 0.8, 0.4]]], [[0, 1], [0.6, 0.8], [1, 0]]),
+  parchment: gradient([[0, [1, 0.95, 0.8]], [0.5, [0.95, 0.8, 0.5]], [1, [0.7, 0.5, 0.25]]], [[0, 0.95], [0.7, 0.75], [1, 0]]),
+};
+
+/** A potion drunk or splashed: a glow round the body in its colours, motes rising off it, a flash as it takes. */
+function potionGlow(id, colors, glow) {
+  effect(id, 1.6, [
+    emitter('flash', once(0.05, { max: 6, rate: 120, life: [0.18, 0.3], size: [1.6, 0.5], colors: glow, round: true })),
+    emitter('swirl', once(0.25, { max: 40, rate: 160, ring: 0.8, life: [0.5, 0.9], orbit: 3, vmin: [0, 0.6], vmax: [0, 1.6], size: [0.16, 0.05], colors })),
+    emitter('motes', once(0.4, { max: 30, rate: 70, box: [0.9, 1.2], life: [0.6, 1], vmin: [-0.2, 0.8], vmax: [0.2, 1.8], size: [0.14, 0.04], colors, round: true })),
+  ]);
+}
+potionGlow('potion-heal', C7.heal, C7.healGlow);
+potionGlow('potion-heroism', C7.hero, C4.goldGlow);
+potionGlow('elixir-fire', C7.fire, C7.fire);
+potionGlow('elixir-cold', C7.cold, C7.cold);
+potionGlow('elixir-lightning', C7.storm, C7.storm);
+potionGlow('elixir-poison', C7.venom, C7.venom);
+potionGlow('elixir-acid', C7.acid, C7.acid);
+// Potion of Speed: golden streaks whip round the drinker; while it lasts, streaks keep flicking off them.
+effect('potion-speed', 1.4, [
+  emitter('streaks', once(0.3, { max: 50, rate: 200, ring: 0.9, life: [0.3, 0.6], orbit: 6, size: [0.22, 0.05], colors: C7.haste })),
+  emitter('flash', once(0.05, { max: 6, rate: 120, life: [0.15, 0.25], size: [1.4, 0.4], colors: C7.haste, round: true })),
+]);
+effect('haste-aura', 1, [
+  emitter('streaks', { max: 24, rate: 16, box: [0.9, 1.4], life: [0.2, 0.4], vmin: [-3, -0.2], vmax: [-1.5, 0.2], size: [0.18, 0.04], colors: C7.haste }),
+]);
+// Hill Giant Strength: a red surge swelling the body, sparks of might flung out.
+effect('elixir-strength', 1.4, [
+  emitter('surge', once(0.2, { max: 40, rate: 200, ring: 0.6, filled: true, life: [0.35, 0.6], radial: 2.5, drag: 1.5, size: [0.35, 0.1], colors: C7.might, round: true })),
+  emitter('sparks', once(0.15, { max: 24, rate: 160, box: [0.6, 1], life: [0.3, 0.5], vmin: [-3, 1], vmax: [3, 4], gravity: 6, size: [0.12, 0.04], colors: C7.might })),
+]);
+// Barkskin: flakes of bark close round the body, a few leaves falling.
+effect('elixir-barkskin', 1.6, [
+  emitter('bark', once(0.3, { max: 40, rate: 140, ring: 1.4, life: [0.5, 0.8], radial: -2, size: [0.24, 0.16], colors: C7.bark, blend: 'alpha' })),
+  emitter('leaves', once(0.3, { max: 14, rate: 50, box: [1, 0.3], at: [0, 1], life: [0.7, 1.1], vmin: [-0.4, -1], vmax: [0.4, -0.4], size: [0.14, 0.1], colors: C7.leaf, round: true, blend: 'alpha' })),
+]);
+// A potion thrown bursts: glass glinting and its liquid splashing over its splash.
+effect('potion-splash', 1.4, [
+  emitter('glass', once(0.06, { max: 20, rate: 300, box: [0.2, 0.2], life: [0.3, 0.5], vmin: [-5, 1], vmax: [5, 5], gravity: 9, size: [0.1, 0.05], colors: C7.glass })),
+  emitter('splash', once(0.1, { max: 50, rate: 500, ring: 1, filled: true, life: [0.35, 0.6], vmin: [-2.5, 0.5], vmax: [2.5, 3], gravity: 6, drag: 0.6, size: [0.3, 0.1], colors: C7.liquid, round: true })),
+  emitter('mist', once(0.2, { max: 16, rate: 70, ring: 2.6, filled: true, life: [0.5, 0.9], size: [0.6, 1.1], colors: C7.healGlow, round: true })),
+]);
+// Basic Poison thrown: a green spray and a cloud of fumes over its splash.
+effect('poison-splash', 1.8, [
+  emitter('glass', once(0.06, { max: 16, rate: 260, box: [0.2, 0.2], life: [0.3, 0.5], vmin: [-5, 1], vmax: [5, 5], gravity: 9, size: [0.1, 0.05], colors: C7.glass })),
+  emitter('spray', once(0.1, { max: 50, rate: 500, ring: 1, filled: true, life: [0.35, 0.6], vmin: [-2.5, 0.5], vmax: [2.5, 3], gravity: 6, drag: 0.6, size: [0.3, 0.1], colors: C7.venom, round: true })),
+  emitter('fumes', once(0.3, { max: 24, rate: 80, ring: 2.6, filled: true, life: [0.9, 1.4], vmin: [-0.3, 0.3], vmax: [0.3, 0.9], size: [0.7, 1.4], colors: C7.fumes, round: true, blend: 'alpha' })),
+]);
+// An Acid Vial: a hiss of yellow-green acid, droplets and a sour smoke.
+effect('acid-vial', 1.6, [
+  emitter('glass', once(0.06, { max: 16, rate: 260, box: [0.2, 0.2], life: [0.3, 0.5], vmin: [-5, 1], vmax: [5, 5], gravity: 9, size: [0.1, 0.05], colors: C7.glass })),
+  emitter('acid', once(0.1, { max: 60, rate: 600, ring: 1.2, filled: true, life: [0.35, 0.7], vmin: [-3, 0.5], vmax: [3, 3.5], gravity: 6, drag: 0.6, size: [0.32, 0.1], colors: C7.acid, round: true })),
+  emitter('hiss', once(0.4, { max: 20, rate: 60, ring: 2.6, filled: true, life: [0.6, 1], vmin: [-0.2, 0.6], vmax: [0.2, 1.4], size: [0.4, 0.9], colors: C7.fumes, round: true, blend: 'alpha' })),
+]);
+// Holy Water: a burst of radiant droplets and white-gold sparkles.
+effect('holy-water', 1.6, [
+  emitter('flash', once(0.05, { max: 6, rate: 120, life: [0.15, 0.25], size: [2, 0.6], colors: C7.holy, round: true })),
+  emitter('drops', once(0.1, { max: 50, rate: 500, ring: 1, filled: true, life: [0.35, 0.6], vmin: [-2.5, 0.5], vmax: [2.5, 3], gravity: 6, drag: 0.6, size: [0.26, 0.08], colors: C7.liquid, round: true })),
+  emitter('sparkles', once(0.4, { max: 36, rate: 90, ring: 2.8, filled: true, life: [0.4, 0.8], vmin: [-0.2, 0.4], vmax: [0.2, 1.2], size: [0.18, 0.04], colors: C7.holy })),
+]);
+// A scroll read: a flare in the reader's hands, the parchment crumbling to golden dust.
+effect('scroll-read', 1.4, [
+  emitter('flare', once(0.06, { max: 6, rate: 120, life: [0.15, 0.25], size: [1.4, 0.4], colors: C7.parchment, round: true })),
+  emitter('dust', once(0.3, { max: 40, rate: 140, box: [0.6, 0.3], life: [0.5, 1], vmin: [-0.6, 0.2], vmax: [0.6, 1.4], gravity: -0.5, drag: 0.6, size: [0.12, 0.04], colors: C7.parchment })),
+  emitter('runes', once(0.15, { max: 16, rate: 120, ring: 0.6, life: [0.3, 0.5], orbit: 4, radial: 1.5, size: [0.16, 0.05], colors: C4.gold })),
 ]);
 
 // Effects no longer made are dropped from the project.

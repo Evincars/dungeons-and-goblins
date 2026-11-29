@@ -2,7 +2,13 @@ import { world, q, isActivePlayer, isPlayer, isTarget, QUICK_SLOTS, Team } from 
 import { bindingActionId } from '../rules/WeaponActions';
 import type { WeaponActionId } from '../rules/WeaponActions';
 import { useWeaponAction } from './WeaponActions';
-import type { Entity, Player, SpellEffect } from '../world';
+import type { Entity, InventoryItem, Player, SpellEffect } from '../world';
+import type { ItemSquare } from '../network/protocol';
+import { bindingItemId } from '../rules/Throwables';
+import type { ThrowableId } from '../rules/Throwables';
+import { bindingScrollId, isScrollSpell } from '../rules/Scrolls';
+import { firstOfKind, spendItem, useBarItem as useItemFromBag } from '../game/PlayerActions';
+import { SCROLL_READ, SPELL_VFX } from '../render/SpellVfx';
 import type { DamageType } from '../rules/DamageTypes';
 import { hurtPlayer } from './CombatSystem';
 import type { Level } from '../level/Level';
@@ -24,6 +30,7 @@ import { passiveFeats } from '../rules/Build';
 import { useFeat } from './FeatActions';
 import type { FeatId } from '../rules/Feats';
 import { SPELLS, TICKS_PER_SECOND, isSpellId } from '../rules/Spells';
+import type { SpellId } from '../rules/Spells';
 import { castDef, quickBinding } from '../rules/Spellbook';
 import type { QuickBinding } from '../rules/Spellbook';
 import type { SpellDef } from '../rules/Spells';
@@ -37,7 +44,6 @@ import { AIM_HEIGHT, createSpellBolt } from '../entities/ProjectileFactory';
 import { playEffect } from '../assets/Effects';
 import { areaBounds, areaCentre, fromHands, handsLength, inArea } from '../rules/SpellArea';
 import { playVfx } from '../render/VfxPlayer';
-import { SPELL_VFX } from '../render/SpellVfx';
 import { SPELL_STATS } from '../entities/WeaponStats';
 import { MAX_MOB_RADIUS } from '../entities/MobFactory';
 import { sound } from '../audio/SoundPlayer';
@@ -239,11 +245,79 @@ function castTarget(caster: Player, def: SpellDef, level: Level): { x: number; y
   return step;
 }
 
+/** Scrolls asked to be read from the inventory ("Use"), each read on its reader's next tick: the square it lies on. */
+const scrollsToRead = new Map<Player, ItemSquare>();
+
+/** A scroll on a square of the hero's bag is to be read (the inventory's Use, game/PlayerActions.ts): on the host's next tick. */
+export function queueScroll(reader: Player, from: ItemSquare): void {
+  scrollsToRead.set(reader, from);
+}
+
+/** The scroll on a square, if a scroll lies there. */
+function scrollOn(reader: Player, from: ItemSquare): InventoryItem | null {
+  const item = ('bag' in from ? reader.inventory?.[from.bag] : reader.equipped?.[from.slot]) ?? null;
+  return item?.type === 'scroll' && isScrollSpell(item.kind) ? item : null;
+}
+
+/**
+ * A scroll read (rules/Scrolls.ts): its spell is cast as the spell is — aimed the same, at its own level, with the reader's own
+ * spellcasting — by anyone, class or no class, without waiting on any recovery; the scroll crumbles in the reader's hands
+ * and is gone (off the quick bar too, if it was the last of its kind). Nothing is read, and the scroll kept, when the spell
+ * has nowhere to go. Returns whether it was read.
+ */
+function readScroll(reader: Player, level: Level, from: ItemSquare): boolean {
+  const item = scrollOn(reader, from);
+  if (!item || !isScrollSpell(item.kind) || !canCast(reader)) return false;
+  const def = castDef(SPELLS[item.kind], SPELLS[item.kind].level, reader.playerStats.level);
+  const target = castTarget(reader, def, level);
+  if (!target) return false;
+  const aim = reader.aimVector ?? facing;
+  world.addComponent(reader, 'casting', {
+    ticks: 0, dirX: aim.x, dirY: aim.y, released: false, spell: def.id, level: def.level, targetX: target.x, targetY: target.y,
+  });
+  spendItem(reader, from);
+  playVfx(SCROLL_READ, reader.position.x, reader.position.y, AIM_HEIGHT);
+  logLine(reader, text('roll.reads', { item: item.name }), 'potion');
+  reader.castCooldown = SPELL_STATS.cooldown;
+  return true;
+}
+
+/** What is said when a potion or flask on the quick bar can't be used. */
+const ITEM_REFUSALS = { none: 'roll.none_left', busy: 'roll.hands_busy' } as const;
+
+/**
+ * The cast key on a flask or potion (`item:`): the first of its kind in the bag is drunk (a potion, the key tapped) or thrown
+ * where the hero aims (held and let go; a flask always). The hero says why not, when it can't be.
+ */
+function useBarItem(caster: Player, id: ThrowableId): void {
+  const target = aimPoint(caster);
+  const result = useItemFromBag(caster, id, caster.playerInput.intents.tap, target.x, target.y);
+  if (result !== 'ok') refuse(caster, text(ITEM_REFUSALS[result]));
+  caster.castCooldown = SPELL_STATS.cooldown;
+}
+
+/** The cast key on a scroll (`scroll:`): the first such scroll in the bag is read, or the hero says none is left. */
+function readBarScroll(caster: Player, spell: SpellId, level: Level): void {
+  const from = firstOfKind(caster, 'scroll', spell);
+  if (!from) refuse(caster, text('roll.none_left'));
+  else readScroll(caster, level, from);
+}
+
 /** The cast key: the spell picked starts (its recovery runs from now), or the caster says why it can't. */
 function startCast(caster: Player, level: Level): void {
   if (!caster.playerInput.intents.cast || !canCast(caster)) return;
   const binding = chosenBinding(caster);
   if (!binding && !heroClass(caster.heroClass).spells.length) return;
+  const itemId = binding ? bindingItemId(binding.spell) : null;
+  if (itemId) {
+    useBarItem(caster, itemId);
+    return;
+  }
+  const scrollSpell = binding ? bindingScrollId(binding.spell) : null;
+  if (scrollSpell) {
+    readBarScroll(caster, scrollSpell, level);
+    return;
+  }
   const featId = binding ? bindingFeatId(binding.spell) : null;
   if (featId) {
     if (FEATS[featId].passive === 'active') startFeat(caster, featId, level);
@@ -531,6 +605,12 @@ function updateCaster(caster: Player, level: Level): void {
   if ((caster.castCooldown ?? 0) > 0) caster.castCooldown = (caster.castCooldown ?? 0) - 1;
   recover(caster);
   const cast = caster.casting;
+  const scroll = scrollsToRead.get(caster);
+  if (scroll && !cast) {
+    scrollsToRead.delete(caster);
+    readScroll(caster, level, scroll);
+    return;
+  }
   if (!cast) {
     startCast(caster, level);
     return;

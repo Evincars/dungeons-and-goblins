@@ -62,6 +62,7 @@ import { hitMob } from './Hits';
 import { updateFeatureTimers, updateSurvivor } from './FeatureSystem';
 import { updateSchools } from './SchoolSystem';
 import { updateLastingSpells } from './LastingSpells';
+import { updatePotions } from './Potions';
 import { updateSurfaces } from './Surfaces';
 import { updateDancingLights } from './DancingLights';
 import { updateFogClouds } from './FogCloud';
@@ -148,6 +149,7 @@ export const SIMULATION: readonly System[] = [
   () => updateFeatureTimers(),
   () => updateSchools(),
   ({ level }) => updateLastingSpells(level),
+  () => updatePotions(),
   () => updateSpellHolds(),
   ({ level }) => updateInvisibility(level),
   () => updateGusts(),

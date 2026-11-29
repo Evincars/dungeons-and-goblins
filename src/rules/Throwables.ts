@@ -8,18 +8,25 @@ import { parseDice } from './Dice';
 import type { Dice } from './Dice';
 import { feetToPx } from './Scale';
 import { TICKS_PER_SECOND } from './Spells';
+import { isCreatureType } from './Conditions';
+import type { CreatureType } from './Conditions';
 import throwables from '../data/throwables.json';
 
 /**
- * The flasks and potions (src/data/throwables.json): Alchemist's Fire, which splashes fire, sets whoever fails their save
- * alight and leaves the floor burning; the Grease Bottle, which leaves slick grease where feet slip (and fire takes); the
- * potions of healing, drunk or thrown — their splash heals every creature it wets, a foe as well as a friend. Enemies throw
- * the flasks; heroes carry them all in the bag (entities/ItemCatalog.ts makes the items) and throw any of them.
+ * The flasks, poisons, potions and elixirs (src/data/throwables.json): Alchemist's Fire, which splashes fire, sets whoever
+ * fails their save alight and leaves the floor burning; the Grease Bottle, which leaves slick grease where feet slip (and fire
+ * takes); acid, holy water (which harms only undead and fiends) and Basic Poison, which splash their damage and the poison
+ * also coats a weapon; the potions and elixirs, drunk or thrown — their splash does to every creature it wets what drinking
+ * them does (a potion of healing heals a foe as well as a friend). Enemies throw the flasks; heroes carry them all in the bag
+ * (entities/ItemCatalog.ts makes the items), throw any of them and drink the potions (systems/Potions.ts).
  */
 
 export const THROWABLE_IDS = [
-  'alchemists_fire', 'grease_bottle',
+  'alchemists_fire', 'grease_bottle', 'acid_vial', 'holy_water', 'basic_poison',
   'potion_of_healing', 'potion_of_greater_healing', 'potion_of_superior_healing', 'potion_of_supreme_healing',
+  'potion_of_speed', 'potion_of_invisibility', 'elixir_of_heroism', 'elixir_of_hill_giant_strength', 'elixir_of_barkskin',
+  'elixir_of_fire_resistance', 'elixir_of_cold_resistance', 'elixir_of_lightning_resistance', 'elixir_of_poison_resistance',
+  'elixir_of_acid_resistance',
 ] as const;
 export type ThrowableId = (typeof THROWABLE_IDS)[number];
 
@@ -40,6 +47,14 @@ export function isThrownKind(value: unknown): value is ThrownKind {
 /** What a flask leaves on the floor. */
 export type ThrownSurface = 'fire' | 'grease';
 
+/**
+ * What drinking a potion does (and its splash, to every creature it wets): heals, hastes (Potion of Speed), hides
+ * (Potion of Invisibility), lends temporary hit points (Heroism), or works as an elixir — one at a time, until a long rest.
+ */
+export const POTION_EFFECTS = ['heal', 'haste', 'invisibility', 'heroism', 'elixir'] as const;
+export type PotionEffect = (typeof POTION_EFFECTS)[number];
+const isPotionEffect = (v: unknown): v is PotionEffect => POTION_EFFECTS.some((e) => e === v);
+
 export type ThrowableDef = {
   id: ThrowableId;
   name: string;
@@ -59,8 +74,21 @@ export type ThrowableDef = {
   surface: ThrownSurface | null;
   surfaceTicks: number;
   surfaceDc: number;
-  /** A potion's healing, drunk or splashed (null: not a potion). */
+  /** The only creature types the splash harms (holy water: undead and fiends; null: all). */
+  creatures: readonly CreatureType[] | null;
+  /** What drinking it does (null: it cannot be drunk, only thrown), and for how long (ticks; haste, invisibility). */
+  effect: PotionEffect | null;
+  effectTicks: number;
+  /** A potion's healing, drunk or splashed (null: none). */
   heal: Dice | null;
+  /** Heroism's temporary hit points; an elixir's STR score, the least Armor Class it leaves, the damage type it resists (0, null: none). */
+  tempHp: number;
+  strength: number;
+  armorClass: number;
+  resist: DamageType | null;
+  /** A poison put on a weapon: what every hit of it deals more (of `damageType`), and for how long (ticks). */
+  coat: Dice | null;
+  coatTicks: number;
   /** The item in the bag: its price (gold), weight (kg) and picture (a path under public/). */
   cost: number;
   weight: number;
@@ -79,6 +107,10 @@ function readThrowable(id: ThrowableId, raw: unknown): ThrowableDef {
   ensure(isRecord(raw) && (raw.surface === undefined || surfaceOf(raw.surface) !== null), `Unknown surface for throwable ${id}`, { id });
   ensure(isRecord(raw) && (raw.damageType === undefined || isDamageType(raw.damageType)), `Unknown damage type for throwable ${id}`, { id });
   ensure(isRecord(raw) && (raw.heal === undefined || diceOf(raw.heal) !== null), `Bad healing dice for throwable ${id}`, { id });
+  ensure(isRecord(raw) && (raw.effect === undefined || isPotionEffect(raw.effect)), `Unknown effect for throwable ${id}`, { id });
+  ensure(isRecord(raw) && (raw.resist === undefined || isDamageType(raw.resist)), `Unknown resistance for throwable ${id}`, { id });
+  ensure(isRecord(raw) && (raw.coat === undefined || diceOf(raw.coat) !== null), `Bad coating dice for throwable ${id}`, { id });
+  ensure(isRecord(raw) && (raw.creatures === undefined || (Array.isArray(raw.creatures) && raw.creatures.every(isCreatureType))), `Unknown creature type for throwable ${id}`, { id });
   const r = isRecord(raw) ? raw : {};
   return {
     id,
@@ -94,24 +126,69 @@ function readThrowable(id: ThrowableId, raw: unknown): ThrowableDef {
     surface: surfaceOf(r.surface),
     surfaceTicks: Math.round(num(r.surfaceSeconds) * TICKS_PER_SECOND),
     surfaceDc: num(r.surfaceDc),
+    creatures: Array.isArray(r.creatures) ? r.creatures.filter(isCreatureType) : null,
+    effect: isPotionEffect(r.effect) ? r.effect : null,
+    effectTicks: Math.round(num(r.seconds) * TICKS_PER_SECOND),
     heal: diceOf(r.heal),
+    tempHp: num(r.tempHp),
+    strength: num(r.strength),
+    armorClass: num(r.armorClass),
+    resist: isDamageType(r.resist) ? r.resist : null,
+    coat: diceOf(r.coat),
+    coatTicks: Math.round(num(r.coatSeconds) * TICKS_PER_SECOND),
     cost: num(r.cost),
     weight: num(r.weight),
     icon: typeof r.icon === 'string' ? r.icon : '',
   };
 }
 
+const t = throwables;
 export const THROWABLES = {
-  alchemists_fire: readThrowable('alchemists_fire', throwables.alchemists_fire),
-  grease_bottle: readThrowable('grease_bottle', throwables.grease_bottle),
-  potion_of_healing: readThrowable('potion_of_healing', throwables.potion_of_healing),
-  potion_of_greater_healing: readThrowable('potion_of_greater_healing', throwables.potion_of_greater_healing),
-  potion_of_superior_healing: readThrowable('potion_of_superior_healing', throwables.potion_of_superior_healing),
-  potion_of_supreme_healing: readThrowable('potion_of_supreme_healing', throwables.potion_of_supreme_healing),
+  alchemists_fire: readThrowable('alchemists_fire', t.alchemists_fire),
+  grease_bottle: readThrowable('grease_bottle', t.grease_bottle),
+  acid_vial: readThrowable('acid_vial', t.acid_vial),
+  holy_water: readThrowable('holy_water', t.holy_water),
+  basic_poison: readThrowable('basic_poison', t.basic_poison),
+  potion_of_healing: readThrowable('potion_of_healing', t.potion_of_healing),
+  potion_of_greater_healing: readThrowable('potion_of_greater_healing', t.potion_of_greater_healing),
+  potion_of_superior_healing: readThrowable('potion_of_superior_healing', t.potion_of_superior_healing),
+  potion_of_supreme_healing: readThrowable('potion_of_supreme_healing', t.potion_of_supreme_healing),
+  potion_of_speed: readThrowable('potion_of_speed', t.potion_of_speed),
+  potion_of_invisibility: readThrowable('potion_of_invisibility', t.potion_of_invisibility),
+  elixir_of_heroism: readThrowable('elixir_of_heroism', t.elixir_of_heroism),
+  elixir_of_hill_giant_strength: readThrowable('elixir_of_hill_giant_strength', t.elixir_of_hill_giant_strength),
+  elixir_of_barkskin: readThrowable('elixir_of_barkskin', t.elixir_of_barkskin),
+  elixir_of_fire_resistance: readThrowable('elixir_of_fire_resistance', t.elixir_of_fire_resistance),
+  elixir_of_cold_resistance: readThrowable('elixir_of_cold_resistance', t.elixir_of_cold_resistance),
+  elixir_of_lightning_resistance: readThrowable('elixir_of_lightning_resistance', t.elixir_of_lightning_resistance),
+  elixir_of_poison_resistance: readThrowable('elixir_of_poison_resistance', t.elixir_of_poison_resistance),
+  elixir_of_acid_resistance: readThrowable('elixir_of_acid_resistance', t.elixir_of_acid_resistance),
 } as const satisfies Record<ThrowableId, ThrowableDef>;
 
 /** The texture key of a flask's or potion's picture. */
 export const throwableIconKey = (id: ThrowableId): string => `item_${id}`;
+
+/** Whether it can be drunk (a potion or an elixir), not only thrown (a flask, a poison). */
+export const drinkable = (id: ThrowableId): boolean => THROWABLES[id].effect !== null;
+
+/** Whether it can be put on a weapon (a poison). */
+export const coats = (id: ThrowableId): boolean => THROWABLES[id].coat !== null;
+
+/**
+ * A flask or potion on the quick bar (`item:<id>`): bound anywhere, at level 0; a press there takes the first of its kind
+ * out of the bag — a tap drinks a potion, a key held and let go throws it where it is aimed (a flask is always thrown).
+ */
+const ITEM_PREFIX = 'item:';
+
+export function itemBinding(id: ThrowableId): string {
+  return `${ITEM_PREFIX}${id}`;
+}
+
+export function bindingItemId(spell: string): ThrowableId | null {
+  if (!spell.startsWith(ITEM_PREFIX)) return null;
+  const id = spell.slice(ITEM_PREFIX.length);
+  return isThrowableId(id) ? id : null;
+}
 
 /**
  * Anything else a hero throws (D&D's improvised weapon): 1d4 bludgeoning plus Strength, rolled to hit with Strength and

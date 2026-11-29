@@ -1,6 +1,6 @@
 import type { SpellId } from '../rules/Spells';
 import type { VfxEffectId } from './Vfx';
-import type { ThrownKind } from '../rules/Throwables';
+import type { ThrowableId, ThrownKind } from '../rules/Throwables';
 import type { AfflictionKind } from '../world';
 
 /**
@@ -97,6 +97,44 @@ export const SPELL_VFX: Readonly<Partial<Record<SpellId, SpellVfx>>> = {
   flaming_sphere: { zone: 'flaming-sphere' },
   web: { burst: 'web' },
 };
+
+/**
+ * The flasks', poisons', potions' and elixirs' particles (src/data/throwables.json; systems/ThrowSystem.ts, systems/Potions.ts):
+ * `splash` where one thrown bursts (liquid fire, a slick of grease, a hiss of acid, poison's green spray, holy water's
+ * sparkling burst, any potion's glass and liquid); `drink` on whoever drinks it or is wet by it — healing's blue glow (the
+ * blue crosses rise with it, the `fx_heal_plus` strip), haste's golden streaks, heroism's golden embers, the giant's red
+ * might, barkskin's flakes of bark, each resistance in its element's colour, invisibility's shimmer.
+ */
+export const POTION_VFX: Readonly<Record<ThrowableId, { splash?: VfxEffectId; drink?: VfxEffectId }>> = {
+  alchemists_fire: { splash: 'alchemists-fire' },
+  grease_bottle: { splash: 'grease-splash' },
+  acid_vial: { splash: 'acid-vial' },
+  holy_water: { splash: 'holy-water' },
+  basic_poison: { splash: 'poison-splash' },
+  potion_of_healing: { splash: 'potion-splash', drink: 'potion-heal' },
+  potion_of_greater_healing: { splash: 'potion-splash', drink: 'potion-heal' },
+  potion_of_superior_healing: { splash: 'potion-splash', drink: 'potion-heal' },
+  potion_of_supreme_healing: { splash: 'potion-splash', drink: 'potion-heal' },
+  potion_of_speed: { splash: 'potion-splash', drink: 'potion-speed' },
+  potion_of_invisibility: { splash: 'potion-splash' },
+  elixir_of_heroism: { splash: 'potion-splash', drink: 'potion-heroism' },
+  elixir_of_hill_giant_strength: { splash: 'potion-splash', drink: 'elixir-strength' },
+  elixir_of_barkskin: { splash: 'potion-splash', drink: 'elixir-barkskin' },
+  elixir_of_fire_resistance: { splash: 'potion-splash', drink: 'elixir-fire' },
+  elixir_of_cold_resistance: { splash: 'potion-splash', drink: 'elixir-cold' },
+  elixir_of_lightning_resistance: { splash: 'potion-splash', drink: 'elixir-lightning' },
+  elixir_of_poison_resistance: { splash: 'potion-splash', drink: 'elixir-poison' },
+  elixir_of_acid_resistance: { splash: 'potion-splash', drink: 'elixir-acid' },
+};
+
+/** The blue crosses rising off a body a potion heals: the strip built at load (assets/AssetLoader.ts) and its frames. */
+export const HEAL_CROSS_SHEET = 'fx_heal_plus';
+export const HEAL_CROSS_FRAMES = 12;
+
+/** A hasted hero (a Potion of Speed) keeps golden streaks of speed round them while it lasts. */
+export const HASTE_AURA: VfxEffectId = 'haste-aura';
+/** A scroll read flares in the reader's hands, its parchment crumbling to golden dust (systems/SpellSystem.ts `readScroll`). */
+export const SCROLL_READ: VfxEffectId = 'scroll-read';
 
 /** The flasks' flight, a trail of particles behind them (systems/ThrowSystem.ts). */
 export const FLASK_FLIGHT: Readonly<Partial<Record<ThrownKind, VfxEffectId>>> = { alchemists_fire: 'alchemists-fire-flight', grease_bottle: 'grease-flight' };

@@ -9,6 +9,8 @@ import { ARMOR_BASES, armorStats } from '../rules/ArmorTable';
 import type { ArmorBase } from '../rules/ArmorTable';
 import medals from '../data/medals.json';
 import { THROWABLE_IDS, THROWABLES, throwableIconKey } from '../rules/Throwables';
+import { SCROLLS, SCROLL_SPELLS, scrollIconKey } from '../rules/Scrolls';
+import type { SpellId } from '../rules/Spells';
 
 /**
  * Every weapon, shield, suit of armour and medal the game knows. Weapons, shields and armour are made from the rules'
@@ -117,6 +119,16 @@ export function consumable(id: (typeof THROWABLE_IDS)[number]): InventoryItem {
 /** One of every flask and potion. */
 export const CONSUMABLES: readonly InventoryItem[] = THROWABLE_IDS.map(consumable);
 
+/** A spell scroll (src/data/scrolls.json, rules/Scrolls.ts): read once, it casts its spell and is gone. */
+export function scroll(spell: SpellId): InventoryItem {
+  const def = SCROLLS.get(spell);
+  const name = def?.name ?? spell;
+  return { id: `scroll_${spell}`, type: 'scroll', name, value: priceInGold(def?.cost ?? 0), weight: def?.weight ?? 0, icon: scrollIconKey(spell), kind: spell, stats: {} };
+}
+
+/** One of every scroll. */
+export const SCROLL_ITEMS: readonly InventoryItem[] = SCROLL_SPELLS.map(scroll);
+
 /** Weapons to fight with (not shields). */
 export const HAND_WEAPONS: readonly InventoryItem[] = WEAPONS.filter((item) => item.gear === 'weapon');
 
@@ -126,7 +138,8 @@ export function catalogIconSources(): Array<{ key: string; src: string }> {
   const shields = ARMOR_BASES.flatMap((base) => (armorStats(base).category === 'shield' ? armorStats(base).art.map((src, i) => ({ key: `${base}_${numbered(i)}`, src })) : []));
   const medalArt = medals.items.flatMap((raw: unknown) => (isRecord(raw) && typeof raw.src === 'string' && typeof raw.icon === 'string' ? [{ key: raw.icon, src: raw.src }] : []));
   const flasks = THROWABLE_IDS.map((id) => ({ key: throwableIconKey(id), src: THROWABLES[id].icon }));
-  return [...weapons, ...shields, ...medalArt, ...flasks];
+  const scrollArt = SCROLL_SPELLS.map((spell) => ({ key: scrollIconKey(spell), src: SCROLLS.get(spell)?.icon ?? '' }));
+  return [...weapons, ...shields, ...medalArt, ...flasks, ...scrollArt];
 }
 
 /** The colours each suit of armour comes in, by its id. */

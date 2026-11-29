@@ -5,7 +5,7 @@ import { lazyTexture, requestArt } from '../assets/LazyArt';
 import { reportRejection } from '../core/errors';
 import { itemIcon, statShort } from '../entities/Items';
 import { text } from '../core/texts';
-import { diceRange, formatModifier } from '../rules/Dice';
+import { diceRange, formatDice, formatModifier } from '../rules/Dice';
 import type { Dice } from '../rules/Dice';
 import { armorRule, magicBonus, weaponRule } from '../rules/Equipment';
 import type { ArmorRule } from '../rules/ArmorTable';
@@ -17,13 +17,17 @@ import type { WeaponActionId } from '../rules/WeaponActions';
 import { RARITY_COLORS, isMagicItem, rarityOf } from '../rules/Rarity';
 import { compareItems } from '../game/ItemCompare';
 import type { Measure, Verdict } from '../game/ItemCompare';
-import { armorCategoryName, armorName, damageTypeName, propertyName, weaponName } from '../rules/Names';
+import { armorCategoryName, armorName, damageTypeName, propertyName, spellName, weaponName } from '../rules/Names';
 import { DAMAGE_COLORS } from './TipText';
 import { DAMAGE_GLYPHS, diceTexture, glyphTexture, weaponGlyph } from './ItemIcons';
 import type { Glyph } from './ItemIcons';
 import { PixelLabel } from './PixelText';
 import { THEME } from './Theme';
-import { THROWABLES, isThrowableId } from '../rules/Throwables';
+import { THROWABLES, coats, drinkable, isThrowableId } from '../rules/Throwables';
+import { isScrollSpell } from '../rules/Scrolls';
+import { SPELLS, TICKS_PER_SECOND } from '../rules/Spells';
+import type { SpellId } from '../rules/Spells';
+import { potionEffectLine } from './ItemSummary';
 import type { ThrowableDef } from '../rules/Throwables';
 import { pxToFeet } from '../rules/Scale';
 
@@ -152,13 +156,15 @@ function diceText(dice: Pick<Dice, 'count' | 'sides'>, add: number): string {
 }
 
 /** The kind of item, under its name: "Uncommon Magic Weapon", "Common Armour", "Rare Shield". */
-/** A potion's healing, in green. */
+/** A potion's healing, in green; what other potions and scrolls do, in a pale blue. */
 const HEAL_COLOR = 0x7ee07e;
+const POTION_COLOR = 0x8cc8ff;
 
 function subtitleOf(item: InventoryItem): string {
   const rarity = text(`item.rarity.${rarityOf(item)}`);
   const magic = isMagicItem(item);
   if (item.type === 'consumable') return text('item.sort.consumable', { rarity });
+  if (item.type === 'scroll') return text('item.sort.scroll', { rarity });
   const sort = weaponRule(item) ? 'weapon' : armorRule(item)?.rule.category === 'shield' ? 'shield' : item.gear === 'head' ? 'head' : armorRule(item) ? 'armor' : 'other';
   return text(magic ? `item.sort.magic_${sort}` : `item.sort.${sort}`, { rarity });
 }
@@ -325,6 +331,7 @@ export class ItemTooltip {
     const armor = armorRule(item);
     if (armor) this.armorFigures(item, armor.rule, verdicts.ac);
     if (item.type === 'consumable' && isThrowableId(item.kind)) this.flaskFigures(THROWABLES[item.kind]);
+    if (item.type === 'scroll' && isScrollSpell(item.kind)) this.scrollFigures(item.kind);
     this.y = Math.max(this.y, PAD + PICTURE);
   }
 
@@ -346,12 +353,40 @@ export class ItemTooltip {
       else this.damageLine(written, def.damageType, x, THEME.text);
       if (def.heal) this.y += LINE_H;
     }
+    this.effectLines(def);
     this.y += 2;
     this.label(text('item.tip.throw_reach', { range: pxToFeet(def.range), radius: pxToFeet(def.radius) }), THEME.muted, PAD, this.y);
     this.y += LINE_H;
-    if (!def.heal) return;
-    this.label(text('item.tip.potion_splash'), HEAL_COLOR, PAD, this.y);
+    const splash = def.heal ? 'item.tip.potion_splash' : def.effect ? 'item.tip.splash_potion' : null;
+    if (splash) this.line(text(splash), def.heal ? HEAL_COLOR : POTION_COLOR);
+    if (def.creatures) this.line(text('item.tip.only_creatures', { creatures: def.creatures.join(' and ') }), THEME.muted);
+    if (def.coat) {
+      const seconds = Math.round(def.coatTicks / TICKS_PER_SECOND);
+      this.line(text('item.tip.coat', { dice: formatDice(def.coat), type: damageTypeName(def.damageType), seconds }), DAMAGE_COLORS[def.damageType]);
+    }
+  }
+
+  /** What drinking a potion other than healing does, in its colour (and that only one elixir works at a time). */
+  private effectLines(def: ThrowableDef): void {
+    const effect = potionEffectLine(def);
+    if (!effect) return;
+    this.line(effect, def.resist ? DAMAGE_COLORS[def.resist] : POTION_COLOR);
+    if (def.effect === 'elixir') this.line(text('item.tip.effect.elixir_note'), THEME.muted);
+  }
+
+  /** A line of text across the tooltip, a line further down. */
+  private line(words: string, color: number): void {
+    this.label(words, color, PAD, this.y);
     this.y += LINE_H;
+  }
+
+  /** A scroll: the spell it casts (and at what level), whoever reads it, once. */
+  private scrollFigures(spell: SpellId): void {
+    const level = SPELLS[spell].level;
+    const at = level === 0 ? text('item.tip.scroll_cantrip') : text('item.tip.scroll_level', { level });
+    this.label(spellName(spell), POTION_COLOR, PAD, this.y, HEADLINE_SCALE);
+    this.y += HEADLINE_H + 2;
+    this.line(text('item.tip.scroll_spell', { spell: spellName(spell), level: at }), THEME.muted);
   }
 
   /** The name across the top: runs of letters, those a search matched in their own colour. */
@@ -402,11 +437,13 @@ export class ItemTooltip {
     this.y += LINE_H;
   }
 
-  /** Its enchantment and what its damage of another kind makes it; returns whether it has any. */
+  /** Its enchantment, what its damage of another kind makes it, and the poison it is coated in; returns whether it has any. */
   private enchantment(item: InventoryItem): boolean {
     const bonus = magicBonus(item);
     const extra = item.extraDamage;
-    if (!bonus && !extra) return false;
+    const coat = item.coating && item.coating.ticks > 0 ? item.coating : null;
+    if (coat) this.coatLine(coat);
+    if (!bonus && !extra) return !!coat;
     if (bonus) {
       this.glyph('sparkle', ENCHANT_COLOR, PAD, this.y);
       const key = weaponRule(item) ? 'item.tip.weapon_enchantment' : 'item.tip.armor_enchantment';
@@ -419,6 +456,17 @@ export class ItemTooltip {
       this.y += LINE_H + 2;
     }
     return true;
+  }
+
+  /** A weapon coated in poison: the poison, its damage on every hit and how long it has left. */
+  private coatLine(coat: NonNullable<InventoryItem['coating']>): void {
+    const def = THROWABLES[coat.kind];
+    if (!def.coat) return;
+    const seconds = Math.ceil(coat.ticks / TICKS_PER_SECOND);
+    this.glyph(DAMAGE_GLYPHS[def.damageType], DAMAGE_COLORS[def.damageType], PAD, this.y - 1);
+    const words = text('item.tip.coated', { poison: def.name, dice: formatDice(def.coat), type: damageTypeName(def.damageType), seconds });
+    this.label(words, DAMAGE_COLORS[def.damageType], PAD + GLYPH + GLYPH_GAP, this.y);
+    this.y += LINE_H + 2;
   }
 
   /**
@@ -531,10 +579,11 @@ export class ItemTooltip {
       const glyph: Glyph = armor.rule.category === 'shield' ? 'shield' : item.gear === 'head' ? 'helmet' : 'armor';
       return [{ text: armorName(armor.base), color: THEME.text, glyph }, { text: armorCategoryName(armor.rule.category), color: THEME.muted }];
     }
-    if (item.type === 'consumable') {
-      const drinkable = isThrowableId(item.kind) && THROWABLES[item.kind].heal !== null;
-      return [{ text: text(drinkable ? 'item.tip.potion_use' : 'item.tip.flask_use'), color: THEME.muted }];
+    if (item.type === 'consumable' && isThrowableId(item.kind)) {
+      const use = drinkable(item.kind) ? 'item.tip.potion_use' : coats(item.kind) ? 'item.tip.poison_use' : 'item.tip.flask_use';
+      return [{ text: text(use), color: THEME.muted }];
     }
+    if (item.type === 'scroll') return [{ text: text('item.tip.scroll_use'), color: THEME.muted }];
     return [{ text: item.kind ?? item.type, color: THEME.muted }];
   }
 

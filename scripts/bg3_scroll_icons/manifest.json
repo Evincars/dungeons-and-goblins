@@ -1,0 +1,794 @@
+[
+  {
+    "scroll": "Scroll of Aid",
+    "spell": "aid",
+    "url": "https://bg3.wiki/w/images/9/90/Scroll_of_Aid_Unfaded_Icon.png",
+    "file": "Scroll of Aid.png"
+  },
+  {
+    "scroll": "Scroll of Animal Friendship",
+    "spell": "animal_friendship",
+    "url": "https://bg3.wiki/w/images/a/a2/Scroll_of_Animal_Friendship_Unfaded_Icon.png",
+    "file": "Scroll of Animal Friendship.png"
+  },
+  {
+    "scroll": "Scroll of Animate Dead",
+    "spell": "animate_dead",
+    "url": "https://bg3.wiki/w/images/e/e9/Scroll_of_Animate_Dead_Unfaded_Icon.png",
+    "file": "Scroll of Animate Dead.png"
+  },
+  {
+    "scroll": "Scroll of Arcane Eye",
+    "spell": null,
+    "url": "https://bg3.wiki/w/images/d/dc/Scroll_of_Arcane_Eye_Unfaded_Icon.png",
+    "file": "Scroll of Arcane Eye.png"
+  },
+  {
+    "scroll": "Scroll of Arcane Lock",
+    "spell": "arcane_lock",
+    "url": "https://bg3.wiki/w/images/d/df/Scroll_of_Arcane_Lock_Unfaded_Icon.png",
+    "file": "Scroll of Arcane Lock.png"
+  },
+  {
+    "scroll": "Scroll of Armour of Agathys",
+    "spell": "armor_of_agathys",
+    "url": "https://bg3.wiki/w/images/2/27/Scroll_of_Armour_of_Agathys_Unfaded_Icon.png",
+    "file": "Scroll of Armour of Agathys.png"
+  },
+  {
+    "scroll": "Scroll of Artistry of War",
+    "spell": null,
+    "url": "https://bg3.wiki/w/images/5/52/Scroll_of_Artistry_of_War_Unfaded_Icon.png",
+    "file": "Scroll of Artistry of War.png"
+  },
+  {
+    "scroll": "Scroll of Bane",
+    "spell": "bane",
+    "url": "https://bg3.wiki/w/images/6/66/Scroll_of_Bane_Unfaded_Icon.png",
+    "file": "Scroll of Bane.png"
+  },
+  {
+    "scroll": "Scroll of Banishment",
+    "spell": "banishment",
+    "url": "https://bg3.wiki/w/images/5/5f/Scroll_of_Banishment_Unfaded_Icon.png",
+    "file": "Scroll of Banishment.png"
+  },
+  {
+    "scroll": "Scroll of Barkskin",
+    "spell": "barkskin",
+    "url": "https://bg3.wiki/w/images/3/3d/Scroll_of_Barkskin_Unfaded_Icon.png",
+    "file": "Scroll of Barkskin.png"
+  },
+  {
+    "scroll": "Scroll of Bestial Communion",
+    "spell": null,
+    "url": "https://bg3.wiki/w/images/9/99/Scroll_of_Bestial_Communion_Unfaded_Icon.png",
+    "file": "Scroll of Bestial Communion.png"
+  },
+  {
+    "scroll": "Scroll of Bestow Curse",
+    "spell": "bestow_curse",
+    "url": "https://bg3.wiki/w/images/1/16/Scroll_of_Bestow_Curse_Unfaded_Icon.png",
+    "file": "Scroll of Bestow Curse.png"
+  },
+  {
+    "scroll": "Scroll of Bless",
+    "spell": "bless",
+    "url": "https://bg3.wiki/w/images/f/fb/Scroll_of_Bless_Unfaded_Icon.png",
+    "file": "Scroll of Bless.png"
+  },
+  {
+    "scroll": "Scroll of Blight",
+    "spell": "blight",
+    "url": "https://bg3.wiki/w/images/1/16/Scroll_of_Blight_Unfaded_Icon.png",
+    "file": "Scroll of Blight.png"
+  },
+  {
+    "scroll": "Scroll of Blindness",
+    "spell": "blindness",
+    "url": "https://bg3.wiki/w/images/4/49/Scroll_of_Blindness_Unfaded_Icon.png",
+    "file": "Scroll of Blindness.png"
+  },
+  {
+    "scroll": "Scroll of Blink",
+    "spell": "blink",
+    "url": "https://bg3.wiki/w/images/f/f7/Scroll_of_Blink_Unfaded_Icon.png",
+    "file": "Scroll of Blink.png"
+  },
+  {
+    "scroll": "Scroll of Blur",
+    "spell": "blur",
+    "url": "https://bg3.wiki/w/images/4/4e/Scroll_of_Blur_Unfaded_Icon.png",
+    "file": "Scroll of Blur.png"
+  },
+  {
+    "scroll": "Scroll of Burning Hands",
+    "spell": "burning_hands",
+    "url": "https://bg3.wiki/w/images/c/ce/Scroll_of_Burning_Hands_Unfaded_Icon.png",
+    "file": "Scroll of Burning Hands.png"
+  },
+  {
+    "scroll": "Scroll of Chain Lightning",
+    "spell": "chain_lightning",
+    "url": "https://bg3.wiki/w/images/0/04/Scroll_of_Chain_Lightning_Unfaded_Icon.png",
+    "file": "Scroll of Chain Lightning.png"
+  },
+  {
+    "scroll": "Scroll of Charm Person",
+    "spell": "charm_person",
+    "url": "https://bg3.wiki/w/images/e/eb/Scroll_of_Charm_Person_Unfaded_Icon.png",
+    "file": "Scroll of Charm Person.png"
+  },
+  {
+    "scroll": "Scroll of Chill Touch",
+    "spell": "chill_touch",
+    "url": "https://bg3.wiki/w/images/b/b2/Scroll_of_Chill_Touch_Unfaded_Icon.png",
+    "file": "Scroll of Chill Touch.png"
+  },
+  {
+    "scroll": "Scroll of Chromatic Orb",
+    "spell": "chromatic_orb",
+    "url": "https://bg3.wiki/w/images/a/ab/Scroll_of_Chromatic_Orb_Unfaded_Icon.png",
+    "file": "Scroll of Chromatic Orb.png"
+  },
+  {
+    "scroll": "Scroll of Circle of Death",
+    "spell": "circle_of_death",
+    "url": "https://bg3.wiki/w/images/f/f5/Scroll_of_Circle_of_Death_Unfaded_Icon.png",
+    "file": "Scroll of Circle of Death.png"
+  },
+  {
+    "scroll": "Scroll of Cloud of Daggers",
+    "spell": "cloud_of_daggers",
+    "url": "https://bg3.wiki/w/images/1/1b/Scroll_of_Cloud_of_Daggers_Unfaded_Icon.png",
+    "file": "Scroll of Cloud of Daggers.png"
+  },
+  {
+    "scroll": "Scroll of Cloudkill",
+    "spell": "cloudkill",
+    "url": "https://bg3.wiki/w/images/0/09/Scroll_of_Cloudkill_Unfaded_Icon.png",
+    "file": "Scroll of Cloudkill.png"
+  },
+  {
+    "scroll": "Scroll of Colour Spray",
+    "spell": "color_spray",
+    "url": "https://bg3.wiki/w/images/d/d8/Scroll_of_Colour_Spray_Unfaded_Icon.png",
+    "file": "Scroll of Colour Spray.png"
+  },
+  {
+    "scroll": "Scroll of Cone of Cold",
+    "spell": "cone_of_cold",
+    "url": "https://bg3.wiki/w/images/c/c5/Scroll_of_Cone_of_Cold_Unfaded_Icon.png",
+    "file": "Scroll of Cone of Cold.png"
+  },
+  {
+    "scroll": "Scroll of Confusion",
+    "spell": "confusion",
+    "url": "https://bg3.wiki/w/images/d/d8/Scroll_of_Confusion_Unfaded_Icon.png",
+    "file": "Scroll of Confusion.png"
+  },
+  {
+    "scroll": "Scroll of Conjure Elemental",
+    "spell": "conjure_elemental",
+    "url": "https://bg3.wiki/w/images/e/e6/Scroll_of_Conjure_Elemental_Unfaded_Icon.png",
+    "file": "Scroll of Conjure Elemental.png"
+  },
+  {
+    "scroll": "Scroll of Conjure Minor Elemental",
+    "spell": "conjure_minor_elemental",
+    "url": "https://bg3.wiki/w/images/d/d4/Scroll_of_Conjure_Minor_Elemental_Unfaded_Icon.png",
+    "file": "Scroll of Conjure Minor Elemental.png"
+  },
+  {
+    "scroll": "Scroll of Counterspell",
+    "spell": "counterspell",
+    "url": "https://bg3.wiki/w/images/7/7c/Scroll_of_Counterspell_Unfaded_Icon.png",
+    "file": "Scroll of Counterspell.png"
+  },
+  {
+    "scroll": "Scroll of Crown of Madness",
+    "spell": "crown_of_madness",
+    "url": "https://bg3.wiki/w/images/6/69/Scroll_of_Crown_of_Madness_Unfaded_Icon.png",
+    "file": "Scroll of Crown of Madness.png"
+  },
+  {
+    "scroll": "Scroll of Cure Wounds",
+    "spell": "cure_wounds",
+    "url": "https://bg3.wiki/w/images/f/f7/Scroll_of_Cure_Wounds_Unfaded_Icon.png",
+    "file": "Scroll of Cure Wounds.png"
+  },
+  {
+    "scroll": "Scroll of Darkness",
+    "spell": "darkness",
+    "url": "https://bg3.wiki/w/images/5/56/Scroll_of_Darkness_Unfaded_Icon.png",
+    "file": "Scroll of Darkness.png"
+  },
+  {
+    "scroll": "Scroll of Darkvision",
+    "spell": "darkvision",
+    "url": "https://bg3.wiki/w/images/8/8b/Scroll_of_Darkvision_Unfaded_Icon.png",
+    "file": "Scroll of Darkvision.png"
+  },
+  {
+    "scroll": "Scroll of Detect Thoughts",
+    "spell": "detect_thoughts",
+    "url": "https://bg3.wiki/w/images/5/50/Scroll_of_Detect_Thoughts_Unfaded_Icon.png",
+    "file": "Scroll of Detect Thoughts.png"
+  },
+  {
+    "scroll": "Scroll of Dethrone",
+    "spell": null,
+    "url": "https://bg3.wiki/w/images/d/d9/Scroll_of_Dethrone_Unfaded_Icon.png",
+    "file": "Scroll of Dethrone.png"
+  },
+  {
+    "scroll": "Scroll of Dimension Door",
+    "spell": "dimension_door",
+    "url": "https://bg3.wiki/w/images/3/30/Scroll_of_Dimension_Door_Unfaded_Icon.png",
+    "file": "Scroll of Dimension Door.png"
+  },
+  {
+    "scroll": "Scroll of Disguise Self",
+    "spell": "disguise_self",
+    "url": "https://bg3.wiki/w/images/e/e1/Scroll_of_Disguise_Self_Unfaded_Icon.png",
+    "file": "Scroll of Disguise Self.png"
+  },
+  {
+    "scroll": "Scroll of Disintegrate",
+    "spell": "disintegrate",
+    "url": "https://bg3.wiki/w/images/3/39/Scroll_of_Disintegrate_Unfaded_Icon.png",
+    "file": "Scroll of Disintegrate.png"
+  },
+  {
+    "scroll": "Scroll of Dominate Person",
+    "spell": "dominate_person",
+    "url": "https://bg3.wiki/w/images/f/fb/Scroll_of_Dominate_Person_Unfaded_Icon.png",
+    "file": "Scroll of Dominate Person.png"
+  },
+  {
+    "scroll": "Scroll of Enlarge",
+    "spell": "enlarge_reduce",
+    "url": "https://bg3.wiki/w/images/6/60/Scroll_of_Enlarge_Unfaded_Icon.png",
+    "file": "Scroll of Enlarge.png"
+  },
+  {
+    "scroll": "Scroll of Entangle",
+    "spell": "entangle",
+    "url": "https://bg3.wiki/w/images/1/1b/Scroll_of_Entangle_Unfaded_Icon.png",
+    "file": "Scroll of Entangle.png"
+  },
+  {
+    "scroll": "Scroll of Evard's Black Tentacles",
+    "spell": "evards_black_tentacles",
+    "url": "https://bg3.wiki/w/images/0/04/Scroll_of_Evard%27s_Black_Tentacles_Unfaded_Icon.png",
+    "file": "Scroll of Evard's Black Tentacles.png"
+  },
+  {
+    "scroll": "Scroll of Expeditious Retreat",
+    "spell": "expeditious_retreat",
+    "url": "https://bg3.wiki/w/images/5/5a/Scroll_of_Expeditious_Retreat_Unfaded_Icon.png",
+    "file": "Scroll of Expeditious Retreat.png"
+  },
+  {
+    "scroll": "Scroll of Eyebite",
+    "spell": "eyebite",
+    "url": "https://bg3.wiki/w/images/b/be/Scroll_of_Eyebite_Unfaded_Icon.png",
+    "file": "Scroll of Eyebite.png"
+  },
+  {
+    "scroll": "Scroll of False Life",
+    "spell": "false_life",
+    "url": "https://bg3.wiki/w/images/8/8e/Scroll_of_False_Life_Unfaded_Icon.png",
+    "file": "Scroll of False Life.png"
+  },
+  {
+    "scroll": "Scroll of Fear",
+    "spell": "fear",
+    "url": "https://bg3.wiki/w/images/c/c7/Scroll_of_Fear_Unfaded_Icon.png",
+    "file": "Scroll of Fear.png"
+  },
+  {
+    "scroll": "Scroll of Feather Fall",
+    "spell": "feather_fall",
+    "url": "https://bg3.wiki/w/images/9/98/Scroll_of_Feather_Fall_Unfaded_Icon.png",
+    "file": "Scroll of Feather Fall.png"
+  },
+  {
+    "scroll": "Scroll of Feign Death",
+    "spell": "feign_death",
+    "url": "https://bg3.wiki/w/images/5/55/Scroll_of_Feign_Death_Unfaded_Icon.png",
+    "file": "Scroll of Feign Death.png"
+  },
+  {
+    "scroll": "Scroll of Find Familiar",
+    "spell": "find_familiar",
+    "url": "https://bg3.wiki/w/images/9/95/Scroll_of_Find_Familiar_Unfaded_Icon.png",
+    "file": "Scroll of Find Familiar.png"
+  },
+  {
+    "scroll": "Scroll of Fire Shield",
+    "spell": "fire_shield",
+    "url": "https://bg3.wiki/w/images/4/42/Scroll_of_Fire_Shield_Unfaded_Icon.png",
+    "file": "Scroll of Fire Shield.png"
+  },
+  {
+    "scroll": "Scroll of Fire Shield Chill",
+    "spell": null,
+    "url": "https://bg3.wiki/w/images/8/87/Scroll_of_Fire_Shield_Chill_Unfaded_Icon.png",
+    "file": "Scroll of Fire Shield Chill.png"
+  },
+  {
+    "scroll": "Scroll of Fireball",
+    "spell": "fireball",
+    "url": "https://bg3.wiki/w/images/5/59/Scroll_of_Fireball_Unfaded_Icon.png",
+    "file": "Scroll of Fireball.png"
+  },
+  {
+    "scroll": "Scroll of Firebolt",
+    "spell": "fire_bolt",
+    "url": "https://bg3.wiki/w/images/9/99/Scroll_of_Firebolt_Unfaded_Icon.png",
+    "file": "Scroll of Firebolt.png"
+  },
+  {
+    "scroll": "Scroll of Flame Blade",
+    "spell": "flame_blade",
+    "url": "https://bg3.wiki/w/images/5/52/Scroll_of_Flame_Blade_Unfaded_Icon.png",
+    "file": "Scroll of Flame Blade.png"
+  },
+  {
+    "scroll": "Scroll of Flaming Sphere",
+    "spell": "flaming_sphere",
+    "url": "https://bg3.wiki/w/images/2/2b/Scroll_of_Flaming_Sphere_Unfaded_Icon.png",
+    "file": "Scroll of Flaming Sphere.png"
+  },
+  {
+    "scroll": "Scroll of Flesh to Stone",
+    "spell": "flesh_to_stone",
+    "url": "https://bg3.wiki/w/images/1/18/Scroll_of_Flesh_to_Stone_Unfaded_Icon.png",
+    "file": "Scroll of Flesh to Stone.png"
+  },
+  {
+    "scroll": "Scroll of Fly",
+    "spell": "fly",
+    "url": "https://bg3.wiki/w/images/1/1c/Scroll_of_Fly_Unfaded_Icon.png",
+    "file": "Scroll of Fly.png"
+  },
+  {
+    "scroll": "Scroll of Fog Cloud",
+    "spell": "fog_cloud",
+    "url": "https://bg3.wiki/w/images/5/55/Scroll_of_Fog_Cloud_Unfaded_Icon.png",
+    "file": "Scroll of Fog Cloud.png"
+  },
+  {
+    "scroll": "Scroll of Gaseous Form",
+    "spell": "gaseous_form",
+    "url": "https://bg3.wiki/w/images/6/6f/Scroll_of_Gaseous_Form_Unfaded_Icon.png",
+    "file": "Scroll of Gaseous Form.png"
+  },
+  {
+    "scroll": "Scroll of Globe of Invulnerability",
+    "spell": "globe_of_invulnerability",
+    "url": "https://bg3.wiki/w/images/0/0d/Scroll_of_Globe_of_Invulnerability_Unfaded_Icon.png",
+    "file": "Scroll of Globe of Invulnerability.png"
+  },
+  {
+    "scroll": "Scroll of Glyph of Warding",
+    "spell": "glyph_of_warding",
+    "url": "https://bg3.wiki/w/images/8/82/Scroll_of_Glyph_of_Warding_Unfaded_Icon.png",
+    "file": "Scroll of Glyph of Warding.png"
+  },
+  {
+    "scroll": "Scroll of Goodberry",
+    "spell": "goodberry",
+    "url": "https://bg3.wiki/w/images/c/c1/Scroll_of_Goodberry_Unfaded_Icon.png",
+    "file": "Scroll of Goodberry.png"
+  },
+  {
+    "scroll": "Scroll of Grease",
+    "spell": "grease",
+    "url": "https://bg3.wiki/w/images/f/f1/Scroll_of_Grease_Unfaded_Icon.png",
+    "file": "Scroll of Grease.png"
+  },
+  {
+    "scroll": "Scroll of Greater Invisibility",
+    "spell": "greater_invisibility",
+    "url": "https://bg3.wiki/w/images/4/4e/Scroll_of_Greater_Invisibility_Unfaded_Icon.png",
+    "file": "Scroll of Greater Invisibility.png"
+  },
+  {
+    "scroll": "Scroll of Guiding Bolt",
+    "spell": "guiding_bolt",
+    "url": "https://bg3.wiki/w/images/4/43/Scroll_of_Guiding_Bolt_Unfaded_Icon.png",
+    "file": "Scroll of Guiding Bolt.png"
+  },
+  {
+    "scroll": "Scroll of Gust of Wind",
+    "spell": "gust_of_wind",
+    "url": "https://bg3.wiki/w/images/c/c1/Scroll_of_Gust_of_Wind_Unfaded_Icon.png",
+    "file": "Scroll of Gust of Wind.png"
+  },
+  {
+    "scroll": "Scroll of Haste",
+    "spell": "haste",
+    "url": "https://bg3.wiki/w/images/a/ad/Scroll_of_Haste_Unfaded_Icon.png",
+    "file": "Scroll of Haste.png"
+  },
+  {
+    "scroll": "Scroll of Healing Word",
+    "spell": "healing_word",
+    "url": "https://bg3.wiki/w/images/3/38/Scroll_of_Healing_Word_Unfaded_Icon.png",
+    "file": "Scroll of Healing Word.png"
+  },
+  {
+    "scroll": "Scroll of Heat Metal",
+    "spell": "heat_metal",
+    "url": "https://bg3.wiki/w/images/b/bc/Scroll_of_Heat_Metal_Unfaded_Icon.png",
+    "file": "Scroll of Heat Metal.png"
+  },
+  {
+    "scroll": "Scroll of Hold Monster",
+    "spell": "hold_monster",
+    "url": "https://bg3.wiki/w/images/a/ad/Scroll_of_Hold_Monster_Unfaded_Icon.png",
+    "file": "Scroll of Hold Monster.png"
+  },
+  {
+    "scroll": "Scroll of Hold Person",
+    "spell": "hold_person",
+    "url": "https://bg3.wiki/w/images/3/32/Scroll_of_Hold_Person_Unfaded_Icon.png",
+    "file": "Scroll of Hold Person.png"
+  },
+  {
+    "scroll": "Scroll of Hypnotic Pattern",
+    "spell": "hypnotic_pattern",
+    "url": "https://bg3.wiki/w/images/a/ad/Scroll_of_Hypnotic_Pattern_Unfaded_Icon.png",
+    "file": "Scroll of Hypnotic Pattern.png"
+  },
+  {
+    "scroll": "Scroll of Ice Knife",
+    "spell": "ice_knife",
+    "url": "https://bg3.wiki/w/images/a/a2/Scroll_of_Ice_Knife_Unfaded_Icon.png",
+    "file": "Scroll of Ice Knife.png"
+  },
+  {
+    "scroll": "Scroll of Ice Storm",
+    "spell": "ice_storm",
+    "url": "https://bg3.wiki/w/images/6/6b/Scroll_of_Ice_Storm_Unfaded_Icon.png",
+    "file": "Scroll of Ice Storm.png"
+  },
+  {
+    "scroll": "Scroll of Inflict Wounds",
+    "spell": "inflict_wounds",
+    "url": "https://bg3.wiki/w/images/2/2b/Scroll_of_Inflict_Wounds_Unfaded_Icon.png",
+    "file": "Scroll of Inflict Wounds.png"
+  },
+  {
+    "scroll": "Scroll of Invisibility",
+    "spell": "invisibility",
+    "url": "https://bg3.wiki/w/images/0/05/Scroll_of_Invisibility_Unfaded_Icon.png",
+    "file": "Scroll of Invisibility.png"
+  },
+  {
+    "scroll": "Scroll of Jump",
+    "spell": "jump",
+    "url": "https://bg3.wiki/w/images/f/f3/Scroll_of_Jump_Unfaded_Icon.png",
+    "file": "Scroll of Jump.png"
+  },
+  {
+    "scroll": "Scroll of Knock",
+    "spell": "knock",
+    "url": "https://bg3.wiki/w/images/1/1a/Scroll_of_Knock_Unfaded_Icon.png",
+    "file": "Scroll of Knock.png"
+  },
+  {
+    "scroll": "Scroll of Lesser Restoration",
+    "spell": "lesser_restoration",
+    "url": "https://bg3.wiki/w/images/e/e7/Scroll_of_Lesser_Restoration_Unfaded_Icon.png",
+    "file": "Scroll of Lesser Restoration.png"
+  },
+  {
+    "scroll": "Scroll of Lightning Bolt",
+    "spell": "lightning_bolt",
+    "url": "https://bg3.wiki/w/images/e/ee/Scroll_of_Lightning_Bolt_Unfaded_Icon.png",
+    "file": "Scroll of Lightning Bolt.png"
+  },
+  {
+    "scroll": "Scroll of Longstrider",
+    "spell": "longstrider",
+    "url": "https://bg3.wiki/w/images/e/e4/Scroll_of_Longstrider_Unfaded_Icon.png",
+    "file": "Scroll of Longstrider.png"
+  },
+  {
+    "scroll": "Scroll of Mage Armour",
+    "spell": "mage_armor",
+    "url": "https://bg3.wiki/w/images/c/c9/Scroll_of_Mage_Armour_Unfaded_Icon.png",
+    "file": "Scroll of Mage Armour.png"
+  },
+  {
+    "scroll": "Scroll of Magic Missile",
+    "spell": "magic_missile",
+    "url": "https://bg3.wiki/w/images/e/e9/Scroll_of_Magic_Missile_Unfaded_Icon.png",
+    "file": "Scroll of Magic Missile.png"
+  },
+  {
+    "scroll": "Scroll of Magic Weapon",
+    "spell": "magic_weapon",
+    "url": "https://bg3.wiki/w/images/2/2d/Scroll_of_Magic_Weapon_Unfaded_Icon.png",
+    "file": "Scroll of Magic Weapon.png"
+  },
+  {
+    "scroll": "Scroll of Melf's Acid Arrow",
+    "spell": "melfs_acid_arrow",
+    "url": "https://bg3.wiki/w/images/1/1d/Scroll_of_Melf%27s_Acid_Arrow_Unfaded_Icon.png",
+    "file": "Scroll of Melf's Acid Arrow.png"
+  },
+  {
+    "scroll": "Scroll of Mirror Image",
+    "spell": "mirror_image",
+    "url": "https://bg3.wiki/w/images/a/a0/Scroll_of_Mirror_Image_Unfaded_Icon.png",
+    "file": "Scroll of Mirror Image.png"
+  },
+  {
+    "scroll": "Scroll of Misty Step",
+    "spell": "misty_step",
+    "url": "https://bg3.wiki/w/images/7/7b/Scroll_of_Misty_Step_Unfaded_Icon.png",
+    "file": "Scroll of Misty Step.png"
+  },
+  {
+    "scroll": "Scroll of Moonbeam",
+    "spell": "moonbeam",
+    "url": "https://bg3.wiki/w/images/9/98/Scroll_of_Moonbeam_Unfaded_Icon.png",
+    "file": "Scroll of Moonbeam.png"
+  },
+  {
+    "scroll": "Scroll of Otiluke's Freezing Sphere",
+    "spell": "otilukes_freezing_sphere",
+    "url": "https://bg3.wiki/w/images/4/43/Scroll_of_Otiluke%27s_Freezing_Sphere_Unfaded_Icon.png",
+    "file": "Scroll of Otiluke's Freezing Sphere.png"
+  },
+  {
+    "scroll": "Scroll of Otiluke's Resilient Sphere",
+    "spell": "otilukes_resilient_sphere",
+    "url": "https://bg3.wiki/w/images/b/bd/Scroll_of_Otiluke%27s_Resilient_Sphere_Unfaded_Icon.png",
+    "file": "Scroll of Otiluke's Resilient Sphere.png"
+  },
+  {
+    "scroll": "Scroll of Otto's Irresistible Dance",
+    "spell": "ottos_irresistible_dance",
+    "url": "https://bg3.wiki/w/images/8/8d/Scroll_of_Otto%27s_Irresistible_Dance_Unfaded_Icon.png",
+    "file": "Scroll of Otto's Irresistible Dance.png"
+  },
+  {
+    "scroll": "Scroll of Phantasmal Force",
+    "spell": "phantasmal_force",
+    "url": "https://bg3.wiki/w/images/7/72/Scroll_of_Phantasmal_Force_Unfaded_Icon.png",
+    "file": "Scroll of Phantasmal Force.png"
+  },
+  {
+    "scroll": "Scroll of Phantasmal Killer",
+    "spell": "phantasmal_killer",
+    "url": "https://bg3.wiki/w/images/b/bf/Scroll_of_Phantasmal_Killer_Unfaded_Icon.png",
+    "file": "Scroll of Phantasmal Killer.png"
+  },
+  {
+    "scroll": "Scroll of Planar Binding",
+    "spell": "planar_binding",
+    "url": "https://bg3.wiki/w/images/a/ae/Scroll_of_Planar_Binding_Unfaded_Icon.png",
+    "file": "Scroll of Planar Binding.png"
+  },
+  {
+    "scroll": "Scroll of Polymorph",
+    "spell": "polymorph",
+    "url": "https://bg3.wiki/w/images/4/4f/Scroll_of_Polymorph_Unfaded_Icon.png",
+    "file": "Scroll of Polymorph.png"
+  },
+  {
+    "scroll": "Scroll of Prayer of Healing",
+    "spell": "prayer_of_healing",
+    "url": "https://bg3.wiki/w/images/d/db/Scroll_of_Prayer_of_Healing_Unfaded_Icon.png",
+    "file": "Scroll of Prayer of Healing.png"
+  },
+  {
+    "scroll": "Scroll of Protection from Energy",
+    "spell": "protection_from_energy",
+    "url": "https://bg3.wiki/w/images/4/49/Scroll_of_Protection_from_Energy_Unfaded_Icon.png",
+    "file": "Scroll of Protection from Energy.png"
+  },
+  {
+    "scroll": "Scroll of Protection from Evil and Good",
+    "spell": "protection_from_evil_and_good",
+    "url": "https://bg3.wiki/w/images/b/b9/Scroll_of_Protection_from_Evil_and_Good_Unfaded_Icon.png",
+    "file": "Scroll of Protection from Evil and Good.png"
+  },
+  {
+    "scroll": "Scroll of Protection from Poison",
+    "spell": "protection_from_poison",
+    "url": "https://bg3.wiki/w/images/f/f1/Scroll_of_Protection_from_Poison_Unfaded_Icon.png",
+    "file": "Scroll of Protection from Poison.png"
+  },
+  {
+    "scroll": "Scroll of Ray of Enfeeblement",
+    "spell": "ray_of_enfeeblement",
+    "url": "https://bg3.wiki/w/images/e/e6/Scroll_of_Ray_of_Enfeeblement_Unfaded_Icon.png",
+    "file": "Scroll of Ray of Enfeeblement.png"
+  },
+  {
+    "scroll": "Scroll of Ray of Frost",
+    "spell": "ray_of_frost",
+    "url": "https://bg3.wiki/w/images/5/5a/Scroll_of_Ray_of_Frost_Unfaded_Icon.png",
+    "file": "Scroll of Ray of Frost.png"
+  },
+  {
+    "scroll": "Scroll of Ray of Sickness",
+    "spell": "ray_of_sickness",
+    "url": "https://bg3.wiki/w/images/9/93/Scroll_of_Ray_of_Sickness_Unfaded_Icon.png",
+    "file": "Scroll of Ray of Sickness.png"
+  },
+  {
+    "scroll": "Scroll of Remove Curse",
+    "spell": "remove_curse",
+    "url": "https://bg3.wiki/w/images/5/5a/Scroll_of_Remove_Curse_Unfaded_Icon.png",
+    "file": "Scroll of Remove Curse.png"
+  },
+  {
+    "scroll": "Scroll of Resistance",
+    "spell": "resistance",
+    "url": "https://bg3.wiki/w/images/f/fc/Scroll_of_Resistance_Unfaded_Icon.png",
+    "file": "Scroll of Resistance.png"
+  },
+  {
+    "scroll": "Scroll of Revivify",
+    "spell": "revivify",
+    "url": "https://bg3.wiki/w/images/6/62/Scroll_of_Revivify_Unfaded_Icon.png",
+    "file": "Scroll of Revivify.png"
+  },
+  {
+    "scroll": "Scroll of Scorching Ray",
+    "spell": "scorching_ray",
+    "url": "https://bg3.wiki/w/images/1/14/Scroll_of_Scorching_Ray_Unfaded_Icon.png",
+    "file": "Scroll of Scorching Ray.png"
+  },
+  {
+    "scroll": "Scroll of See Invisibility",
+    "spell": "see_invisibility",
+    "url": "https://bg3.wiki/w/images/2/2d/Scroll_of_See_Invisibility_Unfaded_Icon.png",
+    "file": "Scroll of See Invisibility.png"
+  },
+  {
+    "scroll": "Scroll of Seeming",
+    "spell": "seeming",
+    "url": "https://bg3.wiki/w/images/1/17/Scroll_of_Seeming_Unfaded_Icon.png",
+    "file": "Scroll of Seeming.png"
+  },
+  {
+    "scroll": "Scroll of Shatter",
+    "spell": "shatter",
+    "url": "https://bg3.wiki/w/images/3/33/Scroll_of_Shatter_Unfaded_Icon.png",
+    "file": "Scroll of Shatter.png"
+  },
+  {
+    "scroll": "Scroll of Shield of Faith",
+    "spell": "shield_of_faith",
+    "url": "https://bg3.wiki/w/images/f/f1/Scroll_of_Shield_of_Faith_Unfaded_Icon.png",
+    "file": "Scroll of Shield of Faith.png"
+  },
+  {
+    "scroll": "Scroll of Shocking Grasp",
+    "spell": "shocking_grasp",
+    "url": "https://bg3.wiki/w/images/9/95/Scroll_of_Shocking_Grasp_Unfaded_Icon.png",
+    "file": "Scroll of Shocking Grasp.png"
+  },
+  {
+    "scroll": "Scroll of Silence",
+    "spell": "silence",
+    "url": "https://bg3.wiki/w/images/7/7e/Scroll_of_Silence_Unfaded_Icon.png",
+    "file": "Scroll of Silence.png"
+  },
+  {
+    "scroll": "Scroll of Sleep",
+    "spell": "sleep",
+    "url": "https://bg3.wiki/w/images/2/28/Scroll_of_Sleep_Unfaded_Icon.png",
+    "file": "Scroll of Sleep.png"
+  },
+  {
+    "scroll": "Scroll of Sleet Storm",
+    "spell": "sleet_storm",
+    "url": "https://bg3.wiki/w/images/a/a7/Scroll_of_Sleet_Storm_Unfaded_Icon.png",
+    "file": "Scroll of Sleet Storm.png"
+  },
+  {
+    "scroll": "Scroll of Slow",
+    "spell": "slow",
+    "url": "https://bg3.wiki/w/images/1/11/Scroll_of_Slow_Unfaded_Icon.png",
+    "file": "Scroll of Slow.png"
+  },
+  {
+    "scroll": "Scroll of Speak With Dead",
+    "spell": "speak_with_dead",
+    "url": "https://bg3.wiki/w/images/a/aa/Scroll_of_Speak_With_Dead_Unfaded_Icon.png",
+    "file": "Scroll of Speak With Dead.png"
+  },
+  {
+    "scroll": "Scroll of Spike Growth",
+    "spell": "spike_growth",
+    "url": "https://bg3.wiki/w/images/0/07/Scroll_of_Spike_Growth_Unfaded_Icon.png",
+    "file": "Scroll of Spike Growth.png"
+  },
+  {
+    "scroll": "Scroll of Stinking Cloud",
+    "spell": "stinking_cloud",
+    "url": "https://bg3.wiki/w/images/4/4f/Scroll_of_Stinking_Cloud_Unfaded_Icon.png",
+    "file": "Scroll of Stinking Cloud.png"
+  },
+  {
+    "scroll": "Scroll of Stoneskin",
+    "spell": "stoneskin",
+    "url": "https://bg3.wiki/w/images/7/70/Scroll_of_Stoneskin_Unfaded_Icon.png",
+    "file": "Scroll of Stoneskin.png"
+  },
+  {
+    "scroll": "Scroll of Summon Quasit",
+    "spell": null,
+    "url": "https://bg3.wiki/w/images/9/95/Scroll_of_Summon_Quasit_Unfaded_Icon.png",
+    "file": "Scroll of Summon Quasit.png"
+  },
+  {
+    "scroll": "Scroll of Sunbeam",
+    "spell": "sunbeam",
+    "url": "https://bg3.wiki/w/images/3/31/Scroll_of_Sunbeam_Unfaded_Icon.png",
+    "file": "Scroll of Sunbeam.png"
+  },
+  {
+    "scroll": "Scroll of Tasha's Hideous Laughter",
+    "spell": "tashas_hideous_laughter",
+    "url": "https://bg3.wiki/w/images/7/75/Scroll_of_Tasha%27s_Hideous_Laughter_Unfaded_Icon.png",
+    "file": "Scroll of Tasha's Hideous Laughter.png"
+  },
+  {
+    "scroll": "Scroll of Telekinesis",
+    "spell": "telekinesis",
+    "url": "https://bg3.wiki/w/images/0/09/Scroll_of_Telekinesis_Unfaded_Icon.png",
+    "file": "Scroll of Telekinesis.png"
+  },
+  {
+    "scroll": "Scroll of Thunderwave",
+    "spell": "thunderwave",
+    "url": "https://bg3.wiki/w/images/c/c8/Scroll_of_Thunderwave_Unfaded_Icon.png",
+    "file": "Scroll of Thunderwave.png"
+  },
+  {
+    "scroll": "Scroll of Vampiric Touch",
+    "spell": "vampiric_touch",
+    "url": "https://bg3.wiki/w/images/d/dc/Scroll_of_Vampiric_Touch_Unfaded_Icon.png",
+    "file": "Scroll of Vampiric Touch.png"
+  },
+  {
+    "scroll": "Scroll of Wall of Fire",
+    "spell": "wall_of_fire",
+    "url": "https://bg3.wiki/w/images/c/c0/Scroll_of_Wall_of_Fire_Unfaded_Icon.png",
+    "file": "Scroll of Wall of Fire.png"
+  },
+  {
+    "scroll": "Scroll of Wall of Ice",
+    "spell": "wall_of_ice",
+    "url": "https://bg3.wiki/w/images/1/16/Scroll_of_Wall_of_Ice_Unfaded_Icon.png",
+    "file": "Scroll of Wall of Ice.png"
+  },
+  {
+    "scroll": "Scroll of Wall of Stone",
+    "spell": "wall_of_stone",
+    "url": "https://bg3.wiki/w/images/4/42/Scroll_of_Wall_of_Stone_Unfaded_Icon.png",
+    "file": "Scroll of Wall of Stone.png"
+  },
+  {
+    "scroll": "Scroll of Web",
+    "spell": "web",
+    "url": "https://bg3.wiki/w/images/9/9e/Scroll_of_Web_Unfaded_Icon.png",
+    "file": "Scroll of Web.png"
+  },
+  {
+    "scroll": "Scroll of Witch Bolt",
+    "spell": "witch_bolt",
+    "url": "https://bg3.wiki/w/images/7/76/Scroll_of_Witch_Bolt_Unfaded_Icon.png",
+    "file": "Scroll of Witch Bolt.png"
+  }
+]

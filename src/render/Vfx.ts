@@ -45,6 +45,9 @@ export const VFX_EFFECTS = [
   'blur', 'blur-aura', 'mirror-image', 'mirror-image-pop', 'shadow-blade', 'shadow-blade-sign', 'magic-weapon', 'magic-weapon-sign',
   'see-invisibility', 'see-invisibility-aura', 'invisibility', 'invisibility-reveal', 'darkness-burst', 'darkness', 'flaming-sphere',
   'gust-of-wind', 'misty-step', 'web', 'afflict-poison', 'afflict-cold', 'afflict-lightning',
+  'potion-heal', 'potion-speed', 'haste-aura', 'potion-heroism', 'elixir-strength', 'elixir-barkskin',
+  'elixir-fire', 'elixir-cold', 'elixir-lightning', 'elixir-poison', 'elixir-acid',
+  'potion-splash', 'poison-splash', 'acid-vial', 'holy-water', 'scroll-read',
 ] as const;
 export type VfxEffectId = (typeof VFX_EFFECTS)[number];
 

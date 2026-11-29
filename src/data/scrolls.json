@@ -1,0 +1,509 @@
+{
+  "$comment": "Spell scrolls (made by scripts/download-scroll-icons.py from bg3.wiki's Scroll icons, matched to the spells of src/data/spell-list.json by name): for each spell a scroll of it exists for, the scroll's name and its icon under public/ (pixelated by scripts/scroll-icons.sh). Only the spells the game casts (src/data/spells.json) are made into scrolls in play (rules/Scrolls.ts): read once, cast as the spell, gone.",
+  "scrolls": {
+    "aid": {
+      "name": "Scroll of Aid",
+      "icon": "/scrolls/scroll-of-aid_pixelart.png"
+    },
+    "animal_friendship": {
+      "name": "Scroll of Animal Friendship",
+      "icon": "/scrolls/scroll-of-animal-friendship_pixelart.png"
+    },
+    "animate_dead": {
+      "name": "Scroll of Animate Dead",
+      "icon": "/scrolls/scroll-of-animate-dead_pixelart.png"
+    },
+    "arcane_lock": {
+      "name": "Scroll of Arcane Lock",
+      "icon": "/scrolls/scroll-of-arcane-lock_pixelart.png"
+    },
+    "armor_of_agathys": {
+      "name": "Scroll of Armour of Agathys",
+      "icon": "/scrolls/scroll-of-armour-of-agathys_pixelart.png"
+    },
+    "bane": {
+      "name": "Scroll of Bane",
+      "icon": "/scrolls/scroll-of-bane_pixelart.png"
+    },
+    "banishment": {
+      "name": "Scroll of Banishment",
+      "icon": "/scrolls/scroll-of-banishment_pixelart.png"
+    },
+    "barkskin": {
+      "name": "Scroll of Barkskin",
+      "icon": "/scrolls/scroll-of-barkskin_pixelart.png"
+    },
+    "bestow_curse": {
+      "name": "Scroll of Bestow Curse",
+      "icon": "/scrolls/scroll-of-bestow-curse_pixelart.png"
+    },
+    "bless": {
+      "name": "Scroll of Bless",
+      "icon": "/scrolls/scroll-of-bless_pixelart.png"
+    },
+    "blight": {
+      "name": "Scroll of Blight",
+      "icon": "/scrolls/scroll-of-blight_pixelart.png"
+    },
+    "blindness": {
+      "name": "Scroll of Blindness",
+      "icon": "/scrolls/scroll-of-blindness_pixelart.png"
+    },
+    "blink": {
+      "name": "Scroll of Blink",
+      "icon": "/scrolls/scroll-of-blink_pixelart.png"
+    },
+    "blur": {
+      "name": "Scroll of Blur",
+      "icon": "/scrolls/scroll-of-blur_pixelart.png"
+    },
+    "burning_hands": {
+      "name": "Scroll of Burning Hands",
+      "icon": "/scrolls/scroll-of-burning-hands_pixelart.png"
+    },
+    "chain_lightning": {
+      "name": "Scroll of Chain Lightning",
+      "icon": "/scrolls/scroll-of-chain-lightning_pixelart.png"
+    },
+    "charm_person": {
+      "name": "Scroll of Charm Person",
+      "icon": "/scrolls/scroll-of-charm-person_pixelart.png"
+    },
+    "chill_touch": {
+      "name": "Scroll of Bone Chill",
+      "icon": "/scrolls/scroll-of-chill-touch_pixelart.png"
+    },
+    "chromatic_orb": {
+      "name": "Scroll of Chromatic Orb",
+      "icon": "/scrolls/scroll-of-chromatic-orb_pixelart.png"
+    },
+    "circle_of_death": {
+      "name": "Scroll of Circle of Death",
+      "icon": "/scrolls/scroll-of-circle-of-death_pixelart.png"
+    },
+    "cloud_of_daggers": {
+      "name": "Scroll of Cloud of Daggers",
+      "icon": "/scrolls/scroll-of-cloud-of-daggers_pixelart.png"
+    },
+    "cloudkill": {
+      "name": "Scroll of Cloudkill",
+      "icon": "/scrolls/scroll-of-cloudkill_pixelart.png"
+    },
+    "color_spray": {
+      "name": "Scroll of Colour Spray",
+      "icon": "/scrolls/scroll-of-colour-spray_pixelart.png"
+    },
+    "cone_of_cold": {
+      "name": "Scroll of Cone of Cold",
+      "icon": "/scrolls/scroll-of-cone-of-cold_pixelart.png"
+    },
+    "confusion": {
+      "name": "Scroll of Confusion",
+      "icon": "/scrolls/scroll-of-confusion_pixelart.png"
+    },
+    "conjure_elemental": {
+      "name": "Scroll of Conjure Elemental",
+      "icon": "/scrolls/scroll-of-conjure-elemental_pixelart.png"
+    },
+    "conjure_minor_elemental": {
+      "name": "Scroll of Conjure Minor Elemental",
+      "icon": "/scrolls/scroll-of-conjure-minor-elemental_pixelart.png"
+    },
+    "counterspell": {
+      "name": "Scroll of Counterspell",
+      "icon": "/scrolls/scroll-of-counterspell_pixelart.png"
+    },
+    "crown_of_madness": {
+      "name": "Scroll of Crown of Madness",
+      "icon": "/scrolls/scroll-of-crown-of-madness_pixelart.png"
+    },
+    "cure_wounds": {
+      "name": "Scroll of Cure Wounds",
+      "icon": "/scrolls/scroll-of-cure-wounds_pixelart.png"
+    },
+    "darkness": {
+      "name": "Scroll of Darkness",
+      "icon": "/scrolls/scroll-of-darkness_pixelart.png"
+    },
+    "darkvision": {
+      "name": "Scroll of Darkvision",
+      "icon": "/scrolls/scroll-of-darkvision_pixelart.png"
+    },
+    "detect_thoughts": {
+      "name": "Scroll of Detect Thoughts",
+      "icon": "/scrolls/scroll-of-detect-thoughts_pixelart.png"
+    },
+    "dimension_door": {
+      "name": "Scroll of Dimension Door",
+      "icon": "/scrolls/scroll-of-dimension-door_pixelart.png"
+    },
+    "disguise_self": {
+      "name": "Scroll of Disguise Self",
+      "icon": "/scrolls/scroll-of-disguise-self_pixelart.png"
+    },
+    "disintegrate": {
+      "name": "Scroll of Disintegrate",
+      "icon": "/scrolls/scroll-of-disintegrate_pixelart.png"
+    },
+    "dominate_person": {
+      "name": "Scroll of Dominate Person",
+      "icon": "/scrolls/scroll-of-dominate-person_pixelart.png"
+    },
+    "enlarge_reduce": {
+      "name": "Scroll of Enlarge/Reduce",
+      "icon": "/scrolls/scroll-of-enlarge_pixelart.png"
+    },
+    "entangle": {
+      "name": "Scroll of Entangle",
+      "icon": "/scrolls/scroll-of-entangle_pixelart.png"
+    },
+    "evards_black_tentacles": {
+      "name": "Scroll of Evard's Black Tentacles",
+      "icon": "/scrolls/scroll-of-evards-black-tentacles_pixelart.png"
+    },
+    "expeditious_retreat": {
+      "name": "Scroll of Expeditious Retreat",
+      "icon": "/scrolls/scroll-of-expeditious-retreat_pixelart.png"
+    },
+    "eyebite": {
+      "name": "Scroll of Eyebite",
+      "icon": "/scrolls/scroll-of-eyebite_pixelart.png"
+    },
+    "false_life": {
+      "name": "Scroll of False Life",
+      "icon": "/scrolls/scroll-of-false-life_pixelart.png"
+    },
+    "fear": {
+      "name": "Scroll of Fear",
+      "icon": "/scrolls/scroll-of-fear_pixelart.png"
+    },
+    "feather_fall": {
+      "name": "Scroll of Feather Fall",
+      "icon": "/scrolls/scroll-of-feather-fall_pixelart.png"
+    },
+    "feign_death": {
+      "name": "Scroll of Feign Death",
+      "icon": "/scrolls/scroll-of-feign-death_pixelart.png"
+    },
+    "find_familiar": {
+      "name": "Scroll of Find Familiar",
+      "icon": "/scrolls/scroll-of-find-familiar_pixelart.png"
+    },
+    "fire_bolt": {
+      "name": "Scroll of Fire Bolt",
+      "icon": "/scrolls/scroll-of-firebolt_pixelart.png"
+    },
+    "fire_shield": {
+      "name": "Scroll of Fire Shield",
+      "icon": "/scrolls/scroll-of-fire-shield_pixelart.png"
+    },
+    "fireball": {
+      "name": "Scroll of Fireball",
+      "icon": "/scrolls/scroll-of-fireball_pixelart.png"
+    },
+    "flame_blade": {
+      "name": "Scroll of Flame Blade",
+      "icon": "/scrolls/scroll-of-flame-blade_pixelart.png"
+    },
+    "flaming_sphere": {
+      "name": "Scroll of Flaming Sphere",
+      "icon": "/scrolls/scroll-of-flaming-sphere_pixelart.png"
+    },
+    "flesh_to_stone": {
+      "name": "Scroll of Flesh to Stone",
+      "icon": "/scrolls/scroll-of-flesh-to-stone_pixelart.png"
+    },
+    "fly": {
+      "name": "Scroll of Fly",
+      "icon": "/scrolls/scroll-of-fly_pixelart.png"
+    },
+    "fog_cloud": {
+      "name": "Scroll of Fog Cloud",
+      "icon": "/scrolls/scroll-of-fog-cloud_pixelart.png"
+    },
+    "gaseous_form": {
+      "name": "Scroll of Gaseous Form",
+      "icon": "/scrolls/scroll-of-gaseous-form_pixelart.png"
+    },
+    "globe_of_invulnerability": {
+      "name": "Scroll of Globe of Invulnerability",
+      "icon": "/scrolls/scroll-of-globe-of-invulnerability_pixelart.png"
+    },
+    "glyph_of_warding": {
+      "name": "Scroll of Glyph of Warding",
+      "icon": "/scrolls/scroll-of-glyph-of-warding_pixelart.png"
+    },
+    "goodberry": {
+      "name": "Scroll of Goodberry",
+      "icon": "/scrolls/scroll-of-goodberry_pixelart.png"
+    },
+    "grease": {
+      "name": "Scroll of Grease",
+      "icon": "/scrolls/scroll-of-grease_pixelart.png"
+    },
+    "greater_invisibility": {
+      "name": "Scroll of Greater Invisibility",
+      "icon": "/scrolls/scroll-of-greater-invisibility_pixelart.png"
+    },
+    "guiding_bolt": {
+      "name": "Scroll of Guiding Bolt",
+      "icon": "/scrolls/scroll-of-guiding-bolt_pixelart.png"
+    },
+    "gust_of_wind": {
+      "name": "Scroll of Gust of Wind",
+      "icon": "/scrolls/scroll-of-gust-of-wind_pixelart.png"
+    },
+    "haste": {
+      "name": "Scroll of Haste",
+      "icon": "/scrolls/scroll-of-haste_pixelart.png"
+    },
+    "healing_word": {
+      "name": "Scroll of Healing Word",
+      "icon": "/scrolls/scroll-of-healing-word_pixelart.png"
+    },
+    "heat_metal": {
+      "name": "Scroll of Heat Metal",
+      "icon": "/scrolls/scroll-of-heat-metal_pixelart.png"
+    },
+    "hold_monster": {
+      "name": "Scroll of Hold Monster",
+      "icon": "/scrolls/scroll-of-hold-monster_pixelart.png"
+    },
+    "hold_person": {
+      "name": "Scroll of Hold Person",
+      "icon": "/scrolls/scroll-of-hold-person_pixelart.png"
+    },
+    "hypnotic_pattern": {
+      "name": "Scroll of Hypnotic Pattern",
+      "icon": "/scrolls/scroll-of-hypnotic-pattern_pixelart.png"
+    },
+    "ice_knife": {
+      "name": "Scroll of Ice Knife",
+      "icon": "/scrolls/scroll-of-ice-knife_pixelart.png"
+    },
+    "ice_storm": {
+      "name": "Scroll of Ice Storm",
+      "icon": "/scrolls/scroll-of-ice-storm_pixelart.png"
+    },
+    "inflict_wounds": {
+      "name": "Scroll of Inflict Wounds",
+      "icon": "/scrolls/scroll-of-inflict-wounds_pixelart.png"
+    },
+    "invisibility": {
+      "name": "Scroll of Invisibility",
+      "icon": "/scrolls/scroll-of-invisibility_pixelart.png"
+    },
+    "jump": {
+      "name": "Scroll of Enhance Leap",
+      "icon": "/scrolls/scroll-of-jump_pixelart.png"
+    },
+    "knock": {
+      "name": "Scroll of Knock",
+      "icon": "/scrolls/scroll-of-knock_pixelart.png"
+    },
+    "lesser_restoration": {
+      "name": "Scroll of Lesser Restoration",
+      "icon": "/scrolls/scroll-of-lesser-restoration_pixelart.png"
+    },
+    "lightning_bolt": {
+      "name": "Scroll of Lightning Bolt",
+      "icon": "/scrolls/scroll-of-lightning-bolt_pixelart.png"
+    },
+    "longstrider": {
+      "name": "Scroll of Longstrider",
+      "icon": "/scrolls/scroll-of-longstrider_pixelart.png"
+    },
+    "mage_armor": {
+      "name": "Scroll of Mage Armour",
+      "icon": "/scrolls/scroll-of-mage-armour_pixelart.png"
+    },
+    "magic_missile": {
+      "name": "Scroll of Magic Missile",
+      "icon": "/scrolls/scroll-of-magic-missile_pixelart.png"
+    },
+    "magic_weapon": {
+      "name": "Scroll of Magic Weapon",
+      "icon": "/scrolls/scroll-of-magic-weapon_pixelart.png"
+    },
+    "melfs_acid_arrow": {
+      "name": "Scroll of Melf's Acid Arrow",
+      "icon": "/scrolls/scroll-of-melfs-acid-arrow_pixelart.png"
+    },
+    "mirror_image": {
+      "name": "Scroll of Mirror Image",
+      "icon": "/scrolls/scroll-of-mirror-image_pixelart.png"
+    },
+    "misty_step": {
+      "name": "Scroll of Misty Step",
+      "icon": "/scrolls/scroll-of-misty-step_pixelart.png"
+    },
+    "moonbeam": {
+      "name": "Scroll of Moonbeam",
+      "icon": "/scrolls/scroll-of-moonbeam_pixelart.png"
+    },
+    "otilukes_freezing_sphere": {
+      "name": "Scroll of Otiluke's Freezing Sphere",
+      "icon": "/scrolls/scroll-of-otilukes-freezing-sphere_pixelart.png"
+    },
+    "otilukes_resilient_sphere": {
+      "name": "Scroll of Otiluke's Resilient Sphere",
+      "icon": "/scrolls/scroll-of-otilukes-resilient-sphere_pixelart.png"
+    },
+    "ottos_irresistible_dance": {
+      "name": "Scroll of Otto's Irresistible Dance",
+      "icon": "/scrolls/scroll-of-ottos-irresistible-dance_pixelart.png"
+    },
+    "phantasmal_force": {
+      "name": "Scroll of Phantasmal Force",
+      "icon": "/scrolls/scroll-of-phantasmal-force_pixelart.png"
+    },
+    "phantasmal_killer": {
+      "name": "Scroll of Phantasmal Killer",
+      "icon": "/scrolls/scroll-of-phantasmal-killer_pixelart.png"
+    },
+    "planar_binding": {
+      "name": "Scroll of Planar Binding",
+      "icon": "/scrolls/scroll-of-planar-binding_pixelart.png"
+    },
+    "polymorph": {
+      "name": "Scroll of Polymorph",
+      "icon": "/scrolls/scroll-of-polymorph_pixelart.png"
+    },
+    "prayer_of_healing": {
+      "name": "Scroll of Prayer of Healing",
+      "icon": "/scrolls/scroll-of-prayer-of-healing_pixelart.png"
+    },
+    "protection_from_energy": {
+      "name": "Scroll of Protection from Energy",
+      "icon": "/scrolls/scroll-of-protection-from-energy_pixelart.png"
+    },
+    "protection_from_evil_and_good": {
+      "name": "Scroll of Protection from Evil and Good",
+      "icon": "/scrolls/scroll-of-protection-from-evil-and-good_pixelart.png"
+    },
+    "protection_from_poison": {
+      "name": "Scroll of Protection from Poison",
+      "icon": "/scrolls/scroll-of-protection-from-poison_pixelart.png"
+    },
+    "ray_of_enfeeblement": {
+      "name": "Scroll of Ray of Enfeeblement",
+      "icon": "/scrolls/scroll-of-ray-of-enfeeblement_pixelart.png"
+    },
+    "ray_of_frost": {
+      "name": "Scroll of Ray of Frost",
+      "icon": "/scrolls/scroll-of-ray-of-frost_pixelart.png"
+    },
+    "ray_of_sickness": {
+      "name": "Scroll of Ray of Sickness",
+      "icon": "/scrolls/scroll-of-ray-of-sickness_pixelart.png"
+    },
+    "remove_curse": {
+      "name": "Scroll of Remove Curse",
+      "icon": "/scrolls/scroll-of-remove-curse_pixelart.png"
+    },
+    "resistance": {
+      "name": "Scroll of Resistance",
+      "icon": "/scrolls/scroll-of-resistance_pixelart.png"
+    },
+    "revivify": {
+      "name": "Scroll of Revivify",
+      "icon": "/scrolls/scroll-of-revivify_pixelart.png"
+    },
+    "scorching_ray": {
+      "name": "Scroll of Scorching Ray",
+      "icon": "/scrolls/scroll-of-scorching-ray_pixelart.png"
+    },
+    "see_invisibility": {
+      "name": "Scroll of See Invisibility",
+      "icon": "/scrolls/scroll-of-see-invisibility_pixelart.png"
+    },
+    "seeming": {
+      "name": "Scroll of Seeming",
+      "icon": "/scrolls/scroll-of-seeming_pixelart.png"
+    },
+    "shatter": {
+      "name": "Scroll of Shatter",
+      "icon": "/scrolls/scroll-of-shatter_pixelart.png"
+    },
+    "shield_of_faith": {
+      "name": "Scroll of Shield of Faith",
+      "icon": "/scrolls/scroll-of-shield-of-faith_pixelart.png"
+    },
+    "shocking_grasp": {
+      "name": "Scroll of Shocking Grasp",
+      "icon": "/scrolls/scroll-of-shocking-grasp_pixelart.png"
+    },
+    "silence": {
+      "name": "Scroll of Silence",
+      "icon": "/scrolls/scroll-of-silence_pixelart.png"
+    },
+    "sleep": {
+      "name": "Scroll of Sleep",
+      "icon": "/scrolls/scroll-of-sleep_pixelart.png"
+    },
+    "sleet_storm": {
+      "name": "Scroll of Sleet Storm",
+      "icon": "/scrolls/scroll-of-sleet-storm_pixelart.png"
+    },
+    "slow": {
+      "name": "Scroll of Slow",
+      "icon": "/scrolls/scroll-of-slow_pixelart.png"
+    },
+    "speak_with_dead": {
+      "name": "Scroll of Speak with Dead",
+      "icon": "/scrolls/scroll-of-speak-with-dead_pixelart.png"
+    },
+    "spike_growth": {
+      "name": "Scroll of Spike Growth",
+      "icon": "/scrolls/scroll-of-spike-growth_pixelart.png"
+    },
+    "stinking_cloud": {
+      "name": "Scroll of Stinking Cloud",
+      "icon": "/scrolls/scroll-of-stinking-cloud_pixelart.png"
+    },
+    "stoneskin": {
+      "name": "Scroll of Stoneskin",
+      "icon": "/scrolls/scroll-of-stoneskin_pixelart.png"
+    },
+    "sunbeam": {
+      "name": "Scroll of Sunbeam",
+      "icon": "/scrolls/scroll-of-sunbeam_pixelart.png"
+    },
+    "tashas_hideous_laughter": {
+      "name": "Scroll of Tasha's Hideous Laughter",
+      "icon": "/scrolls/scroll-of-tashas-hideous-laughter_pixelart.png"
+    },
+    "telekinesis": {
+      "name": "Scroll of Telekinesis",
+      "icon": "/scrolls/scroll-of-telekinesis_pixelart.png"
+    },
+    "thunderwave": {
+      "name": "Scroll of Thunderwave",
+      "icon": "/scrolls/scroll-of-thunderwave_pixelart.png"
+    },
+    "vampiric_touch": {
+      "name": "Scroll of Vampiric Touch",
+      "icon": "/scrolls/scroll-of-vampiric-touch_pixelart.png"
+    },
+    "wall_of_fire": {
+      "name": "Scroll of Wall of Fire",
+      "icon": "/scrolls/scroll-of-wall-of-fire_pixelart.png"
+    },
+    "wall_of_ice": {
+      "name": "Scroll of Wall of Ice",
+      "icon": "/scrolls/scroll-of-wall-of-ice_pixelart.png"
+    },
+    "wall_of_stone": {
+      "name": "Scroll of Wall of Stone",
+      "icon": "/scrolls/scroll-of-wall-of-stone_pixelart.png"
+    },
+    "web": {
+      "name": "Scroll of Web",
+      "icon": "/scrolls/scroll-of-web_pixelart.png"
+    },
+    "witch_bolt": {
+      "name": "Scroll of Witch Bolt",
+      "icon": "/scrolls/scroll-of-witch-bolt_pixelart.png"
+    }
+  }
+}

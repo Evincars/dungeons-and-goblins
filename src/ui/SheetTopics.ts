@@ -38,6 +38,7 @@ export function armorClassTopic(sheet: CharacterSheet): TipTopic {
   if (ac.feat) detail.push(text('sheet.ac.feat', { bonus: formatModifier(ac.feat) }));
   if (ac.school) detail.push(text('sheet.ac.school', { bonus: formatModifier(ac.school) }));
   if (ac.spell) detail.push(text('sheet.ac.spell', { bonus: formatModifier(ac.spell) }));
+  if (ac.potion) detail.push(text('sheet.ac.potion', { bonus: formatModifier(ac.potion) }));
   detail.push(text('sheet.ac.total', { total: ac.total }));
   // What the hero resists (half damage) and is immune to (none), every kind of damage, weapons' and spells'.
   const { resist, immune } = sheet.defences;

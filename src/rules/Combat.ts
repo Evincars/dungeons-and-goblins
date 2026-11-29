@@ -29,6 +29,8 @@ export type AttackProfile = {
   critOnHit?: boolean;
   /** The weapon's damage of another kind on a hit (a flaming sword's 1d4 fire), dealt on its own (systems/WeaponHits.ts). */
   elemental?: { dice: Dice; type: DamageType };
+  /** The poison the weapon is coated in (an item's `coating`, src/data/throwables.json `coat`): its damage more on a hit. */
+  coated?: { dice: Dice; type: DamageType };
 };
 
 export type AttackOutcome = AttackRoll & {

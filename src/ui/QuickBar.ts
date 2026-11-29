@@ -8,7 +8,7 @@ import { GAME_HEIGHT, GAME_WIDTH } from '../render/Camera';
 import { frameTexture } from '../render/Sheets';
 import { lazyTexture, requestArt } from '../assets/LazyArt';
 import { EFFECT_COLOURS, EFFECT_SHAPES, effectSheetKey } from '../assets/Effects';
-import { chooseQuickSlot, chosenQuickSlot, claimPointer, quickRow, setQuickSquaresShown } from '../systems/InputSystem';
+import { chooseQuickSlot, chosenQuickSlot, claimPointer, pointer, quickRow, setQuickSquaresShown } from '../systems/InputSystem';
 import { shownSquares } from '../game/profile/QuickBarProfile';
 import { codeLabel, QUICK_KEYS } from '../game/Settings';
 import { isInventoryOpen } from '../systems/InventorySystem';
@@ -19,7 +19,10 @@ import { CATALOG, castDef, quickBinding, spellIconKey } from '../rules/Spellbook
 import type { CatalogSpell, QuickBinding } from '../rules/Spellbook';
 import { abandonBinding, bindRefusal, cancelBinding, finishBinding, pendingBinding, setOverQuickSquare } from '../game/SpellBinding';
 import { bindingFeatureId, featureCooldown, featureOfClass } from '../rules/ClassFeatures';
-import { requestUnbind } from '../game/PlayerActions';
+import { countOfKind, requestUnbind } from '../game/PlayerActions';
+import { THROWABLES, bindingItemId, drinkable, throwableIconKey } from '../rules/Throwables';
+import { SCROLLS, bindingScrollId, scrollIconKey } from '../rules/Scrolls';
+import { itemSummary } from './ItemSummary';
 import { featureCharges } from '../systems/SchoolSystem';
 import type { FeatureDef } from '../rules/ClassFeatures';
 import { reportRejection } from '../core/errors';
@@ -66,6 +69,12 @@ const CHARGES_TAG_Y = 2;
 const TYPE_MARK = 7;
 /** A square of the second row names its key with this before it ("sQ": Shift and Q). */
 const SHIFT_MARK = 's';
+/**
+ * A potion or scroll used from a square: its picture flares and fades, swelling, over this many updates (the last of its kind
+ * gone, the square empties under it), this much bigger at the end.
+ */
+const VANISH_UPDATES = 28;
+const VANISH_SWELL = 0.8;
 
 type SlotView = {
   square: Container;
@@ -87,6 +96,10 @@ type SlotView = {
   timeShown: number;
   /** What it was last drawn as, so it is drawn again only when that changes. */
   bound: string | null;
+  /** A potion's or scroll's count in the bag (null: not one), and the flare of one used, over the square (updates left). */
+  count: number | null;
+  vanish: Sprite;
+  vanishLeft: number;
   active: boolean;
   locked: boolean;
   shadeH: number;
@@ -125,10 +138,14 @@ function featureOfBinding(binding: QuickBinding | null, castWith: Player['heroCl
   return (id && featureOfClass(heroClass(castWith).dndClass, id)) || null;
 }
 
-/** The icon a binding shows (a spell's own, or its class feature's), if it has one. */
+/** The icon a binding shows (a spell's own, its class feature's, a potion's or a scroll's), if it has one. */
 export function bindingIconKey(binding: QuickBinding, castWith: Player['heroClass']): string | null {
   const action = bindingActionId(binding.spell);
   if (action) return actionIconKey(action);
+  const item = bindingItemId(binding.spell);
+  if (item) return throwableIconKey(item);
+  const scroll = bindingScrollId(binding.spell);
+  if (scroll) return scrollIconKey(scroll);
   return spellIconKey(binding.spell) ?? featureOfBinding(binding, castWith)?.icon ?? null;
 }
 
@@ -138,7 +155,37 @@ export function bindingName(binding: QuickBinding, castWith: Player['heroClass']
   if (feat) return featName(feat);
   const action = bindingActionId(binding.spell);
   if (action) return weaponAction(action).name;
+  const item = bindingItemId(binding.spell);
+  if (item) return THROWABLES[item].name;
+  const scroll = bindingScrollId(binding.spell);
+  if (scroll) return SCROLLS.get(scroll)?.name ?? scroll;
   return featureOfBinding(binding, castWith)?.name ?? CATALOG[binding.spell]?.name ?? binding.spell;
+}
+
+/** The bag's items a binding uses (a potion's or flask's, a scroll's): their type and kind, or null for a spell or feature. */
+function usesItem(binding: QuickBinding | null): { type: 'consumable' | 'scroll'; kind: string } | null {
+  const item = binding ? bindingItemId(binding.spell) : null;
+  if (item) return { type: 'consumable', kind: item };
+  const scroll = binding ? bindingScrollId(binding.spell) : null;
+  return scroll ? { type: 'scroll', kind: scroll } : null;
+}
+
+/** What a potion, flask or scroll on the quick bar does, how many the bag holds, and how its key works. */
+function itemTopic(binding: QuickBinding, player: Player): TipTopic | null {
+  const uses = usesItem(binding);
+  if (!uses) return null;
+  const count = countOfKind(player.inventory, uses.type, uses.kind);
+  const scroll = bindingScrollId(binding.spell);
+  if (scroll) {
+    const spell = spellTopic(CATALOG[scroll], SPELLS[scroll].level, player.playerStats.level);
+    return { ...spell, title: bindingName(binding, player.heroClass), subtitle: text('hud.slot.carried', { count }) };
+  }
+  const item = bindingItemId(binding.spell);
+  if (!item) return null;
+  const def = THROWABLES[item];
+  const summary = itemSummary({ type: 'consumable', kind: item, name: def.name, value: 0 });
+  const hint = text(drinkable(item) ? 'item.tip.bar_potion' : 'item.tip.bar_flask');
+  return { title: def.name, subtitle: text('hud.slot.carried', { count }), body: summary, detail: [{ text: hint, color: THEME.muted }] };
 }
 
 /**
@@ -156,7 +203,8 @@ function actionBlocked(player: Player, binding: QuickBinding): boolean {
 function slotTopic(binding: QuickBinding | null, player: Player): TipTopic {
   if (!binding) return { title: text('hud.slot.empty'), body: text('hud.slot.empty_body') };
   const action = bindingActionId(binding.spell);
-  const topic = action ? actionTopic(weaponAction(action), player) : boundTopic(binding, player.playerStats.level, player.heroClass, player.featsOn ?? []);
+  const topic = action ? actionTopic(weaponAction(action), player)
+    : itemTopic(binding, player) ?? boundTopic(binding, player.playerStats.level, player.heroClass, player.featsOn ?? []);
   return { ...topic, detail: [...(topic.detail ?? []), { text: text('hud.slot.unbind_hint'), color: THEME.muted }] };
 }
 
@@ -296,7 +344,12 @@ export class QuickBar {
     const timeTag = new PixelLabel('', { color: THEME.title, align: 'center', outline: true });
     timeTag.position.set(SLOT / 2, SLOT / 2 - 4);
     const typeMark = new Graphics();
-    square.addChild(frame, mask, icon, initials, shade, typeMark, levelTag, keyTag, chargesTag, timeTag);
+    const vanish = new Sprite();
+    vanish.anchor.set(0.5);
+    vanish.position.set(SLOT / 2, SLOT / 2);
+    vanish.blendMode = 'add';
+    vanish.visible = false;
+    square.addChild(frame, mask, icon, initials, shade, typeMark, levelTag, keyTag, chargesTag, timeTag, vanish);
     square.eventMode = 'static';
     square.cursor = 'pointer';
     square.hitArea = new Rectangle(0, 0, SLOT, SLOT);
@@ -304,7 +357,10 @@ export class QuickBar {
     square.on('pointerout', () => { if (this.hovered === i) this.hovered = -1; claimPointer(square, false); setOverQuickSquare(false); });
     square.on('pointertap', () => this.pick(i));
     square.on('rightclick', () => this.unbind(i));
-    this.slots.push({ square, frame, icon, shade, initials, levelTag, keyTag, chargesTag, typeMark, charges: null, timeTag, timeShown: 0, bound: null, active: false, locked: false, shadeH: -1 });
+    this.slots.push({
+      square, frame, icon, shade, initials, levelTag, keyTag, chargesTag, typeMark, charges: null, timeTag, timeShown: 0, bound: null, active: false,
+      locked: false, shadeH: -1, count: null, vanish, vanishLeft: 0,
+    });
     this.row.addChild(square);
     this.drawFrame(this.slots[i]);
   }
@@ -349,18 +405,54 @@ export class QuickBar {
     if (variant) view.typeMark.poly([1, SLOT - 1 - TYPE_MARK, 1 + TYPE_MARK, SLOT - 1, 1, SLOT - 1]).fill({ color: RING_COLOURS[variant] });
   }
 
+  /**
+   * A potion or scroll was used from the square (its count fell, or the last went and the square emptied): its picture flares
+   * up and fades away over the square.
+   */
+  private startVanish(view: SlotView): void {
+    if (view.icon.texture === Texture.EMPTY) return;
+    view.vanish.texture = view.icon.texture;
+    view.vanishLeft = VANISH_UPDATES;
+    view.vanish.visible = true;
+  }
+
+  /** The flare of a used potion or scroll, an update on: swelling, fading. */
+  private updateVanish(view: SlotView): void {
+    if (view.vanishLeft <= 0) return;
+    view.vanishLeft--;
+    const done = 1 - view.vanishLeft / VANISH_UPDATES;
+    view.vanish.scale.set((SLOT / Math.max(1, view.vanish.texture.width)) * (1 + VANISH_SWELL * done));
+    view.vanish.alpha = 1 - done;
+    view.vanish.visible = view.vanishLeft > 0;
+  }
+
+  /** How many of a square's potion or scroll the bag holds; one fewer than last time (or the square emptied) flares it away. */
+  private updateCount(view: SlotView, binding: QuickBinding | null, player: Player, emptied: boolean): void {
+    const uses = usesItem(binding);
+    const count = uses ? countOfKind(player.inventory, uses.type, uses.kind) : null;
+    const used = view.count !== null && (emptied || (count !== null && count < view.count));
+    if (used) this.startVanish(view);
+    if (view.count !== count || used) view.chargesTag.text = count === null ? '' : String(count);
+    view.count = count;
+  }
+
   /** One square for the player's spell in it: its picture, whether it is picked, learnt and recovering. */
   private updateSlot(view: SlotView, slot: number, player: Player): void {
     const binding = quickBinding(player, slot);
-    if (view.bound !== bindingKey(binding)) this.showBinding(view, binding, player.heroClass);
+    const key = bindingKey(binding);
+    // A potion or scroll square emptied because the last was used: it flares away (before the picture goes).
+    if (view.bound !== key && usesItem(binding) === null && view.count !== null) this.updateCount(view, binding, player, true);
+    if (view.bound !== key) this.showBinding(view, binding, player.heroClass);
     const active = chosenQuickSlot() === slot;
     if (view.active !== active) {
       view.active = active;
       this.drawFrame(view);
     }
+    this.updateCount(view, binding, player, false);
+    this.updateVanish(view);
     const locked = !!binding && (isSpellId(binding.spell)
       ? player.playerStats.level < spellLevelFor(heroClass(player.heroClass), binding.spell)
-      : actionBlocked(player, binding));
+      : actionBlocked(player, binding) || view.count === 0);
     if (view.locked !== locked) {
       view.locked = locked;
       view.icon.alpha = locked ? LOCKED_ALPHA : 1;
@@ -369,8 +461,9 @@ export class QuickBar {
     this.updateCharges(view, binding, player);
   }
 
-  /** A feature used by charges shows how many are left in the top right corner. */
+  /** A feature used by charges shows how many are left in the top right corner (a potion's or scroll's count is its own). */
   private updateCharges(view: SlotView, binding: QuickBinding | null, player: Player): void {
+    if (view.count !== null) return;
     const feature = featureOfBinding(binding, player.heroClass);
     const charges = feature?.charges ? featureCharges(player, feature.id) : null;
     if (view.charges === charges) return;
@@ -417,9 +510,25 @@ export class QuickBar {
     this.updateRow();
     for (let i = 0; i < count; i++) this.updateSlot(this.slots[i], this.slotAt(i), player);
     this.updateBinding();
+    this.dropStaleHover();
     this.updateTip(player);
     // Alt held or let go: the tooltip shows its whole story or its short one.
     this.tip.refresh();
+  }
+
+  /**
+   * A square the pointer has left without its pointerout (the bar moves between layers as a binding starts and ends, and the
+   * pointer's leaving is not heard then): its hover, tooltip and claim on the pointer are let go, so clicks fight again.
+   */
+  private dropStaleHover(): void {
+    if (this.hovered < 0) return;
+    const p = pointer();
+    const size = SLOT * this.scale;
+    const x = this.left + this.slotX(this.hovered) * this.scale;
+    if (p.x >= x && p.x <= x + size && p.y >= this.top && p.y <= this.top + size) return;
+    claimPointer(this.slots[this.hovered].square, false);
+    setOverQuickSquare(false);
+    this.hovered = -1;
   }
 
   /** Shift held or let go: the squares show the other row, their key tags saying so ("sQ"). */

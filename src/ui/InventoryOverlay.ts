@@ -21,16 +21,20 @@ import { SheetInfoPanel } from './SheetInfoPanel';
 import { text } from '../core/texts';
 import { PixelLabel } from './PixelText';
 import { THEME } from './Theme';
-import { INVENTORY_COLS, MAX_CARRY_KG, MAX_INVENTORY, carriedWeight, freeSquare, moveWorn, requestDrink, requestDrop, requestGive, requestLoadout } from '../game/PlayerActions';
+import { INVENTORY_COLS, MAX_INVENTORY, bindingOfItem, carriedWeight, freeSquare, moveWorn, requestCoat, requestDrink, requestDrop, requestGive, requestLoadout, requestRead } from '../game/PlayerActions';
 import { readyThrow } from '../game/ThrowAim';
 import { closeInventory } from '../systems/InventorySystem';
-import { THROWABLES, isThrowableId } from '../rules/Throwables';
+import { coats, drinkable, isThrowableId, throwableIconKey } from '../rules/Throwables';
+import { isScrollSpell } from '../rules/Scrolls';
+import { SPELLS } from '../rules/Spells';
+import type { SpellId } from '../rules/Spells';
+import { spellNeedsAim } from '../systems/AimGuideSystem';
 import { seatOf } from '../game/Party';
 import { PopupMenu } from './PopupMenu';
 import type { MenuRow } from './PopupMenu';
 import type { ItemPlace } from '../game/PlayerActions';
 import { fitsSlot, itemIcon, slotFor, slotLabel } from '../entities/Items';
-import { characterSheet } from '../rules/CharacterSheet';
+import { carryCapacity, characterSheet } from '../rules/CharacterSheet';
 import type { CharacterSheet } from '../rules/CharacterSheet';
 import { formatDamage } from '../rules/Dice';
 import { heroName, spellName } from '../rules/Names';
@@ -250,7 +254,14 @@ const AURA_HOLD = 0.6;
 type Rect = { x: number; y: number; w: number; h: number };
 /** `page`: the tab page the square is on (bag squares are always shown). */
 /** `box` is the square drawn; `zone` the area that takes a dropped item (a gear slot's whole row). */
-type Square = { place: ItemPlace; box: Rectangle; zone: Rectangle; icon: Sprite; aura: Sprite; mark: Graphics; hover: Graphics; page: Container | null };
+/** A weapon coated in poison shows the poison's own picture this big (a share of the cell) in the cell's top right corner. */
+const COAT_BADGE_SHARE = 0.42;
+
+type Square = {
+  place: ItemPlace; box: Rectangle; zone: Rectangle; icon: Sprite; aura: Sprite; mark: Graphics; hover: Graphics; page: Container | null;
+  /** The poison a weapon there is coated in, in its corner (systems/Potions.ts). */
+  coat: Sprite;
+};
 
 /** A filter over the bag: the kinds of item it shows (null: everything, empty squares too). */
 type BagFilter = { label: string; types: readonly ItemType[] | null };
@@ -259,7 +270,7 @@ const BAG_FILTERS: readonly BagFilter[] = [
   { label: text('inventory.filter.weapons'), types: ['weapon'] },
   { label: text('inventory.filter.armour'), types: ['helmet', 'armor', 'boots'] },
   { label: text('inventory.filter.shields'), types: ['shield'] },
-  { label: text('inventory.filter.other'), types: ['ring', 'medal', 'consumable'] },
+  { label: text('inventory.filter.other'), types: ['ring', 'medal', 'consumable', 'scroll'] },
 ];
 
 /** What the "Equip" menu calls the hands, when a weapon may go in either. */
@@ -1252,9 +1263,13 @@ export class InventoryOverlay {
     const hover = new Graphics().rect(x, y, size, height).fill({ color: 0xffffff, alpha: HOVER_FILL_ALPHA })
       .stroke({ color: 0xffffff, width: 1, alignment: 1 });
     hover.visible = false;
-    (page ?? this.root).addChild(frame, aura, icon, mark, hover);
+    const coat = new Sprite();
+    coat.anchor.set(1, 0);
+    coat.position.set(x + size - 1, y + 1);
+    coat.visible = false;
+    (page ?? this.root).addChild(frame, aura, icon, coat, mark, hover);
     const box = new Rectangle(x, y, size, height);
-    const square: Square = { place, box, zone: zone ?? box, icon, aura, mark, hover, page };
+    const square: Square = { place, box, zone: zone ?? box, icon, aura, mark, hover, page, coat };
     this.squares.push(square);
     return square;
   }
@@ -1288,11 +1303,22 @@ export class InventoryOverlay {
     sprite.scale.set(Math.min(room / Math.max(1, sprite.texture.width), room / Math.max(1, sprite.texture.height)));
   }
 
+  /** A weapon coated in poison: the poison's picture in the cell's top right corner. */
+  private showCoat(square: Square, item: InventoryItem | undefined): void {
+    const kind = item?.coating && item.coating.ticks > 0 ? item.coating.kind : null;
+    square.coat.visible = !!kind;
+    if (!kind) return;
+    square.coat.texture = lazyTexture(throwableIconKey(kind));
+    const room = Math.min(square.box.width, square.box.height) * COAT_BADGE_SHARE;
+    square.coat.scale.set(room / Math.max(1, square.coat.texture.width, square.coat.texture.height));
+  }
+
   private refresh(player: Player): void {
     this.layoutBag(player);
     for (const square of this.squares) {
       const item = this.itemIn(player, square.place);
       this.showIcon(square.icon, item, Math.min(square.box.width, square.box.height));
+      this.showCoat(square, item);
       square.mark.visible = !!item && this.marked.has(placeKey(square.place));
     }
     const sheet = characterSheet(player);
@@ -1311,8 +1337,9 @@ export class InventoryOverlay {
     this.spells?.set(player);
     this.gold.text = text('inventory.gold', { amount: player.playerStats.gold });
     const kg = carriedWeight(player);
-    this.weight.text = text('inventory.weight', { carried: kg.toFixed(1), max: MAX_CARRY_KG });
-    this.weight.fill = kg > MAX_CARRY_KG * HEAVY_SHARE ? 0xffa060 : THEME.buttonText;
+    const capacity = carryCapacity(player);
+    this.weight.text = text('inventory.weight', { carried: kg.toFixed(1), max: capacity.toFixed(0) });
+    this.weight.fill = kg > capacity * HEAVY_SHARE ? 0xffa060 : THEME.buttonText;
     this.drawPurse();
   }
 
@@ -1389,18 +1416,14 @@ export class InventoryOverlay {
     const equip = 'bag' in place ? this.equipRow(player, place, item) : null;
     if (equip) rows.push(equip);
     if ('slot' in place && freeSquare(player.inventory ?? []) >= 0) rows.push({ label: text('inventory.menu.take_off'), action: () => this.quickMove(player, place) });
-    // A potion of healing is drunk; anything is thrown, aimed in the world with the inventory put away.
-    if (isThrowableId(item.kind) && THROWABLES[item.kind].heal) rows.push({ label: text('inventory.menu.drink'), action: () => requestDrink(player, place) });
+    rows.push(...this.useRows(player, place, item));
+    // Anything is thrown, aimed in the world with the inventory put away.
     rows.push({ label: text('inventory.menu.throw'), action: () => this.aimThrow(place) });
     rows.push(
       { label: text('inventory.menu.drop'), action: () => requestDrop(player, place) },
       { label: text('inventory.menu.compare'), action: null, submenu: this.compareRows(player, item, p.x, p.y) },
+      this.sendRow(player, text('inventory.menu.send'), (other) => requestGive(player, place, seatOf(other))),
     );
-    for (const other of q.players) {
-      if (other === player) continue;
-      const name = other.playerName ?? '';
-      rows.push({ label: text('inventory.menu.send_to', { name }), action: () => requestGive(player, place, seatOf(other)) });
-    }
     this.hideItemTips();
     this.itemMenu.show(rows, p.x, p.y, { w: DESIGN_W, h: DESIGN_H });
   }
@@ -1430,12 +1453,10 @@ export class InventoryOverlay {
   private openMarkedMenu(player: Player, x: number, y: number): void {
     const places = [...this.marked.values()];
     const count = places.length;
-    const rows: MenuRow[] = [{ label: text('inventory.menu.drop_marked', { count }), action: () => this.forMarked(places, (place) => requestDrop(player, place)) }];
-    for (const other of q.players) {
-      if (other === player) continue;
-      const label = text('inventory.menu.send_marked_to', { count, name: other.playerName ?? '' });
-      rows.push({ label, action: () => this.forMarked(places, (place) => requestGive(player, place, seatOf(other))) });
-    }
+    const rows: MenuRow[] = [
+      { label: text('inventory.menu.drop_marked', { count }), action: () => this.forMarked(places, (place) => requestDrop(player, place)) },
+      this.sendRow(player, text('inventory.menu.send'), (other) => this.forMarked(places, (place) => requestGive(player, place, seatOf(other)))),
+    ];
     this.hideItemTips();
     this.itemMenu.show(rows, x, y, { w: DESIGN_W, h: DESIGN_H });
   }
@@ -1484,6 +1505,59 @@ export class InventoryOverlay {
   private aimThrow(place: ItemPlace): void {
     readyThrow(place);
     closeInventory();
+  }
+
+  /**
+   * "Send", with a submenu of the other players to send to (into the first free square of their bag); greyed out when the hero
+   * plays alone.
+   */
+  private sendRow(player: Player, label: string, send: (other: Player) => void): MenuRow {
+    const submenu: MenuRow[] = [];
+    for (const other of q.players) if (other !== player) submenu.push({ label: other.playerName ?? '', action: () => send(other) });
+    return submenu.length ? { label, action: null, submenu } : { label, action: null };
+  }
+
+  /**
+   * What a flask, potion or scroll offers besides Throw: "Use" (a potion drunk; a flask held ready to throw, the inventory put
+   * away; a scroll read — aimed first, the inventory put away, when its spell is aimed), "Coat weapon"
+   * for a poison (a submenu of the hero's weapons, worn and in the bag), and "Put on quick bar" (anywhere, not only in a safe room).
+   */
+  private useRows(player: Player, place: ItemPlace, item: InventoryItem): MenuRow[] {
+    const rows: MenuRow[] = [];
+    const flask = item.type === 'consumable' && isThrowableId(item.kind) ? item.kind : null;
+    if (flask) rows.push({ label: text('inventory.menu.use'), action: () => (drinkable(flask) ? requestDrink(player, place) : this.aimThrow(place)) });
+    if (item.type === 'scroll' && isScrollSpell(item.kind)) {
+      const spell = item.kind;
+      rows.push({ label: text('inventory.menu.use'), action: () => this.readScroll(player, place, spell) });
+    }
+    if (flask && coats(flask)) rows.push(this.coatRow(player, place));
+    const binding = bindingOfItem(item);
+    if (binding) rows.push({ label: text('inventory.menu.quick_bar'), action: () => beginBinding({ spell: binding, level: 0 }) });
+    return rows;
+  }
+
+  /** "Use" on a scroll: its spell is cast at once if it needs no aim, else held ready to cast where the next click on the world says. */
+  private readScroll(player: Player, place: ItemPlace, spell: SpellId): void {
+    if (!spellNeedsAim(SPELLS[spell])) {
+      requestRead(player, place);
+      return;
+    }
+    readyThrow(place, 'read');
+    closeInventory();
+  }
+
+  /** "Coat weapon": a submenu of the hero's weapons, worn first, then those in the bag; greyed out with none. */
+  private coatRow(player: Player, from: ItemPlace): MenuRow {
+    const label = text('inventory.menu.coat');
+    const submenu: MenuRow[] = [];
+    for (const slot of EQUIP_SLOTS) {
+      const weapon = player.equipped?.[slot];
+      if (weapon?.type === 'weapon') submenu.push({ label: text('inventory.menu.compare_worn', { name: weapon.name }), action: () => requestCoat(player, from, { slot }) });
+    }
+    (player.inventory ?? []).forEach((weapon, bag) => {
+      if (weapon?.type === 'weapon') submenu.push({ label: weapon.name, action: () => requestCoat(player, from, { bag }) });
+    });
+    return submenu.length ? { label, action: null, submenu } : { label: text('inventory.menu.coat_none'), action: null };
   }
 
   /** "Compare": every other item of the same kind the hero has (weapon with weapon, armour with armour), worn ones marked. */

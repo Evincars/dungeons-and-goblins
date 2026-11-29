@@ -54,6 +54,7 @@ function mergeIntents(target: Intents, source: Intents): void {
   target.cast ||= source.cast;
   target.inventoryOpen ||= source.inventoryOpen;
   target.swap ||= source.swap;
+  target.tap ||= source.tap;
 }
 const hasIntent = (i: Intents) => i.use || i.cast || i.inventoryOpen || i.swap;
 

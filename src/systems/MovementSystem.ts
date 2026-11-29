@@ -14,7 +14,8 @@ import { heroClass } from '../rules/Classes';
 import { bladesongImpeded, schoolBonuses } from '../rules/Schools';
 import { singing } from './SchoolSystem';
 import { FEATS } from '../rules/Feats';
-import { BASE_SPEED_FT } from '../rules/CharacterSheet';
+import { BASE_SPEED_FT, carryCapacity } from '../rules/CharacterSheet';
+import { HASTE_SPEED_FACTOR, hasted } from '../rules/Elixirs';
 import { isDown, terrainPace } from './Surfaces';
 import { athleteSpeedFactor } from './FeatureSystem';
 import { longstriderFactor } from './AllySpells';
@@ -250,10 +251,12 @@ function drivePlayer(walker: Walker): void {
     return;
   }
   const moving = pi.up || pi.down || pi.left || pi.right;
-  // A heavy load slows the hero past 80 % of what they can carry, to a walk at all of it (rules/Encumbrance.ts).
+  // A heavy load slows the hero past 80 % of what their STR lets them carry, to a walk at all of it (rules/Encumbrance.ts).
   const kg = loadKg(walker.inventory, walker.equipped);
-  const pace = sprintFactor(walker, moving, fullyLaden(kg)) * loadPace(kg);
-  const spd = (walker.speed ?? 1.0) * pace * featSpeedFactor(walker) * athleteSpeedFactor(walker) * schoolSpeedFactor(walker) * longstriderFactor(walker);
+  const capacity = carryCapacity(walker);
+  const pace = sprintFactor(walker, moving, fullyLaden(kg, capacity)) * loadPace(kg, capacity);
+  const haste = hasted(walker.potion) ? HASTE_SPEED_FACTOR : 1;
+  const spd = (walker.speed ?? 1.0) * pace * featSpeedFactor(walker) * athleteSpeedFactor(walker) * schoolSpeedFactor(walker) * longstriderFactor(walker) * haste;
   const vel = walker.velocity;
   if (pi.up)    vel.y -= spd;
   if (pi.down)  vel.y += spd;

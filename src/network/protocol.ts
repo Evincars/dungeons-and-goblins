@@ -28,6 +28,8 @@ import { validVariant } from '../rules/SpellVariants';
 import type { SpellVariant } from '../rules/SpellVariants';
 import { isDamageType } from '../rules/DamageTypes';
 import { isDieSides } from '../rules/Dice';
+import { bindingItemId, isThrowableId } from '../rules/Throwables';
+import { bindingScrollId } from '../rules/Scrolls';
 
 /**
  * What co-op peers say to each other, and the checks every incoming message passes before the game
@@ -72,6 +74,9 @@ export type GuestCommand =
   /** Throw the item on a square of the inventory at a point of the world; drink the potion on one. */
   | { kind: 'throw'; from: ItemSquare; x: number; y: number }
   | { kind: 'drink'; from: ItemSquare }
+  /** Read the scroll on a square (its spell cast where the guest aims); put the poison on one square on the weapon on another. */
+  | { kind: 'read'; from: ItemSquare }
+  | { kind: 'coat'; from: ItemSquare; weapon: ItemSquare }
   /** Need or Pass on a rare find the party is rolling for (by the id the host gave the roll). */
   | { kind: 'loot'; roll: number; need: boolean }
   /** The hero's bought ability scores, their fighting style, an Ability Score Improvement or a feat (rules/Build.ts). */
@@ -120,7 +125,7 @@ export type Message =
   | { type: 'ping' };
 
 const BUTTONS = ['up', 'down', 'left', 'right', 'attack', 'use', 'sprint', 'mouseAiming'] as const satisfies readonly (keyof PlayerInput)[];
-const INTENTS = ['use', 'attack', 'cast', 'inventoryOpen', 'swap'] as const satisfies readonly (keyof PlayerInput['intents'])[];
+const INTENTS = ['use', 'attack', 'cast', 'inventoryOpen', 'swap', 'tap'] as const satisfies readonly (keyof PlayerInput['intents'])[];
 /** Aim points farther than this from the origin are not a real cursor. */
 const MAX_AIM = 100000;
 /** More than any bag (MAX_INVENTORY, 120 squares) or shop holds, so honest messages always fit. */
@@ -174,6 +179,8 @@ export function validStart(seed: unknown, depth: unknown): boolean {
 
 /** Heaviest a single item may claim to be, in kilograms. */
 const MAX_ITEM_WEIGHT = 500;
+/** The longest a coat of poison may claim to last (ticks: an hour). */
+const MAX_COAT_TICKS = 60 * 60 * 60;
 /** A bag square: an item, or empty. */
 export function isBagSquare(value: unknown): boolean {
   return value === null || isInventoryItem(value);
@@ -203,6 +210,12 @@ function validExtraDamage(value: unknown): boolean {
     && isDieSides(value.sides) && isDamageType(value.type);
 }
 
+/** A weapon's coat of poison: none, or a poison the game knows and the ticks it has left. */
+function validCoating(value: unknown): boolean {
+  if (value === undefined) return true;
+  return isRecord(value) && isThrowableId(value.kind) && Number.isInteger(value.ticks) && Number(value.ticks) >= 0 && Number(value.ticks) <= MAX_COAT_TICKS;
+}
+
 export function isInventoryItem(value: unknown): value is InventoryItem {
   if (!isRecord(value) || !isItemType(value.type) || typeof value.name !== 'string' || value.name.length > MAX_ITEM_NAME) return false;
   if (!isFiniteNumber(value.value) || value.value < 0 || value.value > MAX_ITEM_VALUE) return false;
@@ -211,7 +224,7 @@ export function isInventoryItem(value: unknown): value is InventoryItem {
   const idOk = (value.id === undefined || isShortKey(value.id)) && (value.kind === undefined || isShortKey(value.kind));
   const weightOk = value.weight === undefined || (isFiniteNumber(value.weight) && Number(value.weight) >= 0 && Number(value.weight) <= MAX_ITEM_WEIGHT);
   const rulesOk = (value.base === undefined || isItemBase(value.base)) && (value.bonus === undefined || isMagicBonus(value.bonus));
-  return gearOk && iconOk && idOk && weightOk && rulesOk && validStats(value.stats) && validExtraDamage(value.extraDamage);
+  return gearOk && iconOk && idOk && weightOk && rulesOk && validStats(value.stats) && validExtraDamage(value.extraDamage) && validCoating(value.coating);
 }
 
 function validEquipped(value: unknown): value is Partial<Record<EquipSlot, InventoryItem>> {
@@ -234,7 +247,8 @@ export function validBinding(spell: unknown, level: unknown, damageType?: unknow
   if (spell === UNBOUND) return level === 0 && damageType === undefined && variant === undefined;
   if (typeof spell === 'string' && (!validChoice(spell, damageType) || !validVariant(spell, variant))) return false;
   const named = typeof spell === 'string' && (bindingFeatureId(spell) !== null ? isFeatureId(bindingFeatureId(spell))
-    : bindingFeatId(spell) !== null || bindingActionId(spell) !== null || isCatalogSpell(spell));
+    : bindingFeatId(spell) !== null || bindingActionId(spell) !== null || bindingItemId(spell) !== null || bindingScrollId(spell) !== null
+      || isCatalogSpell(spell));
   return named && Number.isInteger(level) && Number(level) >= 0 && Number(level) <= MAX_SPELL_LEVEL;
 }
 
@@ -261,7 +275,8 @@ export function validCommand(value: unknown): value is GuestCommand {
   if (value.kind === 'vote_answer') return typeof value.agree === 'boolean' && (value.dice === undefined || isDiceCount(value.dice));
   if (value.kind === 'pause') return typeof value.paused === 'boolean';
   if (value.kind === 'give') return isItemSquare(value.from) && isPlayerSlot(value.to);
-  if (value.kind === 'drop' || value.kind === 'drink') return isItemSquare(value.from);
+  if (value.kind === 'drop' || value.kind === 'drink' || value.kind === 'read') return isItemSquare(value.from);
+  if (value.kind === 'coat') return isItemSquare(value.from) && isItemSquare(value.weapon);
   if (value.kind === 'throw') return isItemSquare(value.from) && isFiniteNumber(value.x) && isFiniteNumber(value.y) && Math.abs(value.x) <= MAX_AIM && Math.abs(value.y) <= MAX_AIM;
   if (value.kind === 'loot') return Number.isSafeInteger(value.roll) && Number(value.roll) >= 0 && typeof value.need === 'boolean';
   if (value.kind === 'scores') return validScores(value.scores);

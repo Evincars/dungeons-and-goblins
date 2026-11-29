@@ -17,7 +17,8 @@ import { SPELLS, TICKS_PER_SECOND, isSpellId } from '../rules/Spells';
 import type { SpellDef } from '../rules/Spells';
 import { CATALOG, castDef, quickBinding, spellIconKey } from '../rules/Spellbook';
 import type { CatalogSpell, QuickBinding } from '../rules/Spellbook';
-import { abandonBinding, bindRefusal, cancelBinding, finishBinding, pendingBinding, setOverQuickSquare } from '../game/SpellBinding';
+import { abandonBinding, bindRefusal, cancelBinding, finishBinding, pendingBinding, releaseQuickSquares, setOverQuickSquare, useQuickSquares } from '../game/SpellBinding';
+import type { QuickSquares } from '../game/SpellBinding';
 import { bindingFeatureId, featureCooldown, featureOfClass } from '../rules/ClassFeatures';
 import { countOfKind, requestUnbind } from '../game/PlayerActions';
 import { THROWABLES, bindingItemId, drinkable, throwableIconKey } from '../rules/Throwables';
@@ -269,6 +270,10 @@ export class QuickBar {
   private player: Player | undefined;
   /** Updates spent waiting for a square, which the breathing goes by. */
   private breath = 0;
+  /** The slot an item dragged from the inventory would be bound to, edged in gold (-1: none). */
+  private dropSlot = -1;
+  /** The squares as the inventory asks for them, to drop a flask, potion or scroll on (game/SpellBinding.ts). */
+  private readonly drops: QuickSquares = { slotAt: (x, y) => this.slotUnder(x, y), hint: (slot) => this.hintDrop(slot) };
 
   /**
    * `freeLeft`, `freeRight`: the stretch of the bottom edge the bar may use (between the bars and buttons on the left
@@ -286,6 +291,23 @@ export class QuickBar {
     this.prompt.visible = false;
     this.placeRow(QUICK_ROW);
     this.view.addChild(this.row, this.prompt, this.tip.view);
+    useQuickSquares(this.drops);
+  }
+
+  /** The slot of the square shown under a point of the screen, or -1. */
+  private slotUnder(x: number, y: number): number {
+    for (let i = 0; i < this.shownCount; i++) {
+      const square = this.slots[i].square;
+      if (square.visible && this.view.visible && square.getBounds().containsPoint(x, y)) return this.slotAt(i);
+    }
+    return -1;
+  }
+
+  /** Edges the square an item dragged from the inventory would land in (and no other). */
+  private hintDrop(slot: number): void {
+    if (slot === this.dropSlot) return;
+    this.dropSlot = slot;
+    for (const view of this.slots) this.drawFrame(view);
   }
 
   /** The squares' top edge on screen. */
@@ -378,10 +400,11 @@ export class QuickBar {
     requestUnbind(this.player, this.slotAt(i));
   }
 
-  /** A dark well; the picked one edged in gold. */
+  /** A dark well; the picked one, and the one a dragged item would land in, edged in gold. */
   private drawFrame(view: SlotView): void {
+    const lit = view.active || (this.dropSlot >= 0 && this.slotAt(this.slots.indexOf(view)) === this.dropSlot);
     view.frame.clear().rect(0, 0, SLOT, SLOT).fill({ color: 0x000000, alpha: SLOT_FILL_ALPHA })
-      .stroke({ color: view.active ? THEME.title : SLOT_EDGE, alpha: view.active ? 1 : SLOT_EDGE_ALPHA, width: view.active ? 2 : 1, alignment: 1 });
+      .stroke({ color: lit ? THEME.title : SLOT_EDGE, alpha: lit ? 1 : SLOT_EDGE_ALPHA, width: lit ? 2 : 1, alignment: 1 });
   }
 
   /** A square shows a new spell: its picture (or initials, for a spell with none) and the level it is cast at. */
@@ -584,5 +607,6 @@ export class QuickBar {
     for (const view of this.slots) view.icon.mask = null;
     this.tip.hide();
     abandonBinding();
+    releaseQuickSquares(this.drops);
   }
 }

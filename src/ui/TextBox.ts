@@ -36,6 +36,7 @@ export class TextBox {
   readonly view = new Container();
   private readonly label: PixelLabel;
   private readonly caret = new Graphics();
+  private readonly frame = new Graphics();
   private readonly placeholder: string;
   private readonly align: PixelTextAlign;
   private readonly place: () => void;
@@ -75,10 +76,17 @@ export class TextBox {
     if (on) this.place();
   }
 
+  /** The box drawn in other colours (its face and its rim), to match the panel it lies on. */
+  restyle(face: number, rim: number): void {
+    const { w, h } = this.box;
+    this.frame.clear().rect(0, 0, w, h).fill({ color: face }).stroke({ color: rim, width: 1, alignment: 1 });
+  }
+
   private buildView(): void {
     const { x, y, w, h } = this.box;
     this.view.position.set(x, y);
-    const frame = new Graphics().rect(0, 0, w, h).fill({ color: BACKGROUND }).stroke({ color: BORDER, width: 1, alignment: 1 });
+    const frame = this.frame;
+    this.restyle(BACKGROUND, BORDER);
     // Text longer than the box is clipped to its inside.
     const clip = new Graphics().rect(PADDING / 2, 0, w - PADDING, h).fill({ color: 0xffffff });
     this.label.y = Math.floor((h - GLYPH_H) / 2);

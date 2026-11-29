@@ -18,7 +18,7 @@ import type { AfflictionKind } from '../world';
  *   BUFF_AURAS);
  * - `zone`: over a zone for as long as it lasts (Cloud of Daggers, Cloudkill: systems/VfxSystem.ts follows every zone of the
  *   world);
- * - `heal`: round each hero a healing spell mends.
+ * - `heal`: round each hero a healing spell mends (every healing spell: a column of blue light, `heal-pillar`).
  * Casts, impacts, bursts and auras are one-shots: the co-op host sends each guest a short signal (render/VfxPlayer.ts).
  */
 export type SpellVfx = {
@@ -47,6 +47,8 @@ export const SPELL_VFX: Readonly<Partial<Record<SpellId, SpellVfx>>> = {
   ice_knife: { burst: 'ice-knife' },
   magic_missile: bolt('magic-missile'),
   ray_of_sickness: bolt('ray-of-sickness'),
+  cure_wounds: { heal: 'heal-pillar' },
+  healing_word: { heal: 'heal-pillar' },
   witch_bolt: bolt('witch-bolt'),
   thunderwave: { burst: 'thunderwave' },
   false_life: { aura: 'false-life' },
@@ -57,11 +59,12 @@ export const SPELL_VFX: Readonly<Partial<Record<SpellId, SpellVfx>>> = {
   scorching_ray: bolt('scorching-ray'),
   shatter: { burst: 'shatter' },
   cloud_of_daggers: { zone: 'cloud-of-daggers' },
-  prayer_of_healing: { heal: 'prayer-of-healing' },
+  prayer_of_healing: { heal: 'heal-pillar' },
   // 3rd-level spells.
   fireball: { cast: 'fireball-cast', burst: 'fireball' },
   lightning_bolt: { burst: 'lightning-bolt' },
   vampiric_touch: bolt('vampiric-touch'),
+  mass_healing_word: { heal: 'heal-pillar' },
   // 4th-level spells.
   blight: { cast: 'necrotic-cast', burst: 'blight' },
   ice_storm: { cast: 'ray-of-frost-cast', burst: 'ice-storm' },
@@ -70,9 +73,11 @@ export const SPELL_VFX: Readonly<Partial<Record<SpellId, SpellVfx>>> = {
   // 5th-level spells.
   cloudkill: { zone: 'cloudkill' },
   cone_of_cold: { burst: 'cone-of-cold' },
+  mass_cure_wounds: { heal: 'heal-pillar' },
   // 6th-level spells.
   chain_lightning: { cast: 'shocking-grasp-cast', burst: 'chain-lightning', strike: 'chain-lightning-strike' },
   circle_of_death: { cast: 'necrotic-cast', burst: 'circle-of-death' },
+  heal: { heal: 'heal-pillar' },
   disintegrate: bolt('disintegrate'),
   otilukes_freezing_sphere: { cast: 'ray-of-frost-cast', burst: 'freezing-sphere' },
   sunbeam: { cast: 'sunbeam-cast', burst: 'sunbeam' },

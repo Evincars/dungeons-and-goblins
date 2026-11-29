@@ -6900,7 +6900,7 @@ test('a spell cast on oneself shows in particles alone (no halo of library art);
   cleric.casting = { ticks: 0, dirX: 1, dirY: 0, released: false, spell: 'prayer_of_healing', level: 2, targetX: 0, targetY: 0 };
   for (let t = 0; t < 40; t++) updateSpells(arena(10, 8));
   vfxEvents.onPlay = null;
-  assert.ok(sent.filter((e) => e === 'prayer-of-healing').length >= 2, 'healing light round every hero it mends');
+  assert.ok(sent.filter((e) => e === 'heal-pillar').length >= 2, 'a column of healing light round every hero it mends');
   world.clear();
 });
 
@@ -7932,6 +7932,66 @@ test('a poison coats a weapon: every hit deals its 1d4 poison more until the coa
   Potions.updatePotions();
   assert.equal(sword.coating, undefined, 'dried');
   assert.equal(characterSheet(hero).attack.coated, undefined);
+});
+
+test('a coat of poison dries in the bag as in the hand, and the sheet\'s damage figure counts it while it lasts', async () => {
+  const { characterSheet } = await load('rules/CharacterSheet');
+  const { damageFigure, damageSpan, hitFigure, damageTopic, hitTopic } = await load('ui/WeaponFigures');
+  arena(10, 6);
+  const hero = playerAt(2, 2);
+  const sword = structuredClone(HAND_WEAPONS.find((w) => w.base === 'longsword'));
+  const spare = structuredClone(HAND_WEAPONS.find((w) => w.base === 'dagger'));
+  hero.equipped = { primary: sword };
+  hero.inventory = [spare];
+  spare.coating = { kind: 'basic_poison', ticks: 61 };
+  assert.equal(Potions.coatSecondsLeft(spare), 2);
+  Potions.updatePotions();
+  assert.equal(spare.coating.ticks, 60, 'a weapon in the bag dries too');
+  assert.equal(Potions.coatSecondsLeft(spare), 1);
+  spare.coating.ticks = 1;
+  Potions.updatePotions();
+  assert.equal(spare.coating, undefined);
+  assert.equal(Potions.coatSecondsLeft(spare), 0);
+  const plain = characterSheet(hero).attack;
+  const bare = damageSpan(plain);
+  assert.equal(hitFigure(plain), `+${plain.attackBonus}`);
+  assert.equal(damageFigure(plain), `${bare.min}-${bare.max}`);
+  assert.equal(hitTopic(plain, 'Main hand').table.at(-1).value, hitFigure(plain), 'the to-hit\'s table adds up to the figure');
+  sword.coating = { kind: 'basic_poison', ticks: 600 };
+  const coated = characterSheet(hero).attack;
+  assert.deepEqual(damageSpan(coated), { min: bare.min + 1, max: bare.max + 4 }, 'the poison\'s 1d4 counted in');
+  const table = damageTopic(coated, 'Main hand', 1).table;
+  assert.ok(table.some((row) => row.label.startsWith('Basic Poison') && row.value === '1-4'));
+  assert.equal(table.at(-1).value, damageFigure(coated));
+});
+
+test('the quick bar offers its squares for drops from the inventory, and only the bar that offered them takes them back', async () => {
+  const { hintQuickSquare, quickSquareAt, releaseQuickSquares, useQuickSquares } = await load('game/SpellBinding');
+  const hinted = [];
+  const bar = { slotAt: (x) => (x < 10 ? 3 : -1), hint: (slot) => hinted.push(slot) };
+  const older = { slotAt: () => 7, hint: () => {} };
+  useQuickSquares(older);
+  useQuickSquares(bar);
+  releaseQuickSquares(older);
+  assert.equal(quickSquareAt(5, 0), 3, 'the newer bar still answers');
+  assert.equal(quickSquareAt(50, 0), -1);
+  hintQuickSquare(3);
+  assert.deepEqual(hinted, [3]);
+  releaseQuickSquares(bar);
+  assert.equal(quickSquareAt(5, 0), -1, 'no bar, no square');
+});
+
+test('every healing spell raises a column of blue light round the hero it mends, and casts with the healing miracle', async () => {
+  const { SPELL_VFX } = await load('render/SpellVfx');
+  const { SPELL_SOUNDS, SFX } = await load('audio/SoundBank');
+  const { SPELLS } = await load('rules/Spells');
+  const heals = Object.values(SPELLS).filter((def) => def.kind === 'heal').map((def) => def.id);
+  assert.ok(heals.includes('cure_wounds') && heals.includes('healing_word'));
+  for (const id of heals) {
+    assert.equal(SPELL_VFX[id]?.heal, 'heal-pillar', id);
+    assert.equal(SPELL_SOUNDS[id], 'cast_heal', id);
+  }
+  assert.deepEqual(SFX.cast_heal[0].clips.map((clip) => clip.file), ['/audio/sorcery/healing_miracle_cast_01.webm']);
 });
 
 test('potions and scrolls go on the quick bar anywhere; a tap drinks a potion, a hold throws it; a flask is always thrown; the last used empties its square', async () => {

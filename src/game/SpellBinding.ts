@@ -92,3 +92,35 @@ export function finishBinding(player: Player, slot: number): void {
   requestBind(player, slot, pending.spell, pending.level, pending.damageType, pending.variant);
   end();
 }
+
+/**
+ * The quick bar's squares, for the inventory to drop a dragged item on (a flask, potion or scroll bound there): the square under
+ * a point of the screen, and a square to edge as the place it would land. Set by ui/QuickBar.ts.
+ */
+export type QuickSquares = {
+  /** The slot (row shown counted in) of the square under a point of the screen, or -1. */
+  slotAt(x: number, y: number): number;
+  /** Edges the square of this slot as where a dragged item would go (-1: none). */
+  hint(slot: number): void;
+};
+let squares: QuickSquares | null = null;
+
+/** The quick bar offers its squares for drops (one bar at a time: the latest). */
+export function useQuickSquares(bar: QuickSquares): void {
+  squares = bar;
+}
+
+/** The bar goes: it stops offering its squares, if they are still the ones offered. */
+export function releaseQuickSquares(bar: QuickSquares): void {
+  if (squares === bar) squares = null;
+}
+
+/** The quick-bar slot under a point of the screen (-1: none, or no bar). */
+export function quickSquareAt(x: number, y: number): number {
+  return squares?.slotAt(x, y) ?? -1;
+}
+
+/** Edges the quick-bar square a dragged item would land in (-1: none). */
+export function hintQuickSquare(slot: number): void {
+  squares?.hint(slot);
+}

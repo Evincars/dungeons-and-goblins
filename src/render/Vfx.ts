@@ -31,7 +31,7 @@ export const VFX_EFFECTS = [
   'blade-ward', 'blade-ward-aura', 'false-life', 'mage-armor', 'shield', 'shield-aura',
   'melfs-acid-arrow-cast', 'melfs-acid-arrow-flight', 'melfs-acid-arrow-impact',
   'scorching-ray-cast', 'scorching-ray-flight', 'scorching-ray-impact',
-  'shatter', 'cloud-of-daggers', 'prayer-of-healing',
+  'shatter', 'cloud-of-daggers',
   'fireball-cast', 'fireball', 'lightning-bolt', 'vampiric-touch-cast', 'vampiric-touch-flight', 'vampiric-touch-impact',
   'necrotic-cast', 'psychic-cast', 'blight', 'ice-storm', 'phantasmal-killer', 'stoneskin', 'stoneskin-aura',
   'cloudkill', 'cone-of-cold', 'chain-lightning', 'chain-lightning-strike', 'circle-of-death',
@@ -45,7 +45,7 @@ export const VFX_EFFECTS = [
   'blur', 'blur-aura', 'mirror-image', 'mirror-image-pop', 'shadow-blade', 'shadow-blade-sign', 'magic-weapon', 'magic-weapon-sign',
   'see-invisibility', 'see-invisibility-aura', 'invisibility', 'invisibility-reveal', 'darkness-burst', 'darkness', 'flaming-sphere',
   'gust-of-wind', 'misty-step', 'web', 'afflict-poison', 'afflict-cold', 'afflict-lightning',
-  'potion-heal', 'potion-speed', 'haste-aura', 'potion-heroism', 'elixir-strength', 'elixir-barkskin',
+  'potion-heal', 'heal-pillar', 'potion-speed', 'haste-aura', 'potion-heroism', 'elixir-strength', 'elixir-barkskin',
   'elixir-fire', 'elixir-cold', 'elixir-lightning', 'elixir-poison', 'elixir-acid',
   'potion-splash', 'poison-splash', 'acid-vial', 'holy-water', 'scroll-read',
 ] as const;

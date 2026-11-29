@@ -22,6 +22,8 @@ import { DAMAGE_COLORS } from './TipText';
 import { DAMAGE_GLYPHS, diceTexture, glyphTexture, weaponGlyph } from './ItemIcons';
 import type { Glyph } from './ItemIcons';
 import { PixelLabel } from './PixelText';
+import { wrapLines } from './InfoTooltip';
+import { coatSecondsLeft } from '../systems/Potions';
 import { THEME } from './Theme';
 import { THROWABLES, coats, drinkable, isThrowableId } from '../rules/Throwables';
 import { isScrollSpell } from '../rules/Scrolls';
@@ -207,7 +209,7 @@ export class ItemTooltip {
 
   /** Shows `item` near (x, y), kept inside a `bounds`-sized area starting at 0, 0. */
   show(item: InventoryItem, x: number, y: number, bounds: { w: number; h: number }, about: TooltipContext = {}): void {
-    const key = [(about.matched ?? []).join(), about.wearer ?? '', (about.enchantments ?? []).join(), about.strength ?? ''].join('|');
+    const key = [(about.matched ?? []).join(), about.wearer ?? '', (about.enchantments ?? []).join(), about.strength ?? '', coatSecondsLeft(item)].join('|');
     if (this.shown !== item || this.key !== key || this.against !== about.against) this.layout(item, about);
     this.key = key;
     this.against = about.against;
@@ -374,10 +376,17 @@ export class ItemTooltip {
     if (def.effect === 'elixir') this.line(text('item.tip.effect.elixir_note'), THEME.muted);
   }
 
-  /** A line of text across the tooltip, a line further down. */
+  /** A line of text across the tooltip, wrapped to its width, a line further down for each line it takes. */
   private line(words: string, color: number): void {
-    this.label(words, color, PAD, this.y);
-    this.y += LINE_H;
+    this.wrapped(words, color, PAD, WIDTH);
+  }
+
+  /** Words wrapped to `width` from `x`, line under line; the tooltip goes on under them. */
+  private wrapped(words: string, color: number, x: number, width: number): void {
+    for (const row of wrapLines(words, width)) {
+      this.label(row, color, x, this.y);
+      this.y += LINE_H;
+    }
   }
 
   /** A scroll: the spell it casts (and at what level), whoever reads it, once. */
@@ -465,8 +474,9 @@ export class ItemTooltip {
     const seconds = Math.ceil(coat.ticks / TICKS_PER_SECOND);
     this.glyph(DAMAGE_GLYPHS[def.damageType], DAMAGE_COLORS[def.damageType], PAD, this.y - 1);
     const words = text('item.tip.coated', { poison: def.name, dice: formatDice(def.coat), type: damageTypeName(def.damageType), seconds });
-    this.label(words, DAMAGE_COLORS[def.damageType], PAD + GLYPH + GLYPH_GAP, this.y);
-    this.y += LINE_H + 2;
+    const x = PAD + GLYPH + GLYPH_GAP;
+    this.wrapped(words, DAMAGE_COLORS[def.damageType], x, WIDTH - GLYPH - GLYPH_GAP);
+    this.y += 2;
   }
 
   /**

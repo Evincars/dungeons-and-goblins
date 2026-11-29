@@ -57,6 +57,17 @@ export class SettingsScene implements Scene {
     this.container.addChild(fullscreen);
     y += ROW_H;
 
+    // The inventory's ornate pixel-art frame, or its classic leather and cloth.
+    const ornate = new PixelCheckbox(text('settings.ornate_inventory'), settings.inventoryLook === 'ornate');
+    ornate.x = COL_X;
+    ornate.y = y;
+    ornate.onToggle = (on) => {
+      settings.inventoryLook = on ? 'ornate' : 'classic';
+      saveSettings();
+    };
+    this.container.addChild(ornate);
+    y += ROW_H;
+
     const volume = new PixelSlider(text('settings.sound'), settings.sfxVolume, COL_W);
     volume.x = COL_X;
     volume.y = y;

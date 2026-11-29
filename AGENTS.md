@@ -316,7 +316,8 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   from the hands — Burning Hands, Cone of Cold, Lightning Bolt —, one thrown at a point after a flare in the hands; Chain
   Lightning's bolt from above on each body it catches, `strike`), a buff's flash round the caster as it is cast (no library halo with it) — Blade Ward, Shield and Stoneskin keep an aura round the hero
   while they last (`BUFF_AURAS`), Mage Armour shows only as it is cast —, a zone's particles over it while it lasts (Cloud of
-  Daggers, Cloudkill), a healing spell's light round each hero mended (Prayer of Healing); each spell its own look, after its description
+  Daggers, Cloudkill), a healing spell's column of blue light round each hero mended (every healing spell, `heal-pillar`, cast to
+  `healing_miracle_cast_01`, `cast_heal`); each spell its own look, after its description
   and Baldur's Gate.
   One-shots are asked for with `playVfx` (`render/VfxPlayer.ts`): the co-op host sends each guest only a short `vfx` signal
   (which effect, where, which way) and every screen renders it itself. A spell without particles plays its library effect.
@@ -511,12 +512,15 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
 - The bag's right-click menu: Use (a potion or elixir drunk, `drink`; a flask held ready to throw; a scroll read — aimed first,
   held ready as `readyThrow(place, 'read')`, when its spell is aimed —, the `read` command, cast on the host's next tick,
   `queueScroll`), Coat weapon for a poison (a submenu of the hero's weapons, the `coat` command: `coating` on the item, its
-  damage on every hit, `AttackProfile.coated`, drying while worn; the poison's picture in the weapon's cell), Put on quick bar,
+  damage on every hit, `AttackProfile.coated`, drying for its minute in the hand or in the bag; the poison's picture in the
+  weapon's cell and its seconds left under it, counting down there and in the tooltip; a poison dragged onto a weapon coats it
+  the same way), Put on quick bar,
   Throw, Drop, Compare and Send (a submenu of the other players, greyed out alone). A potion of healing's healing shows over the
   head in blue (`potion` tone) with blue crosses rising (`fx_heal_plus`, built at load); a Potion of Speed hastes (`potion.haste`:
   twice the speed, +2 AC, a golden aura), an elixir works until a long rest, one at a time (`potion.elixir`, `rules/Elixirs.ts`).
 - Flasks, potions and scrolls go on the quick bar anywhere, not only in a safe room (`item:<id>`, `scroll:<spell>`; its square
-  shows the item's picture and how many the bag holds, dimmed at none): a potion's key tapped (`intents.tap`, under `TAP_TICKS`)
+  shows the item's picture and how many the bag holds, dimmed at none; a flask, potion or scroll dragged from the bag onto a
+  square is bound there, the square edged in gold under it, `useQuickSquares` in `game/SpellBinding.ts`): a potion's key tapped (`intents.tap`, under `TAP_TICKS`)
   drinks it, held it shows the throw's guide and let go throws it; a flask's always throws; a scroll's casts its spell as the
   spell is (aim guide and all) at its own level with the reader's own spellcasting, anyone may read one, and it is gone
   (`readScroll`, `systems/SpellSystem.ts`). The last of a kind used empties its squares, its picture flaring away there.
@@ -625,7 +629,11 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   (two-handed in yellow), range, weight and price. A weapon's damage of another kind is dealt on every hit of its blows and
   arrows (`systems/WeaponHits.ts`, `AttackProfile.elemental`), and fire sets the one struck, hero or foe, alight for two
   rounds (`WEAPON_BURN_TICKS`). Its character sheet (`AbilityGrid`, `SheetField`, `SheetInfoPanel`, `ProficiencyPanel`, tooltips in
-  `SheetTopics`; the column scrolls when it is too tall), the lists' scrollbars (`ScrollBar`), panels, pause menu. The game
+  `SheetTopics`; the column scrolls when it is too tall; beside each hand's square, as Baldur's Gate shows them, its to-hit ("+7")
+  and the damage of one hit ("5-15", the weapon's damage of another kind and its poison counted in), each with a tooltip whose
+  table of two columns, `TipTopic.table`, lays out what it is made of, `ui/WeaponFigures.ts`); the bag's panel drawn in the ornate
+  look (`settings.inventoryLook`, a checkbox in Settings; `ui/OrnateFrame.ts`: a pixel-art frame of carved dark wood and gilt,
+  black wells for cells, laid over the classic art) or the classic art, the lists' scrollbars (`ScrollBar`), panels, pause menu. The game
   draws its own pointer over every scene (`ui/Pointer.ts`, from `public/ui/pointer.png`, made from `public/dng-pointer.png` by
   `scripts/pointer-sheet.py`, lifted and outlined to stand out on the dark; keep the hot spots in step): the hand over menus, the HUD and panels (pressing over anything
   clickable), the battle cross in the world, red over an enemy; the level tells it which (`setPointerAim`). On-screen controls

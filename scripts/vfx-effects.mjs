@@ -380,13 +380,6 @@ effect('cloud-of-daggers', 1, [
   emitter('spatter', { max: 10, rate: 5, ring: 1.4, filled: true, life: [0.3, 0.5], vmin: [-1, 0], vmax: [1, 1.5], gravity: 5, size: [0.12, 0.05], colors: C2.blood, round: true, blend: 'alpha' }),
 ]);
 
-// Prayer of Healing: warm golden light rising round each hero it mends, a ring of it at their feet.
-effect('prayer-of-healing', 1.8, [
-  emitter('ring', once(0.06, { max: 40, rate: 700, ring: 1.2, life: [0.4, 0.6], orbit: 2, size: [0.18, 0.05], colors: C2.holy })),
-  emitter('motes', once(0.5, { max: 40, rate: 80, ring: 1, filled: true, life: [0.6, 1], vmin: [-0.2, 1], vmax: [0.2, 2.4], drag: 0.6, size: [0.2, 0.05], colors: C2.holy, round: true })),
-  emitter('glow', once(0.1, { max: 8, rate: 80, life: [0.3, 0.5], size: [1.6, 0.6], colors: C2.holy, round: true })),
-]);
-
 // ── 3rd- to 6th-level spells ──────────────────────────────────────────────────
 // Sizes follow src/data/spells.json (16 px a unit): keep them in step when an area changes there.
 
@@ -894,6 +887,7 @@ effect('afflict-lightning', 1, [
 const C7 = {
   heal: gradient([[0, [0.9, 0.97, 1]], [0.4, [0.45, 0.72, 1]], [1, [0.15, 0.35, 0.95]]], [[0, 0.95], [0.6, 0.75], [1, 0]]),
   healGlow: gradient([[0, [0.55, 0.8, 1]], [1, [0.25, 0.5, 1]]], [[0, 0], [0.3, 0.45], [1, 0]]),
+  pillar: gradient([[0, [0.6, 0.85, 1]], [0.5, [0.3, 0.6, 1]], [1, [0.12, 0.3, 0.95]]], [[0, 0], [0.25, 0.6], [1, 0]]),
   haste: gradient([[0, [1, 1, 0.85]], [0.4, [1, 0.85, 0.3]], [1, [0.9, 0.55, 0.1]]], [[0, 0.95], [0.6, 0.7], [1, 0]]),
   hero: gradient([[0, [1, 0.98, 0.85]], [0.4, [1, 0.8, 0.4]], [1, [0.85, 0.45, 0.15]]], [[0, 0.95], [0.6, 0.75], [1, 0]]),
   might: gradient([[0, [1, 0.85, 0.75]], [0.4, [0.95, 0.35, 0.2]], [1, [0.5, 0.08, 0.05]]], [[0, 0.95], [0.6, 0.8], [1, 0]]),
@@ -920,6 +914,18 @@ function potionGlow(id, colors, glow) {
   ]);
 }
 potionGlow('potion-heal', C7.heal, C7.healGlow);
+// A healing spell (Cure Wounds, Healing Word, Prayer of Healing, the mass heals, Heal): a column of blue light rises out of
+// the floor round each hero it mends, about twice their height — a ring of light at their feet, the column's glow, streaks
+// shooting up it and motes drifting off its top as it fades.
+effect('heal-pillar', 2.2, [
+  emitter('base', once(0.7, { max: 60, rate: 90, ring: 1, life: [0.35, 0.55], orbit: 2, size: [0.24, 0.06], colors: C7.heal })),
+  emitter('column', once(0.9, { max: 140, rate: 160, box: [0.75, 3], at: [0, 1.6], life: [0.5, 0.8], vmin: [0, 0.4], vmax: [0, 1], size: [1.1, 0.7], colors: C7.pillar, round: true })),
+  emitter('core', once(0.8, { max: 60, rate: 80, box: [0.25, 3], at: [0, 1.6], life: [0.35, 0.55], vmin: [0, 0.8], vmax: [0, 1.6], size: [0.7, 0.3], colors: C7.heal, round: true })),
+  emitter('streaks', once(0.9, { max: 130, rate: 140, box: [0.9, 0.1], life: [0.45, 0.7], vmin: [0, 5], vmax: [0, 8], drag: 0.4, size: [0.16, 0.05], colors: C7.heal })),
+  emitter('motes', once(0.7, { max: 40, rate: 60, box: [0.9, 0.4], at: [0, 3.2], life: [0.6, 1], vmin: [-0.3, 0.3], vmax: [0.3, 1.2], size: [0.14, 0.04], colors: C7.heal, round: true, start: 0.3 })),
+  emitter('flash', once(0.06, { max: 6, rate: 120, at: [0, 0.6], life: [0.2, 0.35], size: [2, 0.6], colors: C7.pillar, round: true })),
+]);
+
 potionGlow('potion-heroism', C7.hero, C4.goldGlow);
 potionGlow('elixir-fire', C7.fire, C7.fire);
 potionGlow('elixir-cold', C7.cold, C7.cold);

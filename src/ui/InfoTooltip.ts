@@ -28,6 +28,9 @@ const RULE = 0x2a303a;
 const RULE_GAP = 4;
 /** The worked-out numbers under the description (how an AC or a damage roll adds up). */
 const DETAIL_COLOR = 0x8fd18f;
+/** A table's two columns: at least this far apart, and the space round the rule over its total. */
+const TABLE_COLUMN_GAP = 14;
+const TABLE_RULE_GAP = 2;
 /** The "hold Alt" line at the bottom of a tooltip with more to tell: the gap above it and its colour. */
 const HINT_GAP = 4;
 const HINT_COLOR = 0x9cc4ff;
@@ -94,7 +97,15 @@ export function wrapLines(content: string, maxWidth: number): string[] {
 export type TipTopic = {
   title: string; body: string; detail?: readonly TipDetail[]; wide?: boolean; more?: TipTopic; icon?: string;
   subtitle?: string; headline?: TipHeadline; chips?: readonly TipRun[];
+  /** How a figure adds up, as Baldur's Gate shows it: a row for each part, its name left and what it adds right. */
+  table?: readonly TipRow[];
 };
+
+/**
+ * A row of a tooltip's table: a part's name and what it adds ("STR modifier", "+3"), in its colour; `total` is the sum,
+ * set off by a rule above it and drawn in gold.
+ */
+export type TipRow = { label: string; value: string; color?: number; total?: boolean };
 
 /** The figure that matters most, and the line under it. */
 export type TipHeadline = { text: string; color: number; under?: readonly TipRun[] };
@@ -161,7 +172,8 @@ export class InfoTooltip {
   private keyOf(topic: TipTopic): string {
     const details = (topic.detail ?? []).map((line) => `${detailColor(line)}:${detailText(line)}`);
     const chips = (topic.chips ?? []).map((chip) => chip.text);
-    return [topic.title, topic.subtitle ?? '', topic.headline?.text ?? '', topic.body, ...details, ...chips, topic.more ? '+' : '', this.full ? 'full' : ''].join('\n');
+    const rows = (topic.table ?? []).map((row) => `${row.label}=${row.value}`);
+    return [topic.title, topic.subtitle ?? '', topic.headline?.text ?? '', topic.body, ...details, ...chips, ...rows, topic.more ? '+' : '', this.full ? 'full' : ''].join('\n');
   }
 
   /** Lays the tooltip out for `topic` (its whole story while Alt is held) unless it already shows it; returns whether it was new. */
@@ -249,6 +261,8 @@ export class InfoTooltip {
     y += lines.length * LINE_H;
     const chips = drawChips(content, topic.chips ?? [], width, y);
     y = chips.y;
+    const table = drawTable(content, topic.table ?? [], y);
+    y = table.y;
     const details = wrapDetails(topic.detail ?? [], width);
     let detailW = 0;
     if (details.length) {
@@ -265,7 +279,7 @@ export class InfoTooltip {
       content.addChild(hint);
       y += HINT_GAP + LINE_H;
     }
-    const frameW = Math.max(top.w, bodyW, chips.w, detailW, hint?.textWidth ?? 0) + 2 * PAD;
+    const frameW = Math.max(top.w, bodyW, chips.w, table.w, detailW, hint?.textWidth ?? 0) + 2 * PAD;
     const h = y + PAD;
     this.view.addChild(drawFrame(frameW, h, top.rule), content);
     if (topic.icon) this.addPicture(topic.icon, frameW);
@@ -291,7 +305,8 @@ function measureHeight(topic: TipTopic, width: number): number {
   const lines = wrapRuns(markRuns(topic.body, THEME.text), width).length;
   const details = wrapDetails(topic.detail ?? [], width).length;
   const chips = topic.chips?.length ? CHIP_H + CHIP_GAP : 0;
-  return topHeight(topic) + lines * LINE_H + chips + (details ? DETAIL_GAP + details * LINE_H : 0) + (topic.more ? HINT_GAP + LINE_H : 0) + PAD;
+  const table = tableHeight(topic.table ?? []);
+  return topHeight(topic) + lines * LINE_H + chips + table + (details ? DETAIL_GAP + details * LINE_H : 0) + (topic.more ? HINT_GAP + LINE_H : 0) + PAD;
 }
 
 /** How tall the top is: the title, the subtitle, the headline, beside the picture; then the rule under them. */
@@ -357,6 +372,38 @@ function drawChips(into: Container, chips: readonly TipRun[], width: number, top
     widest = Math.max(widest, x - CHIP_GAP);
   }
   return { y: y + CHIP_H, w: widest };
+}
+
+/** How tall a table is: a line a row, the rule over its total, and the gap above it. */
+function tableHeight(rows: readonly TipRow[]): number {
+  if (!rows.length) return 0;
+  const totals = rows.filter((row) => row.total).length;
+  return DETAIL_GAP + rows.length * LINE_H + totals * (2 * TABLE_RULE_GAP + 1);
+}
+
+/**
+ * A table of two columns under the text: each part's name on the left, what it adds on the right, lined up at the right
+ * edge; the total under a rule, in gold. Returns the y under it and its width.
+ */
+function drawTable(into: Container, rows: readonly TipRow[], top: number): { y: number; w: number } {
+  if (!rows.length) return { y: top, w: 0 };
+  const names = rows.map((row) => new PixelLabel(row.label, { color: row.total ? THEME.title : THEME.text, shadow: true }));
+  const values = rows.map((row) => new PixelLabel(row.value, { color: row.total ? THEME.title : row.color ?? DETAIL_COLOR, shadow: true, align: 'right' }));
+  const w = Math.max(...names.map((n) => n.textWidth)) + TABLE_COLUMN_GAP + Math.max(...values.map((v) => v.textWidth));
+  const rules = new Graphics();
+  into.addChild(rules);
+  let y = top + DETAIL_GAP;
+  rows.forEach((row, i) => {
+    if (row.total) {
+      rules.rect(PAD, y + TABLE_RULE_GAP, w, 1).fill({ color: RULE });
+      y += 2 * TABLE_RULE_GAP + 1;
+    }
+    names[i].position.set(PAD, y);
+    values[i].position.set(PAD + w, y);
+    into.addChild(names[i], values[i]);
+    y += LINE_H;
+  });
+  return { y, w };
 }
 
 /** The frame: a dark face with a steel rim, a gold line along the top, and a rule under the title and headline. */

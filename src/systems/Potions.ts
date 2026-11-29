@@ -1,8 +1,9 @@
-import { world, q, isPlayer } from '../world';
+import { EQUIP_SLOTS, world, q, isPlayer } from '../world';
 import type { Entity, InventoryItem, Player } from '../world';
 import { THROWABLES } from '../rules/Throwables';
 import type { ThrowableDef, ThrowableId } from '../rules/Throwables';
 import { rollDice } from '../rules/Dice';
+import { TICKS_PER_SECOND } from '../rules/Spells';
 import { MONSTERS } from '../rules/Monsters';
 import { spawnFx } from '../entities/FxFactory';
 import { playVfx } from '../render/VfxPlayer';
@@ -20,7 +21,7 @@ import { makeInvisible } from './Invisibility';
  * - an Elixir of Heroism lends 10 temporary hit points;
  * - an elixir (Hill Giant Strength, Barkskin, a resistance) works until the next long rest, one at a time: a new one takes
  *   the last one's place.
- * Only healing does anything to a foe. Weapons coated in poison (`coating`) keep it for a while as they are worn. The host's work.
+ * Only healing does anything to a foe. Weapons coated in poison (`coating`) keep it for its minute, worn or in the bag. The host's work.
  */
 
 /** A potion's glow plays this far above the feet of whoever it reaches. */
@@ -116,24 +117,35 @@ export function coatingOf(weapon: InventoryItem | undefined): ThrowableDef | nul
   return coat && coat.ticks > 0 ? THROWABLES[coat.kind] : null;
 }
 
+/** The whole seconds a weapon's coat of poison has left (0: none), as the inventory and the tooltip count them down. */
+export function coatSecondsLeft(weapon: InventoryItem | null | undefined): number {
+  const ticks = weapon?.coating?.ticks ?? 0;
+  return ticks > 0 ? Math.ceil(ticks / TICKS_PER_SECOND) : 0;
+}
+
 /** Puts a poison on a weapon for as long as the poison lasts (a fresh coat takes the place of the last). */
 export function coat(weapon: InventoryItem, poison: ThrowableId): void {
   weapon.coating = { kind: poison, ticks: THROWABLES[poison].coatTicks };
 }
 
-/** A worn weapon's coat dries a tick; dry, it is gone. */
-function dryCoat(weapon: InventoryItem | undefined): void {
+/** A weapon's coat dries a tick; dry, it is gone. */
+function dryCoat(weapon: InventoryItem | null | undefined): void {
   const coat = weapon?.coating;
   if (!weapon || !coat) return;
   if (--coat.ticks <= 0) delete weapon.coating;
 }
 
-/** A hero's potions a tick on: haste runs down, the poison on the weapons in their hands dries. */
+/**
+ * A hero's potions a tick on: haste runs down, and the poison on every weapon they have dries (a coat lasts its minute
+ * whether the weapon is in the hand or in the bag).
+ */
 function runDown(hero: Player): void {
   const potion = hero.potion;
   if (potion && potion.haste > 0) potion.haste--;
-  dryCoat(hero.equipped?.primary);
-  dryCoat(hero.equipped?.secondary);
+  for (const slot of EQUIP_SLOTS) dryCoat(hero.equipped?.[slot]);
+  const bag = hero.inventory;
+  if (!bag) return;
+  for (let i = 0; i < bag.length; i++) dryCoat(bag[i]);
 }
 
 /** Host, every tick: each hero's haste and coated weapons run down. */

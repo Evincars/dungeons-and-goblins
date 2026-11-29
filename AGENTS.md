@@ -605,7 +605,7 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   `saved` line) and the level starts from the save. After the first level each level is a dungeon of any theme at random
   (`Run.ts` `nextTheme`). `src/scenes/` — title, settings,
   key bindings, character select, co-op lobby, the load screen and the level itself. `src/ui/` — buttons, HUD (health bar, round
-  buttons — the sword opens and shuts the inventory as Tab does —, `HudDialog`, `MinimapView`, `QuickBar`, `RestMenu`, `PartyBanner`, `LootRollPanel`), `PopupMenu`, `HeroPicker`,
+  buttons — the sword opens and shuts the inventory as Tab does; while the inventory is open they and the combat log step aside, so the eye goes to the quick bar —, `HudDialog`, `MinimapView`, `QuickBar`, `RestMenu`, `PartyBanner`, `LootRollPanel`), `PopupMenu`, `HeroPicker`,
   `ConsoleView`, combat log, the inventory (`InventoryOverlay`: three tabs over the gear panel — Character, Skills and Quick bar
   (`ui/QuickBarPage.ts`: the squares shown, the presets with Load, Save and Clear, a second press confirming one that would
   lose something) —, drawn as gothic forged iron round a dark opening (a pinnacle on each cut corner, a crown of spikes over a blood-red gem, an
@@ -631,7 +631,8 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   rounds (`WEAPON_BURN_TICKS`). Its character sheet (`AbilityGrid`, `SheetField`, `SheetInfoPanel`, `ProficiencyPanel`, tooltips in
   `SheetTopics`; the column scrolls when it is too tall; beside each hand's square, as Baldur's Gate shows them, its to-hit ("+7")
   and the damage of one hit ("5-15", the weapon's damage of another kind and its poison counted in), each with a tooltip whose
-  table of two columns, `TipTopic.table`, lays out what it is made of, `ui/WeaponFigures.ts`); the bag's panel drawn in the ornate
+  table of two columns, `TipTopic.table`, lays out what it is made of, `ui/WeaponFigures.ts`; bare figures, lit faintly under
+  the pointer; the gold and the weight over the bag follow a coin and a weight, on a plate of the bag panel's look); the bag's panel drawn in the ornate
   look (`settings.inventoryLook`, a checkbox in Settings; `ui/OrnateFrame.ts`: a pixel-art frame of carved dark wood and gilt,
   black wells for cells, laid over the classic art) or the classic art, the lists' scrollbars (`ScrollBar`), panels, pause menu. The game
   draws its own pointer over every scene (`ui/Pointer.ts`, from `public/ui/pointer.png`, made from `public/dng-pointer.png` by

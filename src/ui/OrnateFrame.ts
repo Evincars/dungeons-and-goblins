@@ -261,14 +261,60 @@ export function drawOrnateCell(g: Graphics, x: number, y: number, w: number, h: 
     .rect(x + 1, y + 1, 1, h - 2).fill({ color: CELL_INNER });
 }
 
-/** The ornate plate the gold and weight stand on: the frame's wood, bevelled, a gilt line along its top. */
-export function drawOrnatePlate(g: Graphics, x: number, y: number, w: number, h: number): void {
-  g.rect(x - 1, y - 1, w + 2, h + 1).fill({ color: OUTLINE })
-    .rect(x, y, w, h).fill({ color: WOOD })
-    .rect(x, y, w, 1).fill({ color: GILT })
-    .rect(x, y + 1, 1, h - 1).fill({ color: WOOD_LIGHT })
-    .rect(x + w - 1, y + 1, 1, h - 1).fill({ color: WOOD_DARK });
+/**
+ * The plate the gold and weight stand on in the ornate look, made as the panel is (the same grainy face, the same carved
+ * wood, a gilt inlay) at its small size: a band PLATE_BAND wide — the outline, the wood lit on its top and left and shaded on
+ * its bottom and right, the gilt line, a groove of shade onto the face — and a small gilded square with a gem on each corner.
+ */
+const PLATE_BAND = 4;
+const PLATE_CORNER = 5;
+
+function drawPlateBand(ctx: Ctx, w: number, h: number): void {
+  dot(ctx, 0, 0, OUTLINE, w, 1);
+  dot(ctx, 0, h - 1, OUTLINE, w, 1);
+  dot(ctx, 0, 0, OUTLINE, 1, h);
+  dot(ctx, w - 1, 0, OUTLINE, 1, h);
+  dot(ctx, 1, 1, WOOD_LIGHT, w - 2, 1);
+  dot(ctx, 1, 1, WOOD_LIGHT, 1, h - 2);
+  dot(ctx, 1, h - 2, WOOD_DARK, w - 2, 1);
+  dot(ctx, w - 2, 1, WOOD_DARK, 1, h - 2);
+  dot(ctx, 2, 2, GILT, w - 4, 1);
+  dot(ctx, 2, 2, GILT, 1, h - 4);
+  dot(ctx, 2, h - 3, GILT_DARK, w - 4, 1);
+  dot(ctx, w - 3, 2, GILT_DARK, 1, h - 4);
+  dot(ctx, 3, 3, WOOD_DARK, w - 6, 1);
+  dot(ctx, 3, 3, WOOD_DARK, 1, h - 6);
 }
+
+/** A small gilded square on a corner of the plate, a gem in its middle. */
+function drawPlateCorner(ctx: Ctx, x: number, y: number): void {
+  const s = PLATE_CORNER;
+  dot(ctx, x, y, OUTLINE, s, s);
+  dot(ctx, x + 1, y + 1, GILT, s - 2, s - 2);
+  dot(ctx, x + 1, y + 1, GILT_LIGHT, s - 2, 1);
+  dot(ctx, x + 1, y + 1, GILT_LIGHT, 1, s - 2);
+  dot(ctx, x + 2, y + 2, GEM);
+}
+
+/** The plate `w` by `h` design pixels, made once for each size it is asked in and kept. */
+export function ornatePlateTexture(w: number, h: number): Texture {
+  const key = `plate:${w}x${h}`;
+  const made = panels.get(key);
+  if (made) return made;
+  const canvas = createCanvas(w, h);
+  const ctx = context2d(canvas);
+  drawFace(ctx, w, h);
+  drawPlateBand(ctx, w, h);
+  const s = PLATE_CORNER;
+  for (const [x, y] of [[0, 0], [w - s, 0], [0, h - s], [w - s, h - s]]) drawPlateCorner(ctx, x, y);
+  const texture = Texture.from(canvas);
+  texture.source.scaleMode = 'nearest';
+  panels.set(key, texture);
+  return texture;
+}
+
+/** How far in from the plate's edge its contents keep. */
+export const ORNATE_PLATE_INSET = PLATE_BAND + 3;
 
 /** The search box in the ornate look: a black well in the frame's wood. */
 export const ORNATE_INPUT = { face: 0x0f0d0c, rim: WOOD_LIGHT };

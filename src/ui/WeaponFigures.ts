@@ -42,9 +42,18 @@ function hitRows(attack: WeaponAttack): TipRow[] {
   return rows;
 }
 
-/** The weapon's own dice (its larger ones held in both hands), named after it. */
+/** What the damage's flat bonus holds that no named part explains (an unarmed strike's own 1). */
+function unexplained(attack: WeaponAttack): number {
+  return attack.damage.bonus - (attack.abilityDamage + attack.magic + attack.styleDamage + attack.featDamage);
+}
+
+/**
+ * The weapon's own dice (its larger ones held in both hands), named after it; a blow that rolls none (an unarmed strike)
+ * deals its flat damage, the share no other part explains.
+ */
 function weaponPart(attack: WeaponAttack): DamagePart {
   const name = attack.item?.name ?? weaponName(attack.base);
+  if (attack.damage.count === 0) return { label: name, dice: flat(unexplained(attack)), color: DAMAGE_COLORS[attack.rule.type] };
   const dice = { count: attack.damage.count, sides: attack.damage.sides, bonus: 0 };
   const key = attack.twoHanded && attack.rule.versatile ? 'sheet.figure.two_handed' : 'sheet.figure.weapon';
   return { label: text(key, { weapon: name, dice: formatDice(dice) }), dice, color: DAMAGE_COLORS[attack.rule.type] };
@@ -57,8 +66,9 @@ function bonusParts(attack: WeaponAttack): DamagePart[] {
   if (attack.magic) parts.push({ label: text('sheet.figure.magic'), dice: flat(attack.magic) });
   if (attack.styleDamage && attack.styleName) parts.push({ label: fightingStyleName(attack.styleName), dice: flat(attack.styleDamage) });
   if (attack.featDamage && attack.featName) parts.push({ label: featName(attack.featName), dice: flat(attack.featDamage) });
-  const told = attack.abilityDamage + attack.magic + attack.styleDamage + attack.featDamage;
-  if (attack.damage.bonus !== told) parts.push({ label: text('sheet.figure.other'), dice: flat(attack.damage.bonus - told) });
+  const other = unexplained(attack);
+  // A blow of no dice has its share in the weapon's own line.
+  if (other && attack.damage.count > 0) parts.push({ label: text('sheet.figure.other'), dice: flat(other) });
   return parts;
 }
 

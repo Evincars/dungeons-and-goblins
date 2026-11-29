@@ -589,6 +589,7 @@ export class InGameScene implements Scene {
     this.loading.visible = this.mode === 'guest' && coop.loadingLevel;
     this.hud.update(this.level);
     this.combatLog.update();
+    this.combatLog.setHidden(isInventoryOpen());
     this.inv.setVisible(isInventoryOpen());
     this.inv.update();
     // The trade panel follows the trader this screen's hero is trading with.

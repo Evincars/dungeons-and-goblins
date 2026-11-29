@@ -306,6 +306,15 @@ export class CombatLogPanel {
     this.thumb.hitArea = new Rectangle(-1, 0, BAR_W + 2, thumbH);
   }
 
+  /** Hidden (while the inventory is open, so the eye goes to the quick bar) it lets go of the pointer; it keeps taking in lines. */
+  setHidden(hidden: boolean): void {
+    if (this.container.visible === !hidden) return;
+    this.container.visible = !hidden;
+    if (!hidden) return;
+    this.drag = null;
+    claimPointer(this, false);
+  }
+
   /** Takes in the blows written since last time; scrolled back, the view stays on the lines it was showing. */
   update(): void {
     const log = currentLog();

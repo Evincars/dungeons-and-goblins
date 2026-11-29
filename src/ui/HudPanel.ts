@@ -168,6 +168,9 @@ export class HudPanel {
   private levelShown: Level | null = null;
   /** Ticks until the open map is redrawn (the party keeps exploring while it is up). */
   private mapRefresh = 0;
+  /** The diamond buttons, each with its glow; they step aside while the inventory is open (`stepAside`). */
+  private readonly buttons: Array<{ view: Container; glow: Graphics }> = [];
+  private buttonsAside = false;
 
   constructor() {
     // Only the buttons and the dialog listen; nothing else here may catch the pointer.
@@ -243,6 +246,7 @@ export class HudPanel {
     });
     button.on('pointerout', () => { glow.visible = false; claimPointer(button, false); this.tip.hide(); });
     button.on('pointertap', () => { this.tip.hide(); this.open(def); });
+    this.buttons.push({ view: button, glow });
     this.container.addChild(button);
   }
 
@@ -304,6 +308,7 @@ export class HudPanel {
     this.lootRolls.update();
     this.quickBar.update(player);
     this.raiseQuickBar();
+    this.stepAside(isInventoryOpen());
     this.passives.update();
     this.conditions.update();
     if (!player) return;
@@ -354,6 +359,24 @@ export class HudPanel {
    * whether one was (Escape uses this before the pause menu).
    */
   /** Whether a dialog, the rest menu or the hit-dice menu of a rest vote is open (clicks then fight nobody). */
+  /**
+   * While the inventory is open the diamond buttons over the health bar (and the rest menu) step aside, so the eye goes
+   * to the quick bar the bag's things are dragged onto; they come back as it shuts. A button hidden under the pointer
+   * lets go of it and its tooltip.
+   */
+  private stepAside(aside: boolean): void {
+    if (aside === this.buttonsAside) return;
+    this.buttonsAside = aside;
+    for (const button of this.buttons) {
+      button.view.visible = !aside;
+      button.glow.visible = false;
+      claimPointer(button.view, false);
+    }
+    if (!aside) return;
+    this.tip.hide();
+    this.restMenu.hide();
+  }
+
   /** While a spell waits for its square, the quick bar stands in `front`, over the inventory; else back in its place, under the HUD's other parts. */
   private raiseQuickBar(): void {
     const view = this.quickBar.view;

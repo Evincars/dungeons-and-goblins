@@ -1210,7 +1210,7 @@ test('the six stats are Strength to Charisma, each with a short name, a full nam
     assert.ok(text(`stat.${stat}.name`).toLowerCase() === stat);
     assert.ok(text(`stat.${stat}.description`).length > 10);
   }
-  assert.equal(text('inventory.gold', { amount: 7 }), 'Gold: 7', 'placeholders are filled in');
+  assert.equal(text('inventory.weight', { carried: '8.8', max: 61 }), '8.8 / 61 kg', 'placeholders are filled in');
 });
 
 test('dice: notation, ranges, criticals, advantage and attack rolls', async () => {
@@ -7963,6 +7963,13 @@ test('a coat of poison dries in the bag as in the hand, and the sheet\'s damage 
   const table = damageTopic(coated, 'Main hand', 1).table;
   assert.ok(table.some((row) => row.label.startsWith('Basic Poison') && row.value === '1-4'));
   assert.equal(table.at(-1).value, damageFigure(coated));
+  // Bare hands roll no dice: their own 1 shows on the strike's line, with no "Other" beside it.
+  hero.equipped = {};
+  const unarmed = characterSheet(hero).attack;
+  const rows = damageTopic(unarmed, 'Main hand', 1).table;
+  assert.equal(rows[0].value, '+1', 'an unarmed strike\'s own damage on its line');
+  assert.ok(!rows.some((row) => row.label === 'Other'));
+  assert.equal(rows.at(-1).value, damageFigure(unarmed));
 });
 
 test('the quick bar offers its squares for drops from the inventory, and only the bar that offered them takes them back', async () => {

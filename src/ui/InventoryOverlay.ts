@@ -55,7 +55,9 @@ import { QuickBarPage } from './QuickBarPage';
 import { wornCounterpart } from '../game/ItemCompare';
 import { settings } from '../game/Settings';
 import type { InventoryLook } from '../game/Settings';
-import { ORNATE_CREST_RISE, ORNATE_INPUT, drawOrnateCell, drawOrnatePlate, ornatePanelTexture } from './OrnateFrame';
+import { ORNATE_CREST_RISE, ORNATE_INPUT, ORNATE_PLATE_INSET, drawOrnateCell, ornatePanelTexture, ornatePlateTexture } from './OrnateFrame';
+import { glyphTexture } from './ItemIcons';
+import { frameTexture } from '../render/Sheets';
 import { coatSecondsLeft } from '../systems/Potions';
 
 /** inventory.png, measured in its own pixels: the leather bag panel, the cloth gear panel, and its two tabs. */
@@ -168,12 +170,21 @@ const COMPARE_GAP = 4;
 const TITLE = { x: 80, y: 6 };
 /**
  * The gold and the weight carried stand on a plate of the bag frame's iron, fused to the frame's top right corner
- * (this tall, its text this far in); the weight turns orange past this share of what can be carried.
+ * (this tall, its text this far in, its first line this far down); in the ornate look on a plate of the frame's carved wood
+ * standing on the frame's top right corner, taller for its band. Each line follows its picture — the coin the heroes pick
+ * up (PURSE_COIN, a frame of its sheet), a weight — ICON_GAP before it. The weight turns orange past this share of what
+ * can be carried.
  */
 const PURSE_H = 24;
 const PURSE_PAD = 6;
+const PURSE_TEXT_TOP = 3;
+const ORNATE_PURSE_H = 31;
+const ORNATE_PURSE_TEXT_TOP = 6;
 const WEIGHT_ROW = 11;
 const HEAVY_SHARE = 0.9;
+const PURSE_COIN = { sheet: 'pickup_coin_gold_small_8', frame: 1 };
+const PURSE_ICON_W = 9;
+const PURSE_ICON_GAP = 4;
 
 /**
  * The screen is laid out once at this width (the art scaled down to it) and then scaled whole to fit the
@@ -266,34 +277,24 @@ const COAT_BADGE_SHARE = 0.42;
 
 /**
  * Beside each hand's square on the Character tab, under its name, as Baldur's Gate shows them: what the weapon adds to hit
- * ("+7") and the damage one hit deals ("5-15"), each after a little picture (a d20, a blade), each with its tooltip. The
- * lines stand this far apart, the picture this far before the figure; the column keeps at least FIGURE_W for them.
+ * ("+7") and the damage one hit deals ("5-15"), each with its tooltip. The lines stand this far apart; the column keeps at
+ * least FIGURE_W for them. Under the pointer a figure lies on a faint light (FIGURE_HOVER), its box this far round it.
  */
 const FIGURE_LINE = 11;
-const FIGURE_TEXT_X = 10;
 const FIGURE_W = 46;
-/** The little pictures, drawn a pixel at a time ('#' lit). */
-const D20_GLYPH = ['..###..', '.#...#.', '#..#..#', '#.###.#', '##...##', '#.....#', '.#...#.', '..###..'];
-const BLADE_GLYPH = ['......#', '.....##', '....##.', '#..##..', '.###...', '.##....', '#..#...', '....#..'];
 const FIGURE_HIT_COLOR = 0xe8c66a;
 /** An off-hand that makes no blow shows what it would make, faintly. */
 const BLOCKED_FIGURE_ALPHA = 0.45;
 const FIGURE_DAMAGE_COLOR = 0xffffff;
+const FIGURE_HOVER = { color: 0xe8c66a, alpha: 0.16, edge: 0.35, padX: 3, padY: 2, radius: 2 };
 
 /** A hand's figures: its slot, its name (moved up over the figures while they show), the two figures and where they lie. */
 type HandFigures = {
   slot: EquipSlot; name: PixelLabel; nameY: { alone: number; over: number };
-  hit: PixelLabel; damage: PixelLabel; glyphs: Graphics; hitBox: Rectangle; damageBox: Rectangle;
+  hit: PixelLabel; damage: PixelLabel; hitBox: Rectangle; damageBox: Rectangle;
   /** What the figures tell now (null: no weapon in that hand), and whether the hand makes no blow. */
   attack: WeaponAttack | null; blocked: boolean;
 };
-
-/** Draws one of the little pictures with its top left at (x, y). */
-function drawGlyph(g: Graphics, rows: readonly string[], x: number, y: number, color: number): void {
-  rows.forEach((row, dy) => {
-    for (let dx = 0; dx < row.length; dx++) if (row[dx] === '#') g.rect(x + dx, y + dy, 1, 1).fill({ color });
-  });
-}
 
 /** The seconds a coat of poison has left, in the cell's bottom left corner, in the poison's green. */
 const COAT_TIME_COLOR = 0x9be36a;
@@ -744,8 +745,11 @@ export class InventoryOverlay {
   /** An item's right-click menu (send it to another player). */
   private readonly itemMenu = new PopupMenu();
   private readonly gold = new PixelLabel('', { color: 0xffcc00, align: 'right', shadow: true });
-  /** The plate the gold and weight stand on, sized to them. */
+  /** The plate the gold and weight stand on, sized to them (the ornate look's is a picture), and their pictures. */
   private readonly purse = new Graphics();
+  private readonly purseArt = new Sprite();
+  private readonly coin = new Sprite();
+  private readonly weightIcon = new Sprite(glyphTexture('weight'));
   /** The search over the bag (made once the canvas it types into is known), and what it holds. */
   private search: TextBox | null = null;
   private query = '';
@@ -771,6 +775,9 @@ export class InventoryOverlay {
   private readonly ornatePanel = new Sprite();
   /** Each hand's to-hit and damage beside its square (the Character tab). */
   private readonly figures: HandFigures[] = [];
+  /** The light under the figure the pointer is on, and that figure's box. */
+  private readonly figureHover = new Graphics();
+  private figureLit: Rectangle | null = null;
   /** The item whose tooltip is up and where it was asked for, so a coat of poison counting down shows in it as it goes. */
   private tipAt: { place: ItemPlace; x: number; y: number; coated: boolean } | null = null;
   private readonly stopListening: () => void;
@@ -816,6 +823,7 @@ export class InventoryOverlay {
       this.infoTip.hide();
       this.itemMenu.hide();
       this.spells?.closeChoice();
+      this.lightFigure(null);
     }
   }
 
@@ -889,7 +897,8 @@ export class InventoryOverlay {
     this.root.addChild(art, this.buildOrnatePanel());
     const title = this.title;
     title.position.set(TITLE.x * K, TITLE.y);
-    this.root.addChild(title, this.purse, this.gold, this.weight);
+    this.weightIcon.tint = THEME.muted;
+    this.root.addChild(title, this.purse, this.purseArt, this.coin, this.weightIcon, this.gold, this.weight);
     this.buildBag(designRect(BAG_AREA));
     const gearPage = new Container();
     const skillsPage = new Container();
@@ -1252,22 +1261,19 @@ export class InventoryOverlay {
 
   /**
    * A hand's to-hit and damage under its name: the name moves up over them while they show (centred beside the square
-   * while they do not), each figure after its little picture.
+   * while they do not). The light under a figure the pointer is on lies behind them all (`figureHover`).
    */
   private addFigures(slot: EquipSlot, name: PixelLabel, x: number, squareY: number, size: number, page: Container): void {
     const top = squareY + Math.max(0, Math.round((size - GLYPH_H - 2 * FIGURE_LINE) / 2));
     const hit = new PixelLabel('', { color: FIGURE_HIT_COLOR, shadow: true });
     const damage = new PixelLabel('', { color: FIGURE_DAMAGE_COLOR, shadow: true });
-    hit.position.set(x + FIGURE_TEXT_X, top + FIGURE_LINE);
-    damage.position.set(x + FIGURE_TEXT_X, top + 2 * FIGURE_LINE);
-    const glyphs = new Graphics();
-    drawGlyph(glyphs, D20_GLYPH, x, top + FIGURE_LINE, FIGURE_HIT_COLOR);
-    drawGlyph(glyphs, BLADE_GLYPH, x, top + 2 * FIGURE_LINE, FIGURE_DAMAGE_COLOR);
-    page.addChild(glyphs, hit, damage);
+    hit.position.set(x, top + FIGURE_LINE);
+    damage.position.set(x, top + 2 * FIGURE_LINE);
+    if (!this.figureHover.parent) page.addChild(this.figureHover);
+    page.addChild(hit, damage);
+    const box = (label: PixelLabel) => new Rectangle(label.x - FIGURE_HOVER.padX, label.y - FIGURE_HOVER.padY, FIGURE_W, GLYPH_H + 2 * FIGURE_HOVER.padY);
     this.figures.push({
-      slot, name, nameY: { alone: name.y, over: top }, hit, damage, glyphs,
-      hitBox: new Rectangle(x - 1, top + FIGURE_LINE - 1, FIGURE_W, FIGURE_LINE),
-      damageBox: new Rectangle(x - 1, top + 2 * FIGURE_LINE - 1, FIGURE_W, FIGURE_LINE),
+      slot, name, nameY: { alone: name.y, over: top }, hit, damage, hitBox: box(hit), damageBox: box(damage),
       attack: null, blocked: false,
     });
   }
@@ -1292,13 +1298,39 @@ export class InventoryOverlay {
   private showFigures(figure: HandFigures): void {
     const attack = figure.attack;
     const shown = !!attack;
-    figure.hit.visible = figure.damage.visible = figure.glyphs.visible = shown;
+    figure.hit.visible = figure.damage.visible = shown;
     figure.name.y = shown ? figure.nameY.over : figure.nameY.alone;
+    // The light under a figure is drawn afresh to its new width.
+    this.figureLit = null;
+    this.figureHover.clear();
     if (!attack) return;
     figure.hit.text = hitFigure(attack);
     figure.damage.text = damageFigure(attack);
+    figure.hitBox.width = figure.hit.textWidth + 2 * FIGURE_HOVER.padX;
+    figure.damageBox.width = figure.damage.textWidth + 2 * FIGURE_HOVER.padX;
     const alpha = figure.blocked ? BLOCKED_FIGURE_ALPHA : 1;
-    figure.hit.alpha = figure.damage.alpha = figure.glyphs.alpha = alpha;
+    figure.hit.alpha = figure.damage.alpha = alpha;
+  }
+
+  /** The box of the figure under a point of the Character tab, if any. */
+  private figureBoxAt(x: number, y: number): Rectangle | null {
+    if (this.activeTab !== CHARACTER_TAB) return null;
+    for (const figure of this.figures) {
+      if (!figure.attack) continue;
+      if (figure.hitBox.contains(x, y)) return figure.hitBox;
+      if (figure.damageBox.contains(x, y)) return figure.damageBox;
+    }
+    return null;
+  }
+
+  /** A faint light under the figure the pointer is on (null: under none), drawn only when it moves to another. */
+  private lightFigure(box: Rectangle | null): void {
+    if (box === this.figureLit) return;
+    this.figureLit = box;
+    const g = this.figureHover.clear();
+    if (!box) return;
+    const { color, alpha, edge, radius } = FIGURE_HOVER;
+    g.roundRect(box.x, box.y, box.width, box.height, radius).fill({ color, alpha }).stroke({ color, alpha: edge, width: 1, alignment: 1 });
   }
 
   /** The tooltip of the figure under a point of the Character tab: what it is made of, in two columns. */
@@ -1524,7 +1556,7 @@ export class InventoryOverlay {
     // The column's height may have changed: kept scrolled within it.
     this.scrollSheet(0);
     this.spells?.set(player);
-    this.gold.text = text('inventory.gold', { amount: player.playerStats.gold });
+    this.gold.text = String(player.playerStats.gold);
     const kg = carriedWeight(player);
     const capacity = carryCapacity(player);
     this.weight.text = text('inventory.weight', { carried: kg.toFixed(1), max: capacity.toFixed(0) });
@@ -1533,27 +1565,39 @@ export class InventoryOverlay {
   }
 
   /**
-   * The plate the gold and weight stand on: the bag frame's iron, standing on the frame's top right corner and open at
-   * its foot, so it reads as part of the bag, sized to the longer line.
+   * The plate the gold and weight stand on, sized to the longer line with its picture before it: in the classic look the
+   * bag frame's iron, standing on the frame's top right corner and open at its foot, so it reads as part of the bag; in the
+   * ornate look a small plate of the frame's carved wood standing on its top right corner.
    */
   private drawPurse(): void {
-    const right = Math.round(BAG_FRAME.right * K);
-    const bottom = Math.round(PANEL_TOP * K) + 1;
-    const w = Math.ceil(Math.max(this.gold.textWidth, this.weight.textWidth)) + 2 * PURSE_PAD;
+    const ornate = this.look === 'ornate';
+    const h = ornate ? ORNATE_PURSE_H : PURSE_H;
+    const pad = ornate ? ORNATE_PLATE_INSET : PURSE_PAD;
+    const right = ornate ? Math.ceil(BAG_ART.right * K) : Math.round(BAG_FRAME.right * K);
+    // The ornate plate's outline lies on the frame's own; the iron one runs a pixel into the frame.
+    const bottom = ornate ? Math.floor(BAG_ART.top * K) + 1 : Math.round(PANEL_TOP * K) + 1;
+    const w = Math.ceil(Math.max(this.gold.textWidth, this.weight.textWidth)) + PURSE_ICON_W + PURSE_ICON_GAP + 2 * pad;
     const x = right - w;
-    const y = bottom - PURSE_H;
+    const y = bottom - h;
+    const textY = y + (ornate ? ORNATE_PURSE_TEXT_TOP : PURSE_TEXT_TOP);
+    this.gold.position.set(right - pad, textY);
+    this.weight.position.set(right - pad, textY + WEIGHT_ROW);
+    // The coin's sheet is art loaded before any level; looked up here, it is there by the time the bag is drawn.
+    this.coin.texture = frameTexture(PURSE_COIN.sheet, PURSE_COIN.frame, 0);
+    this.coin.position.set(x + pad, textY);
+    this.weightIcon.position.set(x + pad, textY + WEIGHT_ROW - 1);
     this.purse.clear();
-    this.gold.position.set(right - PURSE_PAD, y + 3);
-    this.weight.position.set(right - PURSE_PAD, y + 3 + WEIGHT_ROW);
-    if (this.look === 'ornate') {
-      drawOrnatePlate(this.purse, x, y, w, PURSE_H);
+    this.purseArt.visible = ornate;
+    if (ornate) {
+      this.purseArt.texture = ornatePlateTexture(w, h);
+      this.purseArt.position.set(x, y);
       return;
     }
     this.purse
-      .rect(x - 1, y - 1, w + 2, PURSE_H + 1).fill({ color: IRON_OUTLINE })
-      .rect(x, y, w, PURSE_H).fill({ color: IRON })
+      .rect(x - 1, y - 1, w + 2, h + 1).fill({ color: IRON_OUTLINE })
+      .rect(x, y, w, h).fill({ color: IRON })
       .rect(x, y, w, 1).fill({ color: IRON_EDGE })
-      .rect(x, y, 1, PURSE_H - 1).fill({ color: IRON_EDGE });
+      .rect(x, y, 1, h - 1).fill({ color: IRON_EDGE });
   }
 
   // ── Dragging ────────────────────────────────────────────────────────────────
@@ -2016,6 +2060,7 @@ export class InventoryOverlay {
       this.infoTip.showAt(level.topic, level.clear, bounds, 'clear');
       return;
     }
+    this.lightFigure(this.dragging ? null : this.figureBoxAt(x, y));
     const topic = this.dragging ? null : skills ? this.spells?.topicAt(x, y) ?? null : this.pageTopicAt(x, y);
     if (topic) this.infoTip.show(topic, x, y, bounds);
     else this.infoTip.hide();

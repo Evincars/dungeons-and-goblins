@@ -45,7 +45,7 @@ export function createPlayer(x: number, y: number, classId: HeroClassId = DEFAUL
       mouseAiming: true,
       keyAim: null,
       spellSlot: 0,
-      intents: { use: false, attack: false, cast: false, inventoryOpen: false, swap: false },
+      intents: { use: false, attack: false, cast: false, inventoryOpen: false, swap: false, tap: false },
     },
     trail: createTrail(),
     playerStats: {

@@ -1,3 +1,4 @@
+import { slowed, slowedPeriod } from './SpellHolds';
 import { q } from '../world';
 import type { Player } from '../world';
 import { sound } from '../audio/SoundPlayer';
@@ -65,8 +66,8 @@ function earnedShot(player: Player): number {
 
 /** A volley starts: the first arrow flies, the rest follow within the second, and the next volley is a second off. */
 export function shoot(player: Player, followedBy = 0): void {
-  player.arrowCooldown = ARROW_STATS.cooldown;
-  loose(player, followedBy);
+  player.arrowCooldown = ARROW_STATS.cooldown * slowedPeriod(player);
+  loose(player, slowed(player) ? 0 : followedBy);
 }
 
 /**

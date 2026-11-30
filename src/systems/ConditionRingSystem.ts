@@ -21,7 +21,7 @@ export const RING_COLOURS = {
   maddened: 0xe0303a, frightened: 0x9b4dff, blinded: 0xb4bcc8, deafened: 0x7f8aa0, enfeebled: 0x7a8a5a, poisoned: 0x7fc23a,
   incapacitated: 0xc0c0c0, invisible: 0xffffff, burning: 0xff5a1a,
   bleeding: 0xc8102e, dazed: 0xf0d050, maimed: 0xb070ff, off_balance: 0xffa040, weak_grip: 0x8fcf5a, chest_trauma: 0xff4a6a,
-  gaping_wounds: 0xa01818, hamstrung: 0x9a7aff, disarmed: 0x60b0ff,
+  gaping_wounds: 0xa01818, hamstrung: 0x9a7aff, disarmed: 0x60b0ff, slowed: 0x7fa8d8, cursed: 0x8a3ab0,
 } as const satisfies Record<ShownCondition, number>;
 
 /** The ring's art: a band of runes this wide (px of its radius) at scale 1. */
@@ -43,6 +43,12 @@ const BASE_ALPHA = 0.72;
 const BREATH_ALPHA = 0.25;
 /** Over the puddles and rugs (at -0.5), under everything that stands. */
 const RING_Z = -0.4;
+/**
+ * A hero's undead (Animate Dead, systems/SummonSystem.ts) stands on a ring of this green, steady (neither turning nor
+ * breathing), saying whose side it is on.
+ */
+const COMPANION_RING = 0x7fd35a;
+const COMPANION_ALPHA = 0.8;
 /** The icons over a head: this big (px), this far apart, their foot this far over the health bar's place (or the feet). */
 const HEAD_ICON = 9;
 const HEAD_ICON_GAP = 1;
@@ -134,6 +140,19 @@ function ringBody(body: Entity, parent: Container, next: number): number {
   return next;
 }
 
+/** A companion's green ring under its feet, from the pool at `next`; returns the next free one. */
+function companionRing(body: Entity, parent: Container, next: number): number {
+  if (!body.position) return next;
+  const ring = ringAt(next, parent);
+  ring.holder.visible = true;
+  ring.holder.position.set(Math.round(body.position.x), Math.round(body.position.y));
+  ring.sprite.tint = COMPANION_RING;
+  ring.sprite.alpha = COMPANION_ALPHA;
+  ring.sprite.scale.set(Math.max(MIN_RING, (body.radius?.x ?? MIN_RING) + RING_MARGIN) / ART_RADIUS);
+  ring.sprite.rotation = 0;
+  return next + 1;
+}
+
 /** The i-th icon over a head, made the first time it is wanted (the pool starts afresh on each level's game layer). */
 function headIconAt(i: number, gameLayer: Container): Sprite {
   // A new level's game layer: the icons left on the last one went with it.
@@ -177,7 +196,7 @@ const next = { ring: 0, icon: 0 };
 
 /**
  * Once a tick: a ring under the feet and an icon over the head for each condition of every hero on their feet and every live
- * foe; the rest of the pools hidden.
+ * foe, and a heroes' undead's green ring; the rest of the pools hidden.
  */
 export function updateConditionRings(gameLayer: Container): void {
   const parent = ringsIn(gameLayer);
@@ -186,6 +205,7 @@ export function updateConditionRings(gameLayer: Container): void {
   next.icon = 0;
   for (const hero of q.players) if (isActivePlayer(hero)) markBody(hero, parent, gameLayer, next);
   for (const foe of q.mobs) if (foe.health.current > 0 && !foe.removed) markBody(foe, parent, gameLayer, next);
+  for (const undead of q.summons) if (undead.health.current > 0 && !undead.removed) next.ring = companionRing(undead, parent, next.ring);
   for (let i = next.ring; i < rings.length; i++) rings[i].holder.visible = false;
   for (let i = next.icon; i < heads.length; i++) heads[i].visible = false;
 }

@@ -402,6 +402,16 @@ export class Level {
   }
 
   /**
+   * Whether a point is inside a wall (or off the map), what stands on the floor (an Obstacle tile's prop: a statue, a gate, a
+   * column) aside: what a spell that flies over obstacles stops on (SpellDef.overObstacles).
+   */
+  blocksWallPoint(worldX: number, worldY: number): boolean {
+    const tile = this.getTile(Math.floor(worldX / TILE_WIDTH), Math.floor(worldY / TILE_HEIGHT));
+    if (tile?.type === TileType.Obstacle) return false;
+    return this.blocksPoint(worldX, worldY);
+  }
+
+  /**
    * Collision boxes of the map's edges and of every solid tile around the box centred at (cx, cy). The
    * array and its boxes are reused by the next call: use them at once, never keep them.
    */

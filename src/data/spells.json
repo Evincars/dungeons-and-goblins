@@ -1,259 +1,323 @@
 {
-  "$comment": "Spells (D&D 5e SRD), cast from the quick bar: each of its keys (Q R T 1-5 X C, Shift for the second row) casts its square, right click the one last picked. There are no spell slots: each spell has a recovery (seconds) before it can be cast again, and a short rest recovers them all. level: the spell's own level (0: cantrip), which sets how long it takes to recover: about 0.75-2 s for a cantrip, 4-10 s for level 1, longer for each level after. Which hero learns a spell, and at what hero level, is in the class's progression (src/data/classes.json). kind: bolt (a projectile; a spell attack, d20 + proficiency + casting ability, against AC), missiles (count darts that always hit), burst (everyone within radius px of the point aimed at, within range px of the caster, or of the caster when range is 0, rolls a save against the spell DC: full damage on a failure, half on a success; area: sphere (the default: within radius px of that point), cube (a square of radius px each way from it) cone (from the caster towards the aim, range + radius px long and as wide at its end as it is long) or line (from the caster towards the aim, range px long and radius px each side of it, src/rules/SpellArea.ts); a thunder or lightning burst charges the water it reaches, and the water conducts it to everyone standing in it), heal (the caster, dice + casting ability; with a radius, every hero within it). damage: dice notation; damageType: fire, cold, lightning, force, necrotic, radiant, thunder, acid, psychic. effect: [shape, colour] from src/assets/Effects.ts, played where it strikes (and as its icon); effectScale sizes it. buff: lasts on the caster (buff: blade_ward or stoneskin resist weapons' damage, shield +5 AC, mage_armor AC 13 + DEX until a long rest, false_life temporary hit points of its dice; seconds: how long, 0 until a long rest). zone: stays where it is cast (on the caster when range is 0, following them) for seconds, striking everyone in its radius at once and every 6 seconds after (a save for half when it has one). water: a puddle of radius px where aimed (a thunder or lightning spell charges it, a lightning bolt flying over it too). concentration: held by concentration, one spell at a time; damage may break it (a Constitution save). drain: the share of a bolt's damage its caster heals. true_strike (a buff, held by concentration): the caster's next attack roll has advantage. lights (Dancing Lights): four lights within range (round the caster when aimed at them) for seconds, shedding light; foes within radius px of them save (WIS) or are drawn to them. surface (Grease): grease of radius px where aimed for seconds: difficult terrain, a save (DEX) or fall prone, set alight by fire. sleep (Sleep): a mote that flies as a bolt does and settles on the first creature it touches: damage is the hit points it lulls (5d8, 2d8 more a level above the 1st); one with no more falls asleep for seconds, until hurt (undead are not affected). ally (Longstrider, Protection from Evil and Good): a buff on the hero nearest the point aimed at, within range px (the caster when none is near it): longstrider +10 feet of speed, protection_from_evil_and_good: undead attack them at disadvantage. fog (Fog Cloud): a cloud of radius px where aimed for seconds: whoever is in it is heavily obscured (attacks into it, out of it and within it at disadvantage; enemies cannot see heroes in or behind it); dark: true makes it Darkness (darker still, and light does not shine in it). hex (Charm Person, Tasha's Hideous Laughter, Blindness/Deafness, Hold Person, Crown of Madness): the foe under the crosshair within range px saves (save) or is held in its condition (charmed, laughing, blinded or deafened as bound, paralyzed, maddened) for seconds, saving again every 6 seconds (systems/SpellHolds.ts); creatures: the creature types it takes; minIntelligence: the least Intelligence it takes; targetsPerLevel: the foes more it takes for each level it is cast above its own (Charm Person, Blindness, Hold Person: one). A bolt with a condition (Ray of Enfeeblement) lays it on a hit instead of damage (enfeebled: half damage with Strength weapons). buff blur (attacks at disadvantage), mirror_image (count duplicates), shadow_blade (the weapon in hand becomes a blade of damage dice and type), see_invisibility (invisible creatures within radius px are seen, and save or are revealed); ally magic_weapon (+1 to hit and damage, +2 cast at 4th, +3 at 6th), invisibility (unseen until it attacks or casts). zone with rolls (Flaming Sphere): it rolls towards where its caster aims, 30 feet a round. gust (Gust of Wind): a line from the caster towards the aim, held while it lasts: whoever is in it saves (save) once a round or is pushed push feet along it (into a pit, if one lies that way), and it scatters fog. teleport (Misty Step): the caster steps through mist to a free place it can see within range px. surface with surface: web (Web): webs in a cube of radius px each way: difficult terrain, a save (DEX) or restrained, burnt away by fire.",
+  "$comment": "Spells (D&D 5e SRD), cast from the quick bar: each of its keys (Q R T 1-5 X C, Shift for the second row) casts its square, right click the one last picked. There are no spell slots: each spell has a recovery (seconds) before it can be cast again, and a short rest recovers them all. level: the spell's own level (0: cantrip), which sets how long it takes to recover: about 0.75-2 s for a cantrip, 4-10 s for level 1, longer for each level after. Which hero learns a spell, and at what hero level, is in the class's progression (src/data/classes.json). kind: bolt (a projectile; a spell attack, d20 + proficiency + casting ability, against AC), missiles (count darts that always hit), burst (everyone within radius px of the point aimed at, within range px of the caster, or of the caster when range is 0, rolls a save against the spell DC: full damage on a failure, half on a success; area: sphere (the default: within radius px of that point), cube (a square of radius px each way from it) cone (from the caster towards the aim, range + radius px long and as wide at its end as it is long) or line (from the caster towards the aim, range px long and radius px each side of it, src/rules/SpellArea.ts); a thunder or lightning burst charges the water it reaches, and the water conducts it to everyone standing in it), heal (the caster, dice + casting ability; with a radius, every hero within it). damage: dice notation; damageType: fire, cold, lightning, force, necrotic, radiant, thunder, acid, psychic. effect: [shape, colour] from src/assets/Effects.ts, played where it strikes (and as its icon); effectScale sizes it. buff: lasts on the caster (buff: blade_ward or stoneskin resist weapons' damage, shield +5 AC, mage_armor AC 13 + DEX until a long rest, false_life temporary hit points of its dice; seconds: how long, 0 until a long rest). zone: stays where it is cast (on the caster when range is 0, following them) for seconds, striking everyone in its radius at once and every 6 seconds after (a save for half when it has one). water: a puddle of radius px where aimed (a thunder or lightning spell charges it, a lightning bolt flying over it too). concentration: held by concentration, one spell at a time; damage may break it (a Constitution save). drain: the share of a bolt's damage its caster heals. true_strike (a buff, held by concentration): the caster's next attack roll has advantage. lights (Dancing Lights): four lights within range (round the caster when aimed at them) for seconds, shedding light; foes within radius px of them save (WIS) or are drawn to them. surface (Grease): grease of radius px where aimed for seconds: difficult terrain, a save (DEX) or fall prone, set alight by fire. sleep (Sleep): a mote that flies as a bolt does and settles on the first creature it touches: damage is the hit points it lulls (5d8, 2d8 more a level above the 1st); one with no more falls asleep for seconds, until hurt (undead are not affected). ally (Longstrider, Protection from Evil and Good): a buff on the hero nearest the point aimed at, within range px (the caster when none is near it): longstrider +10 feet of speed, protection_from_evil_and_good: undead attack them at disadvantage. fog (Fog Cloud): a cloud of radius px where aimed for seconds: whoever is in it is heavily obscured (attacks into it, out of it and within it at disadvantage; enemies cannot see heroes in or behind it); dark: true makes it Darkness (darker still, and light does not shine in it). hex (Charm Person, Tasha's Hideous Laughter, Blindness/Deafness, Hold Person, Crown of Madness): the foe under the crosshair within range px saves (save) or is held in its condition (charmed, laughing, blinded or deafened as bound, paralyzed, maddened) for seconds, saving again every 6 seconds (systems/SpellHolds.ts); creatures: the creature types it takes; minIntelligence: the least Intelligence it takes; targetsPerLevel: the foes more it takes for each level it is cast above its own (Charm Person, Blindness, Hold Person: one). A bolt with a condition (Ray of Enfeeblement) lays it on a hit instead of damage (enfeebled: half damage with Strength weapons). buff blur (attacks at disadvantage), mirror_image (count duplicates), shadow_blade (the weapon in hand becomes a blade of damage dice and type), see_invisibility (invisible creatures within radius px are seen, and save or are revealed); ally magic_weapon (+1 to hit and damage, +2 cast at 4th, +3 at 6th), invisibility (unseen until it attacks or casts). zone with rolls (Flaming Sphere): it rolls towards where its caster aims, 30 feet a round. gust (Gust of Wind): a line from the caster towards the aim, held while it lasts: whoever is in it saves (save) once a round or is pushed push feet along it (into a pit, if one lies that way), and it scatters fog. teleport (Misty Step): the caster steps through mist to a free place it can see within range px. surface with surface: web (Web): webs in a cube of radius px each way: difficult terrain, a save (DEX) or restrained, burnt away by fire. text: what the spell does in the game, said simply (its tooltip; the tabletop rules show under Alt). A bolt may fly at its own speed (px a tick, as far as any bolt) and with overObstacles over what stands on the floor, only walls stopping it (Chromatic Orb). A hex with count and radius (Slow) takes up to count foes within a cube of radius px each way round the one aimed at. ally haste (twice the pace, +2 AC) and protection_from_energy (half the damage of the energy picked when it is bound). hex with condition slowed (Slow) or cursed (Bestow Curse: its curse picked when it is bound). raise (Animate Dead): the fallen foe under the crosshair, within range px, rises as the caster's undead. counter (Counterspell): never cast by hand; ready on the quick bar, it stops a spell a foe casts within range px.",
   "fire_bolt": {
     "kind": "bolt", "level": 0, "damage": "1d10", "damageType": "fire", "recovery": 0.75,
-    "effect": ["flame_lick", "coral"], "effectScale": 0.8
+    "effect": ["flame_lick", "coral"], "effectScale": 0.8,
+    "text": "A mote of fire strikes the first foe in its way, rolled to hit."
   },
   "ray_of_frost": {
     "kind": "bolt", "level": 0, "damage": "1d8", "damageType": "cold", "recovery": 0.75,
-    "effect": ["frost_shard", "azure"], "effectScale": 0.8
+    "effect": ["frost_shard", "azure"], "effectScale": 0.8,
+    "text": "A frigid beam strikes the first foe in its way, rolled to hit."
   },
   "chill_touch": {
     "kind": "bolt", "level": 0, "damage": "1d8", "damageType": "necrotic", "recovery": 0.75,
-    "effect": ["claw_swirl", "indigo"], "effectScale": 0.8
+    "effect": ["claw_swirl", "indigo"], "effectScale": 0.8,
+    "text": "A ghostly hand strikes the first foe in its way, rolled to hit."
   },
   "eldritch_blast": {
     "kind": "bolt", "level": 0, "damage": "1d10", "damageType": "force", "recovery": 0.75,
-    "effect": ["spark_bloom", "violet"], "effectScale": 0.8
+    "effect": ["spark_bloom", "violet"], "effectScale": 0.8,
+    "text": "A beam of crackling energy strikes the first foe in its way, rolled to hit."
   },
   "vicious_mockery": {
     "kind": "burst", "level": 0, "damage": "1d4", "damageType": "psychic", "save": "wisdom", "range": 80, "radius": 28, "recovery": 1.5,
-    "effect": ["ring_pulse", "mauve"], "effectScale": 0.9
+    "effect": ["ring_pulse", "mauve"], "effectScale": 0.9,
+    "text": "Foes where you aim make a Wisdom save or take psychic damage."
   },
   "sacred_flame": {
     "kind": "burst", "level": 0, "damage": "1d8", "damageType": "radiant", "save": "dexterity", "range": 80, "radius": 24, "recovery": 1.5,
-    "effect": ["sun_spiral", "amber"], "effectScale": 0.9
+    "effect": ["sun_spiral", "amber"], "effectScale": 0.9,
+    "text": "Radiant flame falls where you aim: foes there make a Dexterity save or take its damage."
   },
   "chromatic_orb": {
-    "kind": "bolt", "level": 1, "damage": "3d8", "damageType": "acid", "recovery": 5,
-    "effect": ["orb_bloom", "green"], "effectScale": 1
+    "kind": "bolt", "level": 1, "damage": "3d8", "damageType": "acid", "recovery": 5, "speed": 8, "overObstacles": true,
+    "effect": ["orb_bloom", "green"], "effectScale": 1,
+    "text": "A fast orb of the kind you chose flies over anything standing on the floor (only walls stop it) and strikes the first foe in its way, rolled to hit."
   },
   "magic_missile": {
     "kind": "missiles", "level": 1, "damage": "1d4+1", "damageType": "force", "count": 3, "recovery": 4,
-    "effect": ["spark_scatter", "violet"], "effectScale": 0.6
+    "effect": ["spark_scatter", "violet"], "effectScale": 0.6,
+    "text": "Darts of force fly where you aim, one after another; each always hits."
   },
   "burning_hands": {
     "kind": "burst", "area": "cone", "level": 1, "damage": "3d6", "damageType": "fire", "save": "dexterity", "range": 56, "radius": 40, "recovery": 6,
-    "effect": ["fire_cone", "coral"], "effectScale": 2
+    "effect": ["fire_cone", "coral"], "effectScale": 2,
+    "text": "A cone of flame from your hands: foes in it make a Dexterity save, half damage on a success. Sets grease alight."
   },
   "thunderwave": {
     "kind": "burst", "area": "cube", "level": 1, "damage": "2d8", "damageType": "thunder", "save": "constitution", "range": 0, "radius": 48, "recovery": 6,
-    "effect": ["ring_ripple", "white"], "effectScale": 1.6
+    "effect": ["ring_ripple", "white"], "effectScale": 1.6,
+    "text": "A wave of thunder round you: foes near make a Constitution save, half damage on a success. Charges water."
   },
   "guiding_bolt": {
     "kind": "bolt", "level": 1, "damage": "4d6", "damageType": "radiant", "recovery": 8,
-    "effect": ["sun_flare", "amber"], "effectScale": 1
+    "effect": ["sun_flare", "amber"], "effectScale": 1,
+    "text": "A flash of radiant light strikes the first foe in its way, rolled to hit."
   },
   "healing_word": {
     "kind": "heal", "level": 1, "damage": "1d4", "damageType": "radiant", "recovery": 5,
-    "effect": ["sparkle_cluster", "green"], "effectScale": 1
+    "effect": ["sparkle_cluster", "green"], "effectScale": 1,
+    "text": "Mends your own wounds: its dice plus your spellcasting ability."
   },
   "cure_wounds": {
     "kind": "heal", "level": 1, "damage": "1d8", "damageType": "radiant", "recovery": 10,
-    "effect": ["sparkle_ring", "green"], "effectScale": 1
+    "effect": ["sparkle_ring", "green"], "effectScale": 1,
+    "text": "Mends your own wounds: its dice plus your spellcasting ability."
   },
   "acid_splash": {
     "kind": "burst", "level": 0, "damage": "1d6", "damageType": "acid", "save": "dexterity", "range": 96, "radius": 32, "recovery": 1.5,
-    "effect": ["bubble_cluster", "green"], "effectScale": 0.9
+    "effect": ["bubble_cluster", "green"], "effectScale": 0.9,
+    "text": "A bubble of acid bursts where you aim: foes there make a Dexterity save or take its damage."
   },
   "poison_spray": {
     "kind": "burst", "level": 0, "damage": "1d12", "damageType": "poison", "save": "constitution", "range": 48, "radius": 24, "recovery": 1.5,
-    "effect": ["cloud_puff", "green"], "effectScale": 0.9
+    "effect": ["cloud_puff", "green"], "effectScale": 0.9,
+    "text": "A puff of poison close by where you aim: foes there make a Constitution save or take its damage."
   },
   "produce_flame": {
     "kind": "bolt", "level": 0, "damage": "1d8", "damageType": "fire", "recovery": 0.75,
-    "effect": ["flame_lick", "amber"], "effectScale": 0.8
+    "effect": ["flame_lick", "amber"], "effectScale": 0.8,
+    "text": "A thrown flame strikes the first foe in its way, rolled to hit."
   },
   "shocking_grasp": {
     "kind": "bolt", "level": 0, "damage": "1d8", "damageType": "lightning", "recovery": 0.75,
-    "effect": ["crackle_ring", "azure"], "effectScale": 0.8
+    "effect": ["crackle_ring", "azure"], "effectScale": 0.8,
+    "text": "Lightning strikes the first foe in its way, rolled to hit."
   },
   "thorn_whip": {
     "kind": "bolt", "level": 0, "damage": "1d6", "damageType": "force", "recovery": 0.75,
-    "effect": ["claw_slash", "green"], "effectScale": 0.8
+    "effect": ["claw_slash", "green"], "effectScale": 0.8,
+    "text": "A thorny vine strikes the first foe in its way, rolled to hit."
   },
   "toll_the_dead": {
     "kind": "burst", "level": 0, "damage": "1d8", "damageType": "necrotic", "save": "wisdom", "range": 96, "radius": 24, "recovery": 1.5,
-    "effect": ["smoke_flower", "indigo"], "effectScale": 0.9
+    "effect": ["smoke_flower", "indigo"], "effectScale": 0.9,
+    "text": "A bell tolls where you aim: foes there make a Wisdom save or take necrotic damage."
   },
   "dissonant_whispers": {
     "kind": "burst", "level": 1, "damage": "3d6", "damageType": "psychic", "save": "wisdom", "range": 120, "radius": 24, "recovery": 6,
-    "effect": ["swirl_bloom", "mauve"], "effectScale": 1
+    "effect": ["swirl_bloom", "mauve"], "effectScale": 1,
+    "text": "Foes where you aim hear a maddening tune: a Wisdom save, half damage on a success."
   },
   "ice_knife": {
     "kind": "burst", "level": 1, "damage": "2d6", "damageType": "cold", "save": "dexterity", "range": 120, "radius": 28, "recovery": 5,
-    "effect": ["frost_shard", "azure"], "effectScale": 1
+    "effect": ["frost_shard", "azure"], "effectScale": 1,
+    "text": "A shard of ice bursts where you aim: foes there make a Dexterity save, half damage on a success."
   },
   "inflict_wounds": {
     "kind": "bolt", "level": 1, "damage": "3d10", "damageType": "necrotic", "recovery": 8,
-    "effect": ["claw_swirl", "crimson"], "effectScale": 1
+    "effect": ["claw_swirl", "crimson"], "effectScale": 1,
+    "text": "Necrotic energy strikes the first foe in its way, rolled to hit."
   },
   "ray_of_sickness": {
     "kind": "bolt", "level": 1, "damage": "2d8", "damageType": "poison", "recovery": 5,
-    "effect": ["orb_fade", "green"], "effectScale": 1
+    "effect": ["orb_fade", "green"], "effectScale": 1,
+    "text": "A sickening ray strikes the first foe in its way, rolled to hit."
   },
   "witch_bolt": {
     "kind": "bolt", "level": 1, "damage": "1d12", "damageType": "lightning", "recovery": 5,
-    "effect": ["beam_streak", "azure"], "effectScale": 1
+    "effect": ["beam_streak", "azure"], "effectScale": 1,
+    "text": "A beam of lightning strikes the first foe in its way, rolled to hit."
   },
   "melfs_acid_arrow": {
     "kind": "bolt", "level": 2, "damage": "4d4", "damageType": "acid", "recovery": 9,
-    "effect": ["triangle_shard", "green"], "effectScale": 1
+    "effect": ["triangle_shard", "green"], "effectScale": 1,
+    "text": "An arrow of acid strikes the first foe in its way, rolled to hit."
   },
   "prayer_of_healing": {
     "kind": "heal", "level": 2, "damage": "2d8", "damageType": "radiant", "radius": 96, "recovery": 14,
-    "effect": ["sparkle_ring", "white"], "effectScale": 1.4
+    "effect": ["sparkle_ring", "white"], "effectScale": 1.4,
+    "text": "Heals you and every companion near you."
   },
   "scorching_ray": {
     "kind": "missiles", "level": 2, "damage": "2d6", "damageType": "fire", "count": 3, "recovery": 10,
-    "effect": ["flame_lick", "coral"], "effectScale": 0.6
+    "effect": ["flame_lick", "coral"], "effectScale": 0.6,
+    "text": "Rays of fire fly where you aim, one after another, each rolled to hit."
   },
   "shatter": {
     "kind": "burst", "level": 2, "damage": "3d8", "damageType": "thunder", "save": "constitution", "range": 120, "radius": 40, "recovery": 10,
-    "effect": ["diamond_shatter", "white"], "effectScale": 1.3
+    "effect": ["diamond_shatter", "white"], "effectScale": 1.3,
+    "text": "A ringing burst where you aim: foes there make a Constitution save, half damage on a success. Charges water."
   },
   "conjure_barrage": {
     "kind": "burst", "area": "cone", "level": 3, "damage": "3d8", "damageType": "force", "save": "dexterity", "range": 56, "radius": 48, "recovery": 14,
-    "effect": ["blade_streak", "white"], "effectScale": 1.5
+    "effect": ["blade_streak", "white"], "effectScale": 1.5,
+    "text": "A cone of weapons from your hands: foes in it make a Dexterity save, half damage on a success."
   },
   "fireball": {
     "kind": "burst", "level": 3, "damage": "8d6", "damageType": "fire", "save": "dexterity", "range": 160, "radius": 56, "recovery": 16,
-    "effect": ["cloud_burst", "coral"], "effectScale": 2
+    "effect": ["cloud_burst", "coral"], "effectScale": 2,
+    "text": "A ball of fire bursts where you aim: foes in it make a Dexterity save, half damage on a success. Sets grease alight."
   },
   "lightning_bolt": {
     "kind": "burst", "area": "line", "level": 3, "damage": "8d6", "damageType": "lightning", "save": "dexterity", "range": 192, "radius": 10, "recovery": 16,
-    "effect": ["beam_streak", "azure"], "effectScale": 2
+    "effect": ["beam_streak", "azure"], "effectScale": 2,
+    "text": "A line of lightning from your hands: foes along it make a Dexterity save, half damage on a success. Charges water."
   },
   "mass_healing_word": {
     "kind": "heal", "level": 3, "damage": "1d4", "damageType": "radiant", "radius": 128, "recovery": 14,
-    "effect": ["sparkle_cluster", "green"], "effectScale": 1.4
+    "effect": ["sparkle_cluster", "green"], "effectScale": 1.4,
+    "text": "Heals you and every companion near you."
   },
   "blight": {
     "kind": "burst", "level": 4, "damage": "8d8", "damageType": "necrotic", "save": "constitution", "range": 120, "radius": 24, "recovery": 20,
-    "effect": ["smoke_flower", "green"], "effectScale": 1.2
+    "effect": ["smoke_flower", "green"], "effectScale": 1.2,
+    "text": "Foes where you aim wither: a Constitution save, half damage on a success."
   },
   "ice_storm": {
     "kind": "burst", "level": 4, "damage": "6d6", "damageType": "cold", "save": "dexterity", "range": 160, "radius": 56, "recovery": 20,
-    "effect": ["shard_tumble", "azure"], "effectScale": 2
+    "effect": ["shard_tumble", "azure"], "effectScale": 2,
+    "text": "Hail pounds where you aim: foes there make a Dexterity save, half damage on a success."
   },
   "cone_of_cold": {
     "kind": "burst", "area": "cone", "level": 5, "damage": "8d8", "damageType": "cold", "save": "constitution", "range": 64, "radius": 64, "recovery": 24,
-    "effect": ["cone_spray", "azure"], "effectScale": 2
+    "effect": ["cone_spray", "azure"], "effectScale": 2,
+    "text": "A cone of cold from your hands: foes in it make a Constitution save, half damage on a success."
   },
   "flame_strike": {
     "kind": "burst", "level": 5, "damage": "8d6", "damageType": "radiant", "save": "dexterity", "range": 160, "radius": 32, "recovery": 24,
-    "effect": ["sun_spiral", "amber"], "effectScale": 1.6
+    "effect": ["sun_spiral", "amber"], "effectScale": 1.6,
+    "text": "A column of fire falls where you aim: foes there make a Dexterity save, half damage on a success."
   },
   "mass_cure_wounds": {
     "kind": "heal", "level": 5, "damage": "3d8", "damageType": "radiant", "radius": 128, "recovery": 26,
-    "effect": ["sparkle_ring", "green"], "effectScale": 1.8
+    "effect": ["sparkle_ring", "green"], "effectScale": 1.8,
+    "text": "Heals you and every companion near you."
   },
   "chain_lightning": {
     "kind": "burst", "level": 6, "damage": "10d8", "damageType": "lightning", "save": "dexterity", "range": 160, "radius": 64, "recovery": 30,
-    "effect": ["crackle_ring", "azure"], "effectScale": 2
+    "effect": ["crackle_ring", "azure"], "effectScale": 2,
+    "text": "Lightning strikes every foe where you aim: a Dexterity save, half damage on a success. Charges water."
   },
   "circle_of_death": {
     "kind": "burst", "level": 6, "damage": "8d6", "damageType": "necrotic", "save": "constitution", "range": 160, "radius": 96, "recovery": 30,
-    "effect": ["vortex_bloom", "indigo"], "effectScale": 2.5
+    "effect": ["vortex_bloom", "indigo"], "effectScale": 2.5,
+    "text": "Negative energy bursts where you aim: foes in it make a Constitution save, half damage on a success."
   },
   "disintegrate": {
     "kind": "bolt", "level": 6, "damage": "10d6+40", "damageType": "force", "recovery": 30,
-    "effect": ["beam_streak", "green"], "effectScale": 1.4
+    "effect": ["beam_streak", "green"], "effectScale": 1.4,
+    "text": "A thin green ray strikes the first foe in its way, rolled to hit."
   },
   "harm": {
     "kind": "burst", "level": 6, "damage": "14d6", "damageType": "necrotic", "save": "constitution", "range": 80, "radius": 20, "recovery": 30,
-    "effect": ["claw_swirl", "crimson"], "effectScale": 1.4
+    "effect": ["claw_swirl", "crimson"], "effectScale": 1.4,
+    "text": "A virulent disease strikes foes where you aim: a Constitution save, half damage on a success."
   },
   "heal": {
     "kind": "heal", "level": 6, "damage": "10d6+35", "damageType": "radiant", "recovery": 30,
-    "effect": ["sparkle_ring", "green"], "effectScale": 1.6
+    "effect": ["sparkle_ring", "green"], "effectScale": 1.6,
+    "text": "Mends your own wounds: its dice plus your spellcasting ability."
   },
   "otilukes_freezing_sphere": {
     "kind": "burst", "level": 6, "damage": "10d6", "damageType": "cold", "save": "constitution", "range": 200, "radius": 60, "recovery": 30,
-    "effect": ["spiral_orb", "azure"], "effectScale": 2.2
+    "effect": ["spiral_orb", "azure"], "effectScale": 2.2,
+    "text": "A frigid globe bursts where you aim: foes in it make a Constitution save, half damage on a success."
   },
   "blade_ward": {
     "kind": "buff", "level": 0, "buff": "blade_ward", "seconds": 12, "recovery": 6,
-    "effect": ["halo_ring", "white"], "effectScale": 0.9
+    "effect": ["halo_ring", "white"], "effectScale": 0.9,
+    "text": "Weapons deal you half damage for a while."
   },
   "shield": {
     "kind": "buff", "level": 1, "buff": "shield", "seconds": 6, "recovery": 8,
-    "effect": ["ring_pulse", "azure"], "effectScale": 1
+    "effect": ["ring_pulse", "azure"], "effectScale": 1,
+    "text": "+5 Armor Class for a moment."
   },
   "mage_armor": {
     "kind": "buff", "level": 1, "buff": "mage_armor", "seconds": 0, "recovery": 6,
-    "effect": ["rune_square", "azure"], "effectScale": 1
+    "effect": ["rune_square", "azure"], "effectScale": 1,
+    "text": "Your Armor Class is 13 + Dexterity until a long rest, while you wear no armour."
   },
   "false_life": {
     "kind": "buff", "level": 1, "buff": "false_life", "damage": "1d4+4", "recovery": 10,
-    "effect": ["ghost_wisp", "indigo"], "effectScale": 1
+    "effect": ["ghost_wisp", "indigo"], "effectScale": 1,
+    "text": "You gain temporary hit points."
   },
   "stoneskin": {
     "kind": "buff", "level": 4, "buff": "stoneskin", "seconds": 60, "concentration": true, "recovery": 20,
-    "effect": ["rock_cluster", "amber"], "effectScale": 1.2
+    "effect": ["rock_cluster", "amber"], "effectScale": 1.2,
+    "text": "Weapons deal you half damage while you concentrate."
   },
   "arms_of_hadar": {
     "kind": "burst", "level": 1, "damage": "2d6", "damageType": "necrotic", "save": "strength", "range": 0, "radius": 56, "recovery": 6,
-    "effect": ["vortex_claws", "indigo"], "effectScale": 1.6
+    "effect": ["vortex_claws", "indigo"], "effectScale": 1.6,
+    "text": "Tendrils of darkness round you: foes near make a Strength save, half damage on a success."
   },
   "sunbeam": {
     "kind": "burst", "level": 6, "damage": "6d8", "damageType": "radiant", "save": "constitution", "range": 200, "radius": 40, "recovery": 30,
-    "effect": ["sun_flare", "amber"], "effectScale": 2
+    "effect": ["sun_flare", "amber"], "effectScale": 2,
+    "text": "A beam of sunlight where you aim: foes there make a Constitution save, half damage on a success."
   },
   "phantasmal_killer": {
     "kind": "burst", "level": 4, "damage": "4d10", "damageType": "psychic", "save": "wisdom", "range": 160, "radius": 20, "recovery": 20,
-    "effect": ["eye_vortex", "mauve"], "effectScale": 1.2
+    "effect": ["eye_vortex", "mauve"], "effectScale": 1.2,
+    "text": "Foes where you aim face their worst fear: a Wisdom save, half damage on a success."
   },
   "vampiric_touch": {
     "kind": "bolt", "level": 3, "damage": "3d6", "damageType": "necrotic", "drain": 0.5, "recovery": 14,
-    "effect": ["claw_orb", "indigo"], "effectScale": 1
+    "effect": ["claw_orb", "indigo"], "effectScale": 1,
+    "text": "Necrotic energy strikes the first foe in its way, rolled to hit. You regain half the damage dealt as hit points."
   },
   "cloud_of_daggers": {
     "kind": "zone", "level": 2, "damage": "4d4", "damageType": "slashing", "range": 160, "radius": 28, "seconds": 60, "concentration": true, "recovery": 10,
-    "effect": ["blade_pinwheel", "white"], "effectScale": 1
+    "effect": ["blade_pinwheel", "white"], "effectScale": 1,
+    "text": "Spinning daggers fill the area where you aim: whoever is in it takes slashing damage every round while you concentrate."
   },
   "cloudkill": {
     "kind": "zone", "level": 5, "damage": "5d8", "damageType": "poison", "save": "constitution", "range": 200, "radius": 64, "seconds": 60, "concentration": true, "recovery": 24,
-    "effect": ["cloud_bank", "green"], "effectScale": 2
+    "effect": ["cloud_bank", "green"], "effectScale": 2,
+    "text": "Poisonous fog where you aim: whoever is in it makes a Constitution save every round, half damage on a success."
   },
   "hunger_of_hadar": {
     "kind": "zone", "level": 3, "damage": "2d6", "damageType": "cold", "range": 160, "radius": 64, "seconds": 60, "concentration": true, "recovery": 16,
-    "effect": ["eye_vortex", "indigo"], "effectScale": 2
+    "effect": ["eye_vortex", "indigo"], "effectScale": 2,
+    "text": "A void of cold where you aim: whoever is in it takes cold damage every round while you concentrate."
   },
   "spirit_guardians": {
     "kind": "zone", "level": 3, "damage": "3d8", "damageType": "radiant", "save": "wisdom", "range": 0, "radius": 56, "seconds": 60, "concentration": true, "recovery": 16,
-    "effect": ["wing_ripple", "amber"], "effectScale": 1.6
+    "effect": ["wing_ripple", "amber"], "effectScale": 1.6,
+    "text": "Spirits circle you: foes near you make a Wisdom save every round, half damage on a success."
   },
   "insect_plague": {
     "kind": "zone", "level": 5, "damage": "4d10", "damageType": "piercing", "save": "constitution", "range": 200, "radius": 64, "seconds": 60, "concentration": true, "recovery": 24,
-    "effect": ["bubble_storm", "amber"], "effectScale": 2
+    "effect": ["bubble_storm", "amber"], "effectScale": 2,
+    "text": "A swarm of locusts where you aim: whoever is in it makes a Constitution save every round, half damage on a success."
   },
   "create_or_destroy_water": {
     "kind": "water", "level": 1, "range": 160, "radius": 28, "recovery": 10,
-    "effect": ["splash_curl", "azure"], "effectScale": 1.2
+    "effect": ["splash_curl", "azure"], "effectScale": 1.2,
+    "text": "A puddle of water where you aim. Lightning and thunder spread through it."
   },
-  "dancing_lights": {"kind": "lights", "level": 0, "range": 200, "radius": 96, "save": "wisdom", "seconds": 60, "concentration": true, "recovery": 6, "effect": ["sparkle_cluster", "amber"], "effectScale": 1},
-  "true_strike": {"kind": "buff", "level": 0, "buff": "true_strike", "seconds": 12, "concentration": true, "recovery": 3, "effect": ["rune_scatter", "amber"], "effectScale": 0.9},
-  "grease": {"kind": "surface", "level": 1, "save": "dexterity", "range": 160, "radius": 44, "seconds": 60, "recovery": 8, "effect": ["blob_burst", "amber"], "effectScale": 1.3},
-  "sleep": {"kind": "sleep", "level": 1, "damage": "5d8", "seconds": 60, "recovery": 8, "effect": ["ghost_wisp", "mauve"], "effectScale": 1},
-  "longstrider": {"kind": "ally", "level": 1, "buff": "longstrider", "range": 64, "seconds": 3600, "recovery": 6, "effect": ["wing_ripple", "green"], "effectScale": 1},
-  "protection_from_evil_and_good": {"kind": "ally", "level": 1, "buff": "protection_from_evil_and_good", "range": 64, "seconds": 60, "concentration": true, "recovery": 10, "effect": ["halo_ring", "amber"], "effectScale": 1},
-  "fog_cloud": {"kind": "fog", "level": 1, "range": 160, "radius": 64, "seconds": 60, "concentration": true, "recovery": 10, "effect": ["cloud_bank", "white"], "effectScale": 2},
-  "charm_person": {"kind": "hex", "targetsPerLevel": 1, "level": 1, "condition": "charmed", "save": "wisdom", "range": 160, "seconds": 3600, "creatures": ["humanoid"], "recovery": 8, "effect": ["rose_bloom", "mauve"], "effectScale": 1},
-  "tashas_hideous_laughter": {"kind": "hex", "level": 1, "condition": "laughing", "save": "wisdom", "range": 160, "seconds": 60, "concentration": true, "minIntelligence": 5, "recovery": 10, "effect": ["bubble_storm", "amber"], "effectScale": 1},
-  "blindness": {"kind": "hex", "targetsPerLevel": 1, "level": 2, "condition": "blinded", "save": "constitution", "range": 160, "seconds": 60, "recovery": 10, "effect": ["eye_ring", "indigo"], "effectScale": 1},
-  "hold_person": {"kind": "hex", "targetsPerLevel": 1, "level": 2, "condition": "paralyzed", "save": "wisdom", "range": 160, "seconds": 60, "concentration": true, "creatures": ["humanoid"], "recovery": 12, "effect": ["rune_square", "azure"], "effectScale": 1},
-  "crown_of_madness": {"kind": "hex", "level": 2, "condition": "maddened", "save": "wisdom", "range": 160, "seconds": 60, "concentration": true, "creatures": ["humanoid"], "recovery": 12, "effect": ["thorn_ring", "crimson"], "effectScale": 1},
-  "ray_of_enfeeblement": {"kind": "bolt", "level": 2, "condition": "enfeebled", "save": "constitution", "seconds": 60, "concentration": true, "recovery": 10, "effect": ["orb_fade", "indigo"], "effectScale": 1},
-  "blur": {"kind": "buff", "level": 2, "buff": "blur", "seconds": 60, "concentration": true, "recovery": 10, "effect": ["ellipse_flash", "white"], "effectScale": 1},
-  "mirror_image": {"kind": "buff", "level": 2, "buff": "mirror_image", "count": 3, "seconds": 60, "recovery": 12, "effect": ["ring_link", "azure"], "effectScale": 1},
-  "shadow_blade": {"kind": "buff", "level": 2, "buff": "shadow_blade", "damage": "2d8", "damageType": "psychic", "seconds": 60, "concentration": true, "recovery": 10, "effect": ["blade_streak", "indigo"], "effectScale": 1},
-  "see_invisibility": {"kind": "buff", "level": 2, "buff": "see_invisibility", "save": "dexterity", "radius": 96, "seconds": 3600, "recovery": 10, "effect": ["eye_flash", "amber"], "effectScale": 1},
-  "magic_weapon": {"kind": "ally", "level": 2, "buff": "magic_weapon", "range": 64, "seconds": 3600, "concentration": true, "recovery": 10, "effect": ["star_twinkle", "azure"], "effectScale": 1},
-  "invisibility": {"kind": "ally", "level": 2, "buff": "invisibility", "range": 64, "seconds": 3600, "concentration": true, "recovery": 15, "effect": ["orb_fade", "white"], "effectScale": 1},
-  "darkness": {"kind": "fog", "level": 2, "dark": true, "range": 160, "radius": 64, "seconds": 600, "concentration": true, "recovery": 12, "effect": ["cloud_bank", "indigo"], "effectScale": 2},
-  "flaming_sphere": {"kind": "zone", "level": 2, "rolls": true, "damage": "2d6", "damageType": "fire", "save": "dexterity", "range": 160, "radius": 40, "seconds": 60, "concentration": true, "recovery": 10, "effect": ["flame_flicker", "coral"], "effectScale": 1},
-  "gust_of_wind": {"kind": "gust", "level": 2, "area": "line", "save": "strength", "range": 192, "radius": 24, "push": 15, "seconds": 60, "concentration": true, "recovery": 10, "effect": ["wind_slash", "white"], "effectScale": 1},
-  "misty_step": {"kind": "teleport", "level": 2, "range": 288, "recovery": 6, "effect": ["cloud_puff", "white"], "effectScale": 1},
-  "web": {"kind": "surface", "level": 2, "surface": "web", "area": "cube", "save": "dexterity", "range": 160, "radius": 48, "seconds": 3600, "concentration": true, "recovery": 12, "effect": ["star_web", "white"], "effectScale": 1.4}
+  "dancing_lights": {"kind": "lights", "level": 0, "range": 200, "radius": 96, "save": "wisdom", "seconds": 60, "concentration": true, "recovery": 6, "effect": ["sparkle_cluster", "amber"], "effectScale": 1, "text": "Four lights where you aim (round you, aimed at yourself) light the dark; foes near them that fail a Wisdom save drift over to stare, unless they are already fighting."},
+  "true_strike": {"kind": "buff", "level": 0, "buff": "true_strike", "seconds": 12, "concentration": true, "recovery": 3, "effect": ["rune_scatter", "amber"], "effectScale": 0.9, "text": "Your next attack roll has advantage."},
+  "grease": {"kind": "surface", "level": 1, "save": "dexterity", "range": 160, "radius": 44, "seconds": 60, "recovery": 8, "effect": ["blob_burst", "amber"], "effectScale": 1.3, "text": "Slick grease where you aim: half pace, and a Dexterity save to stay on one's feet. Fire sets it alight."},
+  "sleep": {"kind": "sleep", "level": 1, "damage": "5d8", "seconds": 60, "recovery": 8, "effect": ["ghost_wisp", "mauve"], "effectScale": 1, "text": "A mote flies where you aim and lulls the first foe it touches to sleep if its hit points are low enough. Undead never sleep."},
+  "longstrider": {"kind": "ally", "level": 1, "buff": "longstrider", "range": 64, "seconds": 3600, "recovery": 6, "effect": ["wing_ripple", "green"], "effectScale": 1, "text": "The companion under the crosshair (or you) walks 10 feet faster for an hour."},
+  "protection_from_evil_and_good": {"kind": "ally", "level": 1, "buff": "protection_from_evil_and_good", "range": 64, "seconds": 60, "concentration": true, "recovery": 10, "effect": ["halo_ring", "amber"], "effectScale": 1, "text": "The companion under the crosshair (or you) is warded: undead attack them at disadvantage."},
+  "fog_cloud": {"kind": "fog", "level": 1, "range": 160, "radius": 64, "seconds": 60, "concentration": true, "recovery": 10, "effect": ["cloud_bank", "white"], "effectScale": 2, "text": "Thick fog where you aim: attacks into, out of and within it are at disadvantage, and foes cannot see through it."},
+  "charm_person": {"kind": "hex", "targetsPerLevel": 1, "level": 1, "condition": "charmed", "save": "wisdom", "range": 160, "seconds": 3600, "creatures": ["humanoid"], "recovery": 8, "effect": ["rose_bloom", "mauve"], "effectScale": 1, "text": "The humanoid under the crosshair makes a Wisdom save or is charmed and strikes nobody until it is hurt."},
+  "tashas_hideous_laughter": {"kind": "hex", "level": 1, "condition": "laughing", "save": "wisdom", "range": 160, "seconds": 60, "concentration": true, "minIntelligence": 5, "recovery": 10, "effect": ["bubble_storm", "amber"], "effectScale": 1, "text": "The foe under the crosshair makes a Wisdom save or falls prone laughing, unable to act."},
+  "blindness": {"kind": "hex", "targetsPerLevel": 1, "level": 2, "condition": "blinded", "save": "constitution", "range": 160, "seconds": 60, "recovery": 10, "effect": ["eye_ring", "indigo"], "effectScale": 1, "text": "The foe under the crosshair makes a Constitution save or is blinded, or deafened, as you bound it."},
+  "hold_person": {"kind": "hex", "targetsPerLevel": 1, "level": 2, "condition": "paralyzed", "save": "wisdom", "range": 160, "seconds": 60, "concentration": true, "creatures": ["humanoid"], "recovery": 12, "effect": ["rune_square", "azure"], "effectScale": 1, "text": "The humanoid under the crosshair makes a Wisdom save or is paralysed; blows at it from close by are critical hits."},
+  "crown_of_madness": {"kind": "hex", "level": 2, "condition": "maddened", "save": "wisdom", "range": 160, "seconds": 60, "concentration": true, "creatures": ["humanoid"], "recovery": 12, "effect": ["thorn_ring", "crimson"], "effectScale": 1, "text": "The humanoid under the crosshair makes a Wisdom save or attacks the creature nearest it."},
+  "ray_of_enfeeblement": {"kind": "bolt", "level": 2, "condition": "enfeebled", "save": "constitution", "seconds": 60, "concentration": true, "recovery": 10, "effect": ["orb_fade", "indigo"], "effectScale": 1, "text": "A ray strikes the first foe in its way: its Strength blows deal half damage."},
+  "blur": {"kind": "buff", "level": 2, "buff": "blur", "seconds": 60, "concentration": true, "recovery": 10, "effect": ["ellipse_flash", "white"], "effectScale": 1, "text": "Attacks against you are at disadvantage while you concentrate."},
+  "mirror_image": {"kind": "buff", "level": 2, "buff": "mirror_image", "count": 3, "seconds": 60, "recovery": 12, "effect": ["ring_link", "azure"], "effectScale": 1, "text": "Three illusory copies of you draw blows away from you."},
+  "shadow_blade": {"kind": "buff", "level": 2, "buff": "shadow_blade", "damage": "2d8", "damageType": "psychic", "seconds": 60, "concentration": true, "recovery": 10, "effect": ["blade_streak", "indigo"], "effectScale": 1, "text": "A blade of shadow appears in your hand, striking truer in the dark."},
+  "see_invisibility": {"kind": "buff", "level": 2, "buff": "see_invisibility", "save": "dexterity", "radius": 96, "seconds": 3600, "recovery": 10, "effect": ["eye_flash", "amber"], "effectScale": 1, "text": "You see invisible creatures near you, and they may be revealed to all."},
+  "magic_weapon": {"kind": "ally", "level": 2, "buff": "magic_weapon", "range": 64, "seconds": 3600, "concentration": true, "recovery": 10, "effect": ["star_twinkle", "azure"], "effectScale": 1, "text": "The weapon of the companion under the crosshair (or yours) turns magic: +1 to hit and damage."},
+  "invisibility": {"kind": "ally", "level": 2, "buff": "invisibility", "range": 64, "seconds": 3600, "concentration": true, "recovery": 15, "effect": ["orb_fade", "white"], "effectScale": 1, "text": "The companion under the crosshair (or you) turns invisible until they attack or cast."},
+  "darkness": {"kind": "fog", "level": 2, "dark": true, "range": 160, "radius": 64, "seconds": 600, "concentration": true, "recovery": 12, "effect": ["cloud_bank", "indigo"], "effectScale": 2, "text": "Magical darkness where you aim: nobody sees in it and no light shines in it."},
+  "flaming_sphere": {"kind": "zone", "level": 2, "rolls": true, "damage": "2d6", "damageType": "fire", "save": "dexterity", "range": 160, "radius": 40, "seconds": 60, "concentration": true, "recovery": 10, "effect": ["flame_flicker", "coral"], "effectScale": 1, "text": "A ball of fire rolls where you aim: foes it reaches make a Dexterity save every round. Sets grease and webs alight."},
+  "gust_of_wind": {"kind": "gust", "level": 2, "area": "line", "save": "strength", "range": 192, "radius": 24, "push": 15, "seconds": 60, "concentration": true, "recovery": 10, "effect": ["wind_slash", "white"], "effectScale": 1, "text": "A strong wind blows from you where you aim: foes in it make a Strength save or are pushed back. Blows out flames and fog."},
+  "misty_step": {"kind": "teleport", "level": 2, "range": 288, "recovery": 6, "effect": ["cloud_puff", "white"], "effectScale": 1, "text": "You step through mist to a free place you can see where you aim."},
+  "web": {"kind": "surface", "level": 2, "surface": "web", "area": "cube", "save": "dexterity", "range": 160, "radius": 48, "seconds": 3600, "concentration": true, "recovery": 12, "effect": ["star_web", "white"], "effectScale": 1.4, "text": "Sticky webs where you aim: foes in them make a Dexterity save or are restrained. Fire burns them away."},
+  "haste": {"kind": "ally", "level": 3, "buff": "haste", "range": 96, "seconds": 60, "concentration": true, "recovery": 20, "effect": ["wing_ripple", "amber"], "effectScale": 1, "text": "The companion under the crosshair (or you) moves twice as fast and has +2 Armor Class while you concentrate."},
+  "protection_from_energy": {"kind": "ally", "level": 3, "buff": "protection_from_energy", "damageType": "fire", "range": 64, "seconds": 3600, "concentration": true, "recovery": 15, "effect": ["halo_ring", "azure"], "effectScale": 1, "text": "The companion under the crosshair (or you) takes half damage from the kind of energy you bound it with, while you concentrate."},
+  "slow": {"kind": "hex", "level": 3, "condition": "slowed", "save": "wisdom", "area": "cube", "range": 192, "radius": 96, "count": 6, "seconds": 60, "concentration": true, "recovery": 20, "effect": ["swirl_bloom", "indigo"], "effectScale": 1.4, "text": "Up to six foes where you aim make a Wisdom save or are slowed: half speed, -2 Armor Class and Dexterity saves, half as many attacks and slower spells. They save again every round."},
+  "bestow_curse": {"kind": "hex", "level": 3, "condition": "cursed", "damage": "1d8", "damageType": "necrotic", "save": "wisdom", "range": 64, "seconds": 60, "concentration": true, "recovery": 15, "effect": ["orb_fade", "mauve"], "effectScale": 1, "text": "The foe you touch makes a Wisdom save or is cursed as you bound it: its attacks at disadvantage, your hits on it deal 1d8 necrotic more, or every round a Wisdom save or it loses its turn."},
+  "counterspell": {"kind": "counter", "level": 3, "range": 576, "recovery": 60, "effect": ["ring_ripple", "azure"], "effectScale": 1.2, "text": "Never cast by hand: while it is ready on your quick bar it stops a spell a foe near you casts, then recovers."},
+  "animate_dead": {"kind": "raise", "level": 3, "range": 96, "recovery": 30, "effect": ["swirl_bloom", "green"], "effectScale": 1, "text": "Raise a fallen foe as your undead servant. It follows you and fights for you."}
 }

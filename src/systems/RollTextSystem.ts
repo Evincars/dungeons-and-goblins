@@ -23,7 +23,7 @@ const FADE_TICKS = 16;
 /** Above everything in the world but the fog. */
 const ROLL_Z = 9e6;
 
-/** Hits read white, misses grey, natural 20s gold, natural 1s dark red, damage red, healing green, coins yellow. */
+/** Hits read white, misses grey, natural 20s gold, natural 1s dark red, damage red, healing green, coins yellow, a potion's healing blue. */
 const TONE_COLORS = {
   hit: 0xffffff,
   miss: 0x9aa2ac,
@@ -32,6 +32,7 @@ const TONE_COLORS = {
   damage: 0xff6b6b,
   heal: 0x7fe07f,
   gold: 0xffd34a,
+  potion: 0x6cb8ff,
 } as const satisfies Record<RollTone, number>;
 
 type View = { container: Container; labels: PixelLabel[] };

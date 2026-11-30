@@ -2,12 +2,12 @@ import { Graphics } from 'pixi.js';
 import type { Container } from 'pixi.js';
 import type { Entity, Player } from '../world';
 import { screenToWorld } from '../render/Camera';
-import { heldQuickSlot, pointer, pointerFree } from './InputSystem';
+import { TAP_TICKS, heldQuickSlot, pointer, pointerFree, quickHeldTicks } from './InputSystem';
 import { isInventoryOpen } from './InventorySystem';
 import { isShopOpen } from './ShopSystem';
 import { holdsBow } from './ArrowSystem';
 import { SPELLS, isSpellId } from '../rules/Spells';
-import type { SpellDef } from '../rules/Spells';
+import type { SpellDef, SpellId } from '../rules/Spells';
 import { castDef, quickBinding } from '../rules/Spellbook';
 import type { QuickBinding } from '../rules/Spellbook';
 import { weaponRule } from '../rules/Equipment';
@@ -29,7 +29,11 @@ import { stepTarget } from './MistyStep';
 import type { Level } from '../level/Level';
 import { q, isActivePlayer, localPlayer } from '../world';
 import type { InventoryItem } from '../world';
-import { readiedThrow } from '../game/ThrowAim';
+import { readiedMode, readiedThrow } from '../game/ThrowAim';
+import { bindingItemId, drinkable } from '../rules/Throwables';
+import type { ThrowableId } from '../rules/Throwables';
+import { bindingScrollId, isScrollSpell } from '../rules/Scrolls';
+import { firstOfKind } from '../game/PlayerActions';
 import { foeHitAt, landingPoint, throwRadius, throwReach, thrownKindOf } from './ThrowSystem';
 
 /**
@@ -93,13 +97,40 @@ const corners: [Point, Point, Point] = [{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, 
 const lineEnds: [Point, Point, Point, Point] = [{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }];
 const caught: Entity[] = [];
 
-/** The spell a binding casts, at the level it is cast, if it is one that is aimed (a bolt, darts, an area). */
-function aimedSpell(player: Player, binding: QuickBinding): SpellDef | null {
-  if (!isSpellId(binding.spell)) return null;
-  const def = castDef(SPELLS[binding.spell], binding.level, player.playerStats.level);
+/** Whether a spell is aimed (a bolt, darts, an area, a companion or a foe to go to): not a buff on the caster nor a lone heal. */
+export function spellNeedsAim(def: SpellDef): boolean {
   // See Invisibility shows how far round the caster it sees; no other buff is aimed.
-  if (def.kind === 'buff') return def.buff === 'see_invisibility' ? def : null;
-  return def.kind === 'heal' && def.radius <= 0 ? null : def;
+  if (def.kind === 'buff') return def.buff === 'see_invisibility';
+  return !(def.kind === 'heal' && def.radius <= 0);
+}
+
+/** A spell cast at a level, if it is one that is aimed. */
+function aimedDef(player: Player, spell: SpellId, level: number): SpellDef | null {
+  const def = castDef(SPELLS[spell], level, player.playerStats.level);
+  return spellNeedsAim(def) ? def : null;
+}
+
+/** The spell a binding casts, at the level it is cast (a scroll's at its own), if it is one that is aimed. */
+function aimedSpell(player: Player, binding: QuickBinding): SpellDef | null {
+  const scroll = bindingScrollId(binding.spell);
+  if (scroll) return aimedDef(player, scroll, SPELLS[scroll].level);
+  return isSpellId(binding.spell) ? aimedDef(player, binding.spell, binding.level) : null;
+}
+
+/** A throw's aim: as far as the item flies, and its splash (or the reach of its blow). */
+function throwAim(item: InventoryItem): Aim {
+  return { reach: throwReach(item), normal: throwReach(item), radius: throwRadius(item), landsWhere: 'throw', area: null, item };
+}
+
+/**
+ * A flask or potion on the quick bar, its key held: where the first of its kind in the bag would land — a flask at once, a
+ * potion only once the key is held past a tap (a tap drinks it).
+ */
+function barItemAim(player: Player, id: ThrowableId): Aim | null {
+  if (drinkable(id) && quickHeldTicks() < TAP_TICKS) return null;
+  const from = firstOfKind(player, 'consumable', id);
+  const item = from && 'bag' in from ? player.inventory?.[from.bag] : null;
+  return item ? throwAim(item) : null;
 }
 
 /** An area, thrown (to the crosshair, a cone or a line towards it) or round the caster. */
@@ -125,6 +156,8 @@ function spellAim(def: SpellDef): Aim {
 function slotAim(player: Player, slot: number): Aim | null {
   const binding = slot < 0 ? null : quickBinding(player, slot);
   if (!binding) return null;
+  const item = bindingItemId(binding.spell);
+  if (item) return barItemAim(player, item);
   const feature = bindingFeatureId(binding.spell);
   const area = feature ? FEATURE_AREAS[feature] : undefined;
   if (area) return areaAim(area);
@@ -139,10 +172,19 @@ function itemToThrow(player: Player): InventoryItem | null {
   return ('bag' in place ? player.inventory?.[place.bag] : player.equipped?.[place.slot]) ?? null;
 }
 
-/** What the hero aims now, if anything: an item held ready to throw, the spell or feature being cast or whose key is held, else the bow in hand. */
+/** A scroll held ready to read (the inventory's Use): its spell's aim. */
+function scrollAim(player: Player, item: InventoryItem): Aim | null {
+  const def = isScrollSpell(item.kind) ? aimedDef(player, item.kind, SPELLS[item.kind].level) : null;
+  return def ? spellAim(def) : null;
+}
+
+/**
+ * What the hero aims now, if anything: an item held ready to throw (or a scroll to read), the spell or feature being cast or
+ * whose key is held (a flask or potion there too), else the bow in hand.
+ */
 export function currentAim(player: Player): Aim | null {
   const item = itemToThrow(player);
-  if (item) return { reach: throwReach(item), normal: throwReach(item), radius: throwRadius(item), landsWhere: 'throw', area: null, item };
+  if (item) return readiedMode() === 'read' ? scrollAim(player, item) : throwAim(item);
   const slot = player.casting ? player.playerInput.spellSlot : heldQuickSlot();
   const aimed = slotAim(player, slot);
   if (aimed) return aimed;

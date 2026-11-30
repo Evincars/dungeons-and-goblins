@@ -17,6 +17,11 @@ const lifted = new Set<string>();
 /** The quick-bar key held down and the square it picked (its aim guide shows while it is held; let go, it casts). */
 let heldCode: string | null = null;
 let heldSlot = -1;
+/** How many ticks the quick-bar key has been held, and how long the one let go was: a short press is a tap (a potion drunk). */
+let heldTicks = 0;
+let letGoAfter = 0;
+/** A quick-bar key let go within this many ticks of going down was tapped, not held (a third of a second). */
+export const TAP_TICKS = 20;
 /** Pointer position in game pixels; handed out read-only so callers allocate nothing. */
 const mouse = { x: 0, y: 0 };
 let mouseDown = false;
@@ -120,6 +125,7 @@ function holdQuickKey(): void {
     if (!pressed.has(QUICK_KEYS[i])) continue;
     heldCode = QUICK_KEYS[i];
     heldSlot = i + quickRow() * QUICK_ROW;
+    heldTicks = 0;
     chooseQuickSlot(heldSlot);
     return;
   }
@@ -127,9 +133,19 @@ function holdQuickKey(): void {
 
 /** The square whose held quick-bar key was let go this tick (it casts now), or -1. */
 function quickKeyLetGo(): number {
-  if (heldCode === null || !lifted.has(heldCode)) return -1;
+  if (heldCode === null) return -1;
+  if (!lifted.has(heldCode)) {
+    heldTicks++;
+    return -1;
+  }
   heldCode = null;
+  letGoAfter = heldTicks;
   return heldSlot;
+}
+
+/** How long (ticks) the quick-bar key held now has been down (0 with none held): a potion's throw guide shows once it is a hold. */
+export function quickHeldTicks(): number {
+  return heldCode === null ? 0 : heldTicks;
 }
 
 /** The quick-bar square whose key is held down now (its aim guide shows), or -1. */
@@ -267,6 +283,7 @@ export function updateInput(): void {
     const it = pi.intents;
     it.attack       = !captured && (wasActionPressed('attack') || leftFights);
     it.cast         = !captured && (wasActionPressed('cast') || quickCast >= 0 || rightFights);
+    it.tap          = quickCast >= 0 && letGoAfter < TAP_TICKS;
     it.use          = wasActionPressed('use');
     it.inventoryOpen = wasActionPressed('inventory');
     it.swap         = !captured && wasActionPressed('swap');

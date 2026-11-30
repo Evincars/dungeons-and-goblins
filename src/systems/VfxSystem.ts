@@ -4,7 +4,8 @@ import type { Entity } from '../world';
 import { world } from '../world';
 import { TICKS_PER_SECOND } from '../rules/Spells';
 import { vfxEffect, vfxPoint, vfxRenderer } from '../render/Vfx';
-import { AFFLICTION_VFX, AURA_BUFFS, AURA_HOLDS, BUFF_AURAS, FLASK_FLIGHT, HOLD_AURAS, LASTING_VFX, SHEEN_RADIUS, SPELL_VFX } from '../render/SpellVfx';
+import { AFFLICTION_VFX, AURA_BUFFS, AURA_HOLDS, BUFF_AURAS, FLASK_FLIGHT, HASTE_AURA, HOLD_AURAS, LASTING_VFX, SHEEN_RADIUS, SPELL_VFX } from '../render/SpellVfx';
+import { hasted } from '../rules/Elixirs';
 import { AFFLICTION_KINDS } from '../world';
 import { hiddenHere } from './Invisibility';
 import { heldIn } from './SpellHolds';
@@ -38,6 +39,8 @@ const trails = new Map<Entity, { effect: PixiVfxEffectInstance; at: [number, num
 /** Trails whose projectile is gone: they shed no more, and go once their last sparks have faded. */
 const fading: PixiVfxEffectInstance[] = [];
 const zones = world.with('position', 'zone');
+/** Heroes a potion works on (a Potion of Speed's haste shows round them). */
+const potioned = world.with('position', 'potion');
 const buffed = world.with('position', 'buffs');
 /** Effects that follow an entity while something about it holds (an aura, a zone), by the entity and then by what they show. */
 const following = new Map<Entity, Map<string, PixiVfxEffectInstance>>();
@@ -237,6 +240,12 @@ function followLasting(gameLayer: Container): void {
     const shown = !hero.removed && !hiddenHere(hero);
     for (const buff of AURA_BUFFS) follow(hero, buff, BUFF_AURAS[buff], (hero.buffs[buff] ?? 0) > 0 && shown, spot, gameLayer);
     followSigns(hero, shown, gameLayer);
+  }
+  for (const hero of potioned) {
+    spot.x = hero.position.x;
+    spot.y = hero.position.y - BODY_MIDDLE;
+    spot.z = hero.position.y + IN_FRONT;
+    follow(hero, 'haste', HASTE_AURA, hasted(hero.potion, hero.buffs) && !hero.removed && !hiddenHere(hero), spot, gameLayer);
   }
   for (const zone of zones) {
     const look = SPELL_VFX[zone.zone.spell]?.zone;

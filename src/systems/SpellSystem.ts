@@ -1,8 +1,15 @@
+import { corpseAt, raiseCorpse } from './SummonSystem';
 import { world, q, isActivePlayer, isPlayer, isTarget, QUICK_SLOTS, Team } from '../world';
 import { bindingActionId } from '../rules/WeaponActions';
 import type { WeaponActionId } from '../rules/WeaponActions';
 import { useWeaponAction } from './WeaponActions';
-import type { Entity, Player, SpellEffect } from '../world';
+import type { Entity, InventoryItem, Player, SpellEffect } from '../world';
+import type { ItemSquare } from '../network/protocol';
+import { bindingItemId } from '../rules/Throwables';
+import type { ThrowableId } from '../rules/Throwables';
+import { bindingScrollId, isScrollSpell } from '../rules/Scrolls';
+import { firstOfKind, spendItem, useBarItem as useItemFromBag } from '../game/PlayerActions';
+import { SCROLL_READ, SPELL_VFX } from '../render/SpellVfx';
 import type { DamageType } from '../rules/DamageTypes';
 import { hurtPlayer } from './CombatSystem';
 import type { Level } from '../level/Level';
@@ -24,6 +31,7 @@ import { passiveFeats } from '../rules/Build';
 import { useFeat } from './FeatActions';
 import type { FeatId } from '../rules/Feats';
 import { SPELLS, TICKS_PER_SECOND, isSpellId } from '../rules/Spells';
+import type { SpellId } from '../rules/Spells';
 import { castDef, quickBinding } from '../rules/Spellbook';
 import type { QuickBinding } from '../rules/Spellbook';
 import type { SpellDef } from '../rules/Spells';
@@ -37,7 +45,6 @@ import { AIM_HEIGHT, createSpellBolt } from '../entities/ProjectileFactory';
 import { playEffect } from '../assets/Effects';
 import { areaBounds, areaCentre, fromHands, handsLength, inArea } from '../rules/SpellArea';
 import { playVfx } from '../render/VfxPlayer';
-import { SPELL_VFX } from '../render/SpellVfx';
 import { SPELL_STATS } from '../entities/WeaponStats';
 import { MAX_MOB_RADIUS } from '../entities/MobFactory';
 import { sound } from '../audio/SoundPlayer';
@@ -54,11 +61,12 @@ import { castSleep, lull, lulls } from './SleepSpell';
 import { allyAt, allyInReach, castOnAlly } from './AllySpells';
 import { castFogCloud } from './FogCloud';
 import { elementalHit } from './WeaponHits';
-import { castHex, foeAt, foeInReach, heroHeld, holdOnHit } from './SpellHolds';
+import { castHex, foeAt, foeInReach, foeSaveModifier, heroHeld, holdOnHit, slowedPeriod } from './SpellHolds';
 import { revealOnAct } from './Invisibility';
 import { castGust } from './GustOfWind';
 import { castMistyStep, stepTarget } from './MistyStep';
-import { boundVariant } from '../rules/SpellVariants';
+import { boundVariant, isCurse } from '../rules/SpellVariants';
+import type { CurseKind } from '../rules/SpellVariants';
 import type { SpellVariant } from '../rules/SpellVariants';
 import type { HoldKind } from '../rules/Conditions';
 
@@ -233,10 +241,77 @@ function castTarget(caster: Player, def: SpellDef, level: Level): { x: number; y
     refuse(caster, text('roll.no_target'));
     return null;
   }
+  // Counterspell is never cast by hand: ready on the quick bar, it reacts by itself (systems/Counterspell.ts).
+  if (def.kind === 'counter') {
+    refuse(caster, text('roll.counter_auto'));
+    return null;
+  }
+  if (def.kind === 'raise' && !corpseAt(caster, target.x, target.y, def.range)) {
+    refuse(caster, text('roll.no_corpse'));
+    return null;
+  }
   if (def.kind !== 'teleport') return target;
   const step = stepTarget(level, caster, def, target.x, target.y);
   if (!step) refuse(caster, text('roll.no_place'));
   return step;
+}
+
+/** Scrolls asked to be read from the inventory ("Use"), each read on its reader's next tick: the square it lies on. */
+const scrollsToRead = new Map<Player, ItemSquare>();
+
+/** A scroll on a square of the hero's bag is to be read (the inventory's Use, game/PlayerActions.ts): on the host's next tick. */
+export function queueScroll(reader: Player, from: ItemSquare): void {
+  scrollsToRead.set(reader, from);
+}
+
+/** The scroll on a square, if a scroll lies there. */
+function scrollOn(reader: Player, from: ItemSquare): InventoryItem | null {
+  const item = ('bag' in from ? reader.inventory?.[from.bag] : reader.equipped?.[from.slot]) ?? null;
+  return item?.type === 'scroll' && isScrollSpell(item.kind) ? item : null;
+}
+
+/**
+ * A scroll read (rules/Scrolls.ts): its spell is cast as the spell is — aimed the same, at its own level, with the reader's own
+ * spellcasting — by anyone, class or no class, without waiting on any recovery; the scroll crumbles in the reader's hands
+ * and is gone (off the quick bar too, if it was the last of its kind). Nothing is read, and the scroll kept, when the spell
+ * has nowhere to go. Returns whether it was read.
+ */
+function readScroll(reader: Player, level: Level, from: ItemSquare): boolean {
+  const item = scrollOn(reader, from);
+  if (!item || !isScrollSpell(item.kind) || !canCast(reader)) return false;
+  const def = castDef(SPELLS[item.kind], SPELLS[item.kind].level, reader.playerStats.level);
+  const target = castTarget(reader, def, level);
+  if (!target) return false;
+  const aim = reader.aimVector ?? facing;
+  world.addComponent(reader, 'casting', {
+    ticks: 0, dirX: aim.x, dirY: aim.y, released: false, spell: def.id, level: def.level, targetX: target.x, targetY: target.y,
+  });
+  spendItem(reader, from);
+  playVfx(SCROLL_READ, reader.position.x, reader.position.y, AIM_HEIGHT);
+  logLine(reader, text('roll.reads', { item: item.name }), 'potion');
+  reader.castCooldown = SPELL_STATS.cooldown;
+  return true;
+}
+
+/** What is said when a potion or flask on the quick bar can't be used. */
+const ITEM_REFUSALS = { none: 'roll.none_left', busy: 'roll.hands_busy' } as const;
+
+/**
+ * The cast key on a flask or potion (`item:`): the first of its kind in the bag is drunk (a potion, the key tapped) or thrown
+ * where the hero aims (held and let go; a flask always). The hero says why not, when it can't be.
+ */
+function useBarItem(caster: Player, id: ThrowableId): void {
+  const target = aimPoint(caster);
+  const result = useItemFromBag(caster, id, caster.playerInput.intents.tap, target.x, target.y);
+  if (result !== 'ok') refuse(caster, text(ITEM_REFUSALS[result]));
+  caster.castCooldown = SPELL_STATS.cooldown;
+}
+
+/** The cast key on a scroll (`scroll:`): the first such scroll in the bag is read, or the hero says none is left. */
+function readBarScroll(caster: Player, spell: SpellId, level: Level): void {
+  const from = firstOfKind(caster, 'scroll', spell);
+  if (!from) refuse(caster, text('roll.none_left'));
+  else readScroll(caster, level, from);
 }
 
 /** The cast key: the spell picked starts (its recovery runs from now), or the caster says why it can't. */
@@ -244,6 +319,16 @@ function startCast(caster: Player, level: Level): void {
   if (!caster.playerInput.intents.cast || !canCast(caster)) return;
   const binding = chosenBinding(caster);
   if (!binding && !heroClass(caster.heroClass).spells.length) return;
+  const itemId = binding ? bindingItemId(binding.spell) : null;
+  if (itemId) {
+    useBarItem(caster, itemId);
+    return;
+  }
+  const scrollSpell = binding ? bindingScrollId(binding.spell) : null;
+  if (scrollSpell) {
+    readBarScroll(caster, scrollSpell, level);
+    return;
+  }
   const featId = binding ? bindingFeatId(binding.spell) : null;
   if (featId) {
     if (FEATS[featId].passive === 'active') startFeat(caster, featId, level);
@@ -286,14 +371,27 @@ function startCast(caster: Player, level: Level): void {
     ticks: 0, dirX: aim.x, dirY: aim.y, released: false, spell: def.id, level: binding.level, targetX: target.x, targetY: target.y,
     ...(binding.damageType ? { damageType: binding.damageType } : {}), ...(variant ? { variant } : {}),
   });
-  book.recovery[slot] = def.recoveryTicks;
-  caster.castCooldown = SPELL_STATS.cooldown;
+  // Slowed (Slow): a spell recovers twice as slowly.
+  book.recovery[slot] = def.recoveryTicks * slowedPeriod(caster);
+  caster.castCooldown = SPELL_STATS.cooldown * slowedPeriod(caster);
 }
 
-/** The condition a hex holds its target in: the one bound (Blindness or Deafness), else the spell's own. */
+/** The condition a hex holds its target in: the one bound (Blindness or Deafness), else the spell's own (a curse is `cursed`). */
 function holdFor(def: SpellDef, variant: SpellVariant | undefined): HoldKind | 'charmed' {
-  if (variant) return variant;
+  if (variant && !isCurse(variant)) return variant;
   return def.condition ?? 'charmed';
+}
+
+/** Animate Dead: the fallen foe aimed at rises as the caster's undead (it may have been cleared away since the cast began). */
+function castRaise(caster: Player, def: SpellDef, x: number, y: number): void {
+  const corpse = corpseAt(caster, x, y, def.range);
+  if (corpse) raiseCorpse(caster, corpse);
+}
+
+/** Bestow Curse's curse as bound (its first, curse on attacks, when none was). */
+function curseOf(def: SpellDef, variant: SpellVariant | undefined): CurseKind | undefined {
+  if (def.condition !== 'cursed') return undefined;
+  return variant && isCurse(variant) ? variant : 'curse_attacks';
 }
 
 export const impactOf = (def: SpellDef): SpellEffect => ({ shape: def.effect.shape, colour: def.effect.colour, scale: def.effect.scale });
@@ -341,7 +439,7 @@ function castMissiles(caster: Player, def: SpellDef, dirX: number, dirY: number)
  */
 function burstHits(caster: Player, def: SpellDef, foe: Entity, dc: number): void {
   // A burst always has a save (Dexterity unless its spell names another).
-  const modifier = foe.mobType ? MONSTERS[foe.mobType].modifiers[def.save ?? 'dexterity'] : 0;
+  const modifier = foeSaveModifier(foe, def.save ?? 'dexterity');
   const save = foreseenSave(foe, caster, modifier, dc);
   const rolled = Math.max(MIN_HIT_DAMAGE, rollDice(def.damage, false, rollDie, 0, lowestFace(characterSheet(caster), def.damageType)) + spellDamageBonus(caster, def.id));
   const damage = save.success ? savedDamage(caster, def.level, rolled) : rolled;
@@ -511,9 +609,10 @@ function release(caster: Player, cast: NonNullable<Entity['casting']>): void {
   else if (def.kind === 'sleep') castSleep(caster, def, cast.dirX, cast.dirY);
   else if (def.kind === 'ally') castOnAlly(caster, def, targetX, targetY);
   else if (def.kind === 'fog') castFogCloud(caster, def, targetX, targetY);
-  else if (def.kind === 'hex') castHex(caster, def, targetX, targetY, holdFor(def, cast.variant));
+  else if (def.kind === 'hex') castHex(caster, def, targetX, targetY, holdFor(def, cast.variant), curseOf(def, cast.variant));
   else if (def.kind === 'gust') castGust(caster, def, cast.dirX, cast.dirY);
   else if (def.kind === 'teleport') castMistyStep(caster, targetX, targetY);
+  else if (def.kind === 'raise') castRaise(caster, def, targetX, targetY);
   else if (def.kind === 'missiles') castMissiles(caster, def, cast.dirX, cast.dirY);
   else if (def.kind === 'burst') castBurst(caster, def, targetX, targetY, cast.dirX, cast.dirY);
   else if (def.kind === 'zone') castZone(caster, def, cast.level ?? base.level, targetX, targetY);
@@ -531,6 +630,12 @@ function updateCaster(caster: Player, level: Level): void {
   if ((caster.castCooldown ?? 0) > 0) caster.castCooldown = (caster.castCooldown ?? 0) - 1;
   recover(caster);
   const cast = caster.casting;
+  const scroll = scrollsToRead.get(caster);
+  if (scroll && !cast) {
+    scrollsToRead.delete(caster);
+    readScroll(caster, level, scroll);
+    return;
+  }
   if (!cast) {
     startCast(caster, level);
     return;
@@ -627,7 +732,8 @@ function flyBolt(level: Level, bolt: Bolt): void {
   // A lightning bolt (or a thunderous one) charges the water it flies over.
   const spell = bolt.projectile.spell;
   if (spell && chargesWater(SPELLS[spell].damageType)) electrify(pos.x, pos.y, 0);
-  if (--bolt.projectile.life <= 0 || level.blocksPoint(pos.x, pos.y)) {
+  const blocked = spell && SPELLS[spell].overObstacles ? level.blocksWallPoint(pos.x, pos.y) : level.blocksPoint(pos.x, pos.y);
+  if (--bolt.projectile.life <= 0 || blocked) {
     burst(bolt, false);
     return;
   }

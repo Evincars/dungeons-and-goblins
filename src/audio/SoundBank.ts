@@ -83,6 +83,8 @@ const SORCERY = {
   fire: takes('sorcery/fire_sorcery_cast'),
   explode: takes('sorcery/fire_sorcery_explode'),
   miracle: takes('sorcery/healing_miracle_cast'),
+  /** The first take alone: every healing spell's cast, with its column of blue light. */
+  heal: takes('sorcery/healing_miracle_cast', 1),
 };
 
 const CREATURE = {
@@ -163,6 +165,7 @@ export const SFX = {
   cast_guiding_bolt: [layer(SORCERY.miracle, 0.77, 1.4), layer(SORCERY.fire, 0.56, 1.2)],
   cast_healing_word: [layer(SORCERY.miracle, 0.84, 1.15)],
   cast_cure_wounds: [layer(SORCERY.miracle, 0.98)],
+  cast_heal: [layer(SORCERY.heal, 1)],
   /** Where a spell strikes, by the kind of damage it does. */
   impact_fire: [layer(SORCERY.explode, 0.84, 1.15)],
   impact_frost: [layer(BLADE.armor, 0.56, 1.7), layer(SORCERY.explode, 0.35, 1.6)],
@@ -277,8 +280,8 @@ export const SPELL_SOUNDS = {
   burning_hands: 'cast_burning_hands',
   thunderwave: 'cast_thunderwave',
   guiding_bolt: 'cast_guiding_bolt',
-  healing_word: 'cast_healing_word',
-  cure_wounds: 'cast_cure_wounds',
+  healing_word: 'cast_heal',
+  cure_wounds: 'cast_heal',
   // The rest borrow the cast of a spell of their element.
   acid_splash: 'cast_chromatic_orb',
   poison_spray: 'cast_chill_touch',
@@ -292,23 +295,23 @@ export const SPELL_SOUNDS = {
   ray_of_sickness: 'cast_chill_touch',
   witch_bolt: 'cast_eldritch_blast',
   melfs_acid_arrow: 'cast_chromatic_orb',
-  prayer_of_healing: 'cast_cure_wounds',
+  prayer_of_healing: 'cast_heal',
   scorching_ray: 'cast_fire_bolt',
   shatter: 'cast_thunderwave',
   conjure_barrage: 'cast_burning_hands',
   fireball: 'cast_burning_hands',
   lightning_bolt: 'cast_eldritch_blast',
-  mass_healing_word: 'cast_healing_word',
+  mass_healing_word: 'cast_heal',
   blight: 'cast_chill_touch',
   ice_storm: 'cast_ray_of_frost',
   cone_of_cold: 'cast_ray_of_frost',
   flame_strike: 'cast_guiding_bolt',
-  mass_cure_wounds: 'cast_cure_wounds',
+  mass_cure_wounds: 'cast_heal',
   chain_lightning: 'cast_eldritch_blast',
   circle_of_death: 'cast_chill_touch',
   disintegrate: 'cast_eldritch_blast',
   harm: 'cast_chill_touch',
-  heal: 'cast_cure_wounds',
+  heal: 'cast_heal',
   otilukes_freezing_sphere: 'cast_ray_of_frost',
   blade_ward: 'cast_healing_word',
   shield: 'cast_healing_word',
@@ -349,6 +352,12 @@ export const SPELL_SOUNDS = {
   gust_of_wind: 'cast_thunderwave',
   misty_step: 'cast_healing_word',
   web: 'cast_chill_touch',
+  haste: 'cast_healing_word',
+  protection_from_energy: 'cast_healing_word',
+  slow: 'cast_chill_touch',
+  bestow_curse: 'cast_chill_touch',
+  counterspell: 'cast_guiding_bolt',
+  animate_dead: 'cast_chill_touch',
 } as const satisfies Record<SpellId, SfxName>;
 
 export const SPELL_IMPACTS = {

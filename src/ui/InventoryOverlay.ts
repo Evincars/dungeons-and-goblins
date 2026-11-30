@@ -10,29 +10,38 @@ import { ItemTooltip } from './ItemTooltip';
 import type { TooltipContext } from './ItemTooltip';
 import { InfoTooltip } from './InfoTooltip';
 import type { TipTopic } from './InfoTooltip';
-import { SheetField } from './SheetField';
-import { armorClassTopic, armorTrainingTopic, damageTopic, hitPointsTopic, statTopic, weaponTrainingTopic } from './SheetTopics';
+import { SheetField, ShieldField } from './SheetField';
+import { LevelBadge } from './LevelBadge';
+import { BAG_FILTERS } from './ItemGrid';
+import { LootPage } from './LootPage';
+import { activeBackpack } from '../systems/BackpackSystem';
+import { damageFigure } from './WeaponFigures';
+import type { SheetValue } from './SheetField';
+import { armorClassTopic, armorTrainingTopic, damageTopic, experienceTopic, hitPointsTopic, statTopic, weaponTrainingTopic } from './SheetTopics';
 import { ProficiencyPanel } from './ProficiencyPanel';
 import { SpellsPanel } from './SpellsPanel';
 import { HudDialog } from './HudDialog';
-import { claimPointer, isAltHeld } from '../systems/InputSystem';
+import { claimPointer, isAltHeld, isKeyDown } from '../systems/InputSystem';
 import { ABILITY_CELL_H, AbilityGrid } from './AbilityGrid';
 import { SheetInfoPanel } from './SheetInfoPanel';
 import { text } from '../core/texts';
 import { PixelLabel } from './PixelText';
 import { THEME } from './Theme';
-import { INVENTORY_COLS, MAX_CARRY_KG, MAX_INVENTORY, carriedWeight, freeSquare, moveWorn, requestDrink, requestDrop, requestGive, requestLoadout } from '../game/PlayerActions';
+import { INVENTORY_COLS, MAX_INVENTORY, TAKE_ALL, requestTake, bindingOfItem, carriedWeight, freeSquare, moveWorn, requestCoat, requestDrink, requestDrop, requestBind, requestGive, requestLoadout, requestRead } from '../game/PlayerActions';
 import { readyThrow } from '../game/ThrowAim';
 import { closeInventory } from '../systems/InventorySystem';
-import { THROWABLES, isThrowableId } from '../rules/Throwables';
+import { coats, drinkable, isThrowableId, throwableIconKey } from '../rules/Throwables';
+import { isScrollSpell } from '../rules/Scrolls';
+import { SPELLS } from '../rules/Spells';
+import type { SpellId } from '../rules/Spells';
+import { spellNeedsAim } from '../systems/AimGuideSystem';
 import { seatOf } from '../game/Party';
 import { PopupMenu } from './PopupMenu';
 import type { MenuRow } from './PopupMenu';
 import type { ItemPlace } from '../game/PlayerActions';
 import { fitsSlot, itemIcon, slotFor, slotLabel } from '../entities/Items';
-import { characterSheet } from '../rules/CharacterSheet';
-import type { CharacterSheet } from '../rules/CharacterSheet';
-import { formatDamage } from '../rules/Dice';
+import { carryCapacity, characterSheet } from '../rules/CharacterSheet';
+import type { CharacterSheet, WeaponAttack } from '../rules/CharacterSheet';
 import { heroName, spellName } from '../rules/Names';
 import { sound } from '../audio/SoundPlayer';
 import { context2d, createCanvas, imageOf } from '../render/canvas';
@@ -42,17 +51,23 @@ import { fuzzyMatch } from '../core/fuzzy';
 import { BAG_SORTS, bagView } from '../game/BagView';
 import type { BagSort } from '../game/BagView';
 import { itemTrained } from '../rules/Classes';
-import { beginBinding, pendingBinding } from '../game/SpellBinding';
+import { beginBinding, hintQuickSquare, pendingBinding, quickSquareAt, setItemDragged } from '../game/SpellBinding';
 import { actionBinding, weaponAction } from '../rules/WeaponActions';
 import type { WeaponActionId } from '../rules/WeaponActions';
 import { actionTopic } from './ActionTopic';
 import { QuickBarPage } from './QuickBarPage';
 import { wornCounterpart } from '../game/ItemCompare';
+import { settings } from '../game/Settings';
+import type { InventoryLook } from '../game/Settings';
+import { ORNATE_CREST_RISE, ORNATE_INPUT, ORNATE_PLATE_INSET, drawOrnateCell, drawOrnateDivider, drawOrnateWell, drawOrnateRule, ornatePanelTexture, ornatePlateTexture } from './OrnateFrame';
+import { glyphTexture } from './ItemIcons';
+import { frameTexture } from '../render/Sheets';
+import { coatSecondsLeft } from '../systems/Potions';
 
 /** inventory.png, measured in its own pixels: the leather bag panel, the cloth gear panel, and its two tabs. */
 const ART = { w: 2752, h: 1536 };
 const BAG_AREA = { x: 78, y: 284, w: 1108, h: 1174 };
-const GEAR_AREA = { x: 1404, y: 320, w: 1264, h: 1138 };
+const GEAR_AREA = { x: 1376, y: 296, w: 1304, h: 1170 };
 /** Where the tabs stand over the gear panel (art pixels; the art's own tabs are not used, see tabFrameTexture). */
 const TABS = [{ x: 1332, y: 6, w: 376, h: 217 }, { x: 1766, y: 6, w: 376, h: 217 }, { x: 2200, y: 6, w: 376, h: 217 }];
 const TAB_TITLES = [text('inventory.tab_gear'), text('inventory.tab_stats'), text('inventory.tab_bar')];
@@ -64,6 +79,10 @@ const QUICK_BAR_TAB = 2;
 const PANEL_TOP = 223;
 /** The bag panel's iron frame, outside edges (art pixels), and the frame's iron. */
 const BAG_FRAME = { left: 19, right: 1250 };
+/** The whole of the bag panel's art, the iron's corner caps included (art pixels): what the ornate frame lies over. */
+const BAG_ART = { left: 7, top: 212, right: 1261, bottom: 1536 };
+/** The whole of the gear panel's art (its wooden posts included), which the ornate frame covers too. */
+const GEAR_ART = { left: 1295, top: BAG_ART.top, right: 2752, bottom: 1536 };
 const IRON = 0x1f222b;
 const IRON_EDGE = 0x4a5563;
 const IRON_OUTLINE = 0x04050a;
@@ -157,12 +176,21 @@ const COMPARE_GAP = 4;
 const TITLE = { x: 80, y: 6 };
 /**
  * The gold and the weight carried stand on a plate of the bag frame's iron, fused to the frame's top right corner
- * (this tall, its text this far in); the weight turns orange past this share of what can be carried.
+ * (this tall, its text this far in, its first line this far down); in the ornate look on a plate of the frame's carved wood
+ * standing on the frame's top right corner, taller for its band. Each line follows its picture — the coin the heroes pick
+ * up (PURSE_COIN, a frame of its sheet), a weight — ICON_GAP before it. The weight turns orange past this share of what
+ * can be carried.
  */
 const PURSE_H = 24;
 const PURSE_PAD = 6;
+const PURSE_TEXT_TOP = 3;
+const ORNATE_PURSE_H = 31;
+const ORNATE_PURSE_TEXT_TOP = 6;
 const WEIGHT_ROW = 11;
 const HEAVY_SHARE = 0.9;
+const PURSE_COIN = { sheet: 'pickup_coin_gold_small_8', frame: 1 };
+const PURSE_ICON_W = 9;
+const PURSE_ICON_GAP = 4;
 
 /**
  * The screen is laid out once at this width (the art scaled down to it) and then scaled whole to fit the
@@ -191,6 +219,11 @@ const COLUMN_GAP = 10;
  * damage fields (this tall), a rule, the rest of the character sheet, a rule, and the hero's proficiencies.
  */
 const FIELD_H = 32;
+/** The Armor Class's shield, this wide and tall; the fields beside it stand centred on its height. */
+const SHIELD_W = 36;
+const SHIELD_H = 42;
+/** The fields stand this far under the abilities. */
+const FIELDS_GAP = 5;
 /** Space round each rule, and between the fields. */
 const RULE_GAP = 4;
 const FIELD_GAP = 4;
@@ -250,17 +283,24 @@ const AURA_HOLD = 0.6;
 type Rect = { x: number; y: number; w: number; h: number };
 /** `page`: the tab page the square is on (bag squares are always shown). */
 /** `box` is the square drawn; `zone` the area that takes a dropped item (a gear slot's whole row). */
-type Square = { place: ItemPlace; box: Rectangle; zone: Rectangle; icon: Sprite; aura: Sprite; mark: Graphics; hover: Graphics; page: Container | null };
+/** A weapon coated in poison shows the poison's own picture this big (a share of the cell) in the cell's top right corner. */
+const COAT_BADGE_SHARE = 0.42;
+
+/** The seconds a coat of poison has left, in the cell's bottom left corner, in the poison's green. */
+const COAT_TIME_COLOR = 0x9be36a;
+
+type Square = {
+  place: ItemPlace; box: Rectangle; zone: Rectangle; icon: Sprite; aura: Sprite; mark: Graphics; hover: Graphics; page: Container | null;
+  /** Its well and rim, and which kind of cell it is (a bag cell takes the ornate look's rim). */
+  frame: Graphics; look: 'slot' | 'bag';
+  /** The poison a weapon there is coated in, in its corner (systems/Potions.ts), and the seconds it has left under it. */
+  coat: Sprite;
+  coatTime: PixelLabel;
+  /** The seconds shown (-1: to be shown afresh). */
+  coatSeconds: number;
+};
 
 /** A filter over the bag: the kinds of item it shows (null: everything, empty squares too). */
-type BagFilter = { label: string; types: readonly ItemType[] | null };
-const BAG_FILTERS: readonly BagFilter[] = [
-  { label: text('inventory.filter.all'), types: null },
-  { label: text('inventory.filter.weapons'), types: ['weapon'] },
-  { label: text('inventory.filter.armour'), types: ['helmet', 'armor', 'boots'] },
-  { label: text('inventory.filter.shields'), types: ['shield'] },
-  { label: text('inventory.filter.other'), types: ['ring', 'medal', 'consumable'] },
-];
 
 /** What the "Equip" menu calls the hands, when a weapon may go in either. */
 const HAND_CHOICES: Partial<Record<EquipSlot, string>> = {
@@ -277,15 +317,15 @@ function copyPlace(place: ItemPlace): ItemPlace {
 function placeKey(place: ItemPlace): string {
   return 'bag' in place ? `bag:${place.bag}` : `slot:${place.slot}`;
 }
-/** A read-only field of the character sheet: what it shows, and its tooltip. */
-type FieldDef = { caption: string; accent: number; value: (sheet: CharacterSheet) => string; topic: (sheet: CharacterSheet) => TipTopic };
-type Field = { field: SheetField; def: FieldDef };
+/** A read-only field of the character sheet: what it shows, its tooltip, and whether it stands on a shield (the Armor Class). */
+type FieldDef = { caption: string; accent: number; value: (sheet: CharacterSheet) => string; topic: (sheet: CharacterSheet) => TipTopic; shield?: true };
+type Field = { field: SheetValue; def: FieldDef };
 
-/** Under the stats, side by side: Armor Class, hit points (left of the most) and the weapon's damage roll. */
+/** Under the stats, side by side: the weapon's damage roll, the Armor Class on its shield in the middle, and hit points (left of the most). */
 const FIELDS: readonly FieldDef[] = [
-  { caption: text('sheet.ac.short'), accent: THEME.armorClass, value: (s) => String(s.armorClass.total), topic: armorClassTopic },
+  { caption: text('sheet.dmg.short'), accent: THEME.damage, value: (s) => damageFigure(s.attack), topic: damageTopic },
+  { caption: text('sheet.ac.short'), accent: THEME.armorClass, value: (s) => String(s.armorClass.total), topic: armorClassTopic, shield: true },
   { caption: text('sheet.hp.short'), accent: THEME.hitPoints, value: (s) => text('sheet.hp.value', { current: s.hitPoints.current, max: s.hitPoints.max }), topic: hitPointsTopic },
-  { caption: text('sheet.dmg.short'), accent: THEME.damage, value: (s) => formatDamage(s.attack.damage, s.attack.extra, true), topic: damageTopic },
 ];
 /** A tab: what stands out of the panels and slides (its frame, glow and title), its page, and where it stands open. */
 /**
@@ -294,7 +334,7 @@ const FIELDS: readonly FieldDef[] = [
  */
 type Tab = {
   stand: Container; frame: Sprite; glow: Sprite; flare: Sprite; label: PixelLabel; page: Container; hovered: boolean; rect: Rect;
-  lift: number; openedAt: number;
+  lift: number; openedAt: number; hit: Container;
 };
 
 
@@ -687,8 +727,11 @@ export class InventoryOverlay {
   /** An item's right-click menu (send it to another player). */
   private readonly itemMenu = new PopupMenu();
   private readonly gold = new PixelLabel('', { color: 0xffcc00, align: 'right', shadow: true });
-  /** The plate the gold and weight stand on, sized to them. */
+  /** The plate the gold and weight stand on, sized to them (the ornate look's is a picture), and their pictures. */
   private readonly purse = new Graphics();
+  private readonly purseArt = new Sprite();
+  private readonly coin = new Sprite();
+  private readonly weightIcon = new Sprite(glyphTexture('weight'));
   /** The search over the bag (made once the canvas it types into is known), and what it holds. */
   private search: TextBox | null = null;
   private query = '';
@@ -709,11 +752,26 @@ export class InventoryOverlay {
   /** The last press, to spot a double-click. */
   private lastPress: { place: ItemPlace; at: number } | null = null;
   private dragging: ItemPlace | null = null;
+  /** How the bag's panel is drawn now, and the ornate frame laid over the classic art's leather. */
+  private look: InventoryLook = 'classic';
+  private readonly ornatePanel = new Sprite();
+  private readonly ornateGear = new Sprite();
+  /** Each hand's to-hit and damage beside its square (the Character tab). */
+  /** The item whose tooltip is up and where it was asked for, so a coat of poison counting down shows in it as it goes. */
+  private tipAt: { place: ItemPlace; x: number; y: number; coated: boolean } | null = null;
   private readonly stopListening: () => void;
   /** What the screen shows, so it is redrawn only when the player's things change. */
   private shown: { inventory: unknown; equipped: unknown; contents: number; gold: number; hp: number; maxHp: number; progress: string } | null = null;
   /** The title: the hero's name. */
   private readonly title = new PixelLabel('', { color: THEME.title, scale: 2, shadow: true });
+  /** A fallen companion's backpack, shown in place of the character pages while it is open (systems/BackpackSystem.ts). */
+  private lootPage: LootPage | null = null;
+  private lootShown = false;
+  /** The last press on the backpack (which item, when), for a double click; and whether Space was down last update. */
+  private lootPress: { index: number; at: number } | null = null;
+  private spaceHeld = false;
+  /** The hero's level, class and how far to the next level, beside their name. */
+  private readonly levelBadge = new LevelBadge();
   private readonly weight = new PixelLabel('', { color: THEME.buttonText, align: 'right', shadow: true });
 
   /** Over the whole inventory while a spell waits for its quick-bar square (clicks pass through: another spell may be picked). */
@@ -743,6 +801,7 @@ export class InventoryOverlay {
     // An overlay: while it is up, the pointer is the inventory's wherever it is (no swings, no picking things up).
     claimPointer(this, visible);
     if (visible) sound.playLocal('dialog');
+    if (visible) this.applyLook(settings.inventoryLook);
     if (this.search) this.search.visible = visible;
     if (!visible) {
       this.search?.element.blur();
@@ -790,6 +849,8 @@ export class InventoryOverlay {
     // Alt held or let go: the tooltip up shows its whole story, or its short one again; an action's goes with Alt.
     this.infoTip.refresh();
     if (!isAltHeld()) this.releaseActions();
+    this.updateCoats(player);
+    this.updateLoot();
     const inventory = player.inventory ?? [];
     const equipped = player.equipped ?? {};
     const contents = contentsMark(inventory, equipped);
@@ -805,6 +866,8 @@ export class InventoryOverlay {
   }
 
   destroy(): void {
+    setItemDragged(false);
+    this.lootPage?.destroy();
     this.stopListening();
     this.search?.destroy();
     claimPointer(this, false);
@@ -820,10 +883,11 @@ export class InventoryOverlay {
     const art = new Sprite(new Texture({ source: whole.source, frame: new Rectangle(whole.frame.x, whole.frame.y + PANEL_TOP, whole.frame.width, whole.frame.height - PANEL_TOP) }));
     art.scale.set(K);
     art.y = PANEL_TOP * K;
-    this.root.addChild(art);
+    this.root.addChild(art, this.buildOrnatePanel(this.ornatePanel, BAG_ART, true), this.buildOrnatePanel(this.ornateGear, GEAR_ART, false));
     const title = this.title;
     title.position.set(TITLE.x * K, TITLE.y);
-    this.root.addChild(title, this.purse, this.gold, this.weight);
+    this.weightIcon.tint = THEME.muted;
+    this.root.addChild(title, this.levelBadge.view, this.purse, this.purseArt, this.coin, this.weightIcon, this.gold, this.weight);
     this.buildBag(designRect(BAG_AREA));
     const gearPage = new Container();
     const skillsPage = new Container();
@@ -835,12 +899,31 @@ export class InventoryOverlay {
     this.quickBarPage = new QuickBarPage(designRect(GEAR_AREA));
     barPage.addChild(this.quickBarPage.view);
     [gearPage, skillsPage, barPage].forEach((page, i) => this.addTab(designRect(TABS[i]), TAB_TITLES[i], page));
+    const gear = designRect(GEAR_AREA);
+    this.lootPage = new LootPage(new Rectangle(gear.x + PAD, gear.y + PAD, gear.w - 2 * PAD, gear.h - 2 * PAD));
+    this.lootPage.onTakeAll = () => this.takeAll();
+    this.root.addChild(this.lootPage.view);
     this.showTab(CHARACTER_TAB, true);
     this.ghost.anchor.set(0.5);
     this.ghost.alpha = GHOST_ALPHA;
     this.ghost.visible = false;
     this.top.addChild(this.ghost, this.tooltip.view, this.compareTip.view, this.infoTip.view, this.actionTip.view, this.itemMenu.view);
     this.container.addChild(this.top);
+  }
+
+  /**
+   * An ornate frame over a panel's art, covering the classic art exactly (shown in the ornate look): the bag's with its crest
+   * on top; the gear panel's without (the tabs stand over its top).
+   */
+  private buildOrnatePanel(panel: Sprite, at: typeof BAG_ART, crest: boolean): Sprite {
+    const left = Math.floor(at.left * K);
+    const top = Math.floor(at.top * K);
+    const w = Math.ceil(at.right * K) - left;
+    const h = Math.ceil(at.bottom * K) - top;
+    panel.texture = ornatePanelTexture(w, h, crest);
+    panel.position.set(left, top - (crest ? ORNATE_CREST_RISE : 0));
+    panel.visible = false;
+    return panel;
   }
 
   /**
@@ -873,7 +956,7 @@ export class InventoryOverlay {
     hit.eventMode = 'static';
     hit.cursor = 'pointer';
     hit.hitArea = new Rectangle(tab.x, tab.y, tab.w, tab.h);
-    const entry: Tab = { stand, frame, glow, flare, label, page, hovered: false, rect: tab, lift: 0, openedAt: -Infinity };
+    const entry: Tab = { stand, frame, glow, flare, label, page, hovered: false, rect: tab, lift: 0, openedAt: -Infinity, hit };
     const index = this.tabs.length;
     hit.on('pointerover', () => this.hoverTab(entry, true));
     hit.on('pointerout', () => this.hoverTab(entry, false));
@@ -1055,6 +1138,7 @@ export class InventoryOverlay {
     this.search = new TextBox(canvas, box, { ariaLabel: text('inventory.search'), placeholder: text('inventory.search'), maxLength: MAX_QUERY });
     this.search.element.addEventListener('input', () => this.setQuery(this.search?.value ?? ''));
     this.search.visible = this.container.visible;
+    this.styleSearch();
     // The count of what was found sits inside the box's right end, over it.
     this.found.position.set(box.x + box.w - FOUND_PAD, box.y + Math.round((box.h - GLYPH_H) / 2));
     // Under the tooltips and menus, which open over it.
@@ -1144,12 +1228,12 @@ export class InventoryOverlay {
     EQUIP_SLOTS.forEach((slot, i) => {
       const y = area.y + PAD + i * rowH;
       const zone = new Rectangle(area.x, y, dividerX - area.x, rowH);
-      this.addSquare({ slot }, Math.round(squareX), Math.round(y + (rowH - size) / 2), size, page, zone);
-      labels[i].position.set(Math.round(labelX), Math.round(y + (rowH - 8) / 2));
+      const squareY = Math.round(y + (rowH - size) / 2);
+      this.addSquare({ slot }, Math.round(squareX), squareY, size, page, zone);
+      labels[i].position.set(Math.round(labelX), Math.round(y + (rowH - GLYPH_H) / 2));
       page.addChild(labels[i]);
     });
-    page.addChild(new Graphics()
-      .rect(dividerX, area.y + PAD, 1, area.h - 2 * PAD).fill({ color: SQUARE_EDGE, alpha: SQUARE_EDGE_ALPHA }));
+    page.addChild(drawOrnateDivider(new Graphics(), dividerX, Math.round(area.y + PAD), Math.round(area.y + area.h - PAD)));
     const statsX = Math.round(dividerX + COLUMN_GAP);
     const right = Math.round(area.x + area.w - PAD);
     // Room kept at the column's right for its scrollbar.
@@ -1200,14 +1284,20 @@ export class InventoryOverlay {
 
   /** Under the abilities: the sheet's fields side by side, the rest of the sheet, then the proficiencies, ruled apart. */
   private buildSheet(x: number, y: number, w: number, page: Container): void {
-    const top = this.addRule(x, y, w, page);
-    const fieldW = Math.floor((w - FIELD_GAP * (FIELDS.length - 1)) / FIELDS.length);
-    FIELDS.forEach((def, i) => {
-      const field = new SheetField(def.caption, Math.round(x + i * (fieldW + FIELD_GAP)), top, fieldW, FIELD_H, def.accent);
+    // No rule between the abilities and the fields: they read as one block.
+    const top = Math.round(y + FIELDS_GAP);
+    const shields = FIELDS.filter((def) => def.shield).length;
+    const fieldW = Math.floor((w - shields * SHIELD_W - FIELD_GAP * (FIELDS.length - 1)) / (FIELDS.length - shields));
+    let fx = x;
+    for (const def of FIELDS) {
+      const field = def.shield
+        ? new ShieldField(def.caption, Math.round(fx), top, SHIELD_W, SHIELD_H, def.accent)
+        : new SheetField(def.caption, Math.round(fx), top + Math.round((SHIELD_H - FIELD_H) / 2), fieldW, FIELD_H, def.accent);
+      fx += (def.shield ? SHIELD_W : fieldW) + FIELD_GAP;
       this.fields.push({ field, def });
       page.addChild(field.view);
-    });
-    const infoTop = this.addRule(x, top + FIELD_H, w, page);
+    }
+    const infoTop = this.addRule(x, top + SHIELD_H, w, page);
     this.info = new SheetInfoPanel(x, infoTop, w, this.abilities?.columnCentres() ?? []);
     page.addChild(this.info.view);
     const below = this.addRule(x, infoTop + this.info.height, w, page);
@@ -1215,10 +1305,10 @@ export class InventoryOverlay {
     page.addChild(this.proficiencies.view);
   }
 
-  /** A thin rule across the column just under `y`; returns where what follows it starts. */
+  /** A thin gilt rule across the column just under `y`; returns where what follows it starts. */
   private addRule(x: number, y: number, w: number, page: Container): number {
     const ruleY = Math.round(y + RULE_GAP);
-    page.addChild(new Graphics().rect(Math.round(x), ruleY, Math.round(w), 1).fill({ color: SQUARE_EDGE, alpha: SQUARE_EDGE_ALPHA }));
+    page.addChild(drawOrnateRule(new Graphics(), Math.round(x), ruleY, Math.round(w)));
     return ruleY + 1 + RULE_GAP;
   }
 
@@ -1233,9 +1323,7 @@ export class InventoryOverlay {
    * edge (a bag cell's darker, its edge fainter), and the icon of what is in it.
    */
   private addSquare(place: ItemPlace, x: number, y: number, size: number, page: Container | null = null, zone?: Rectangle, look: 'slot' | 'bag' = 'slot', height = size): Square {
-    const bag = look === 'bag';
-    const frame = new Graphics().rect(x, y, size, height).fill({ color: bag ? BAG_CELL_FILL : SQUARE_FILL, alpha: bag ? BAG_CELL_FILL_ALPHA : SQUARE_FILL_ALPHA })
-      .stroke({ color: SQUARE_EDGE, alpha: bag ? BAG_CELL_EDGE_ALPHA : SQUARE_EDGE_ALPHA, width: 1, alignment: 1 });
+    const frame = new Graphics();
     const icon = new Sprite();
     icon.anchor.set(0.5);
     icon.position.set(x + size / 2, y + height / 2);
@@ -1252,11 +1340,52 @@ export class InventoryOverlay {
     const hover = new Graphics().rect(x, y, size, height).fill({ color: 0xffffff, alpha: HOVER_FILL_ALPHA })
       .stroke({ color: 0xffffff, width: 1, alignment: 1 });
     hover.visible = false;
-    (page ?? this.root).addChild(frame, aura, icon, mark, hover);
+    const coat = new Sprite();
+    coat.anchor.set(1, 0);
+    coat.position.set(x + size - 1, y + 1);
+    coat.visible = false;
+    const coatTime = new PixelLabel('', { color: COAT_TIME_COLOR, outline: true });
+    coatTime.position.set(x + 2, y + height - GLYPH_H - 1);
+    (page ?? this.root).addChild(frame, aura, icon, coat, coatTime, mark, hover);
     const box = new Rectangle(x, y, size, height);
-    const square: Square = { place, box, zone: zone ?? box, icon, aura, mark, hover, page };
+    const square: Square = { place, box, zone: zone ?? box, icon, aura, mark, hover, page, coat, coatTime, coatSeconds: -1, frame, look };
+    this.drawCell(square);
     this.squares.push(square);
     return square;
+  }
+
+  /** A cell's well and rim: a bag cell in the ornate look a black well in a bevelled rim, else the classic lighter well. */
+  private drawCell(square: Square): void {
+    const { x, y, width, height } = square.box;
+    const g = square.frame.clear();
+    const bag = square.look === 'bag';
+    // The ornate look: the bag's cells bevelled wells, the gear slots wells with one even 1 px rim.
+    if (this.look === 'ornate') {
+      if (bag) drawOrnateCell(g, x, y, width, height);
+      else drawOrnateWell(g, x, y, width, height);
+      return;
+    }
+    g.rect(x, y, width, height).fill({ color: bag ? BAG_CELL_FILL : SQUARE_FILL, alpha: bag ? BAG_CELL_FILL_ALPHA : SQUARE_FILL_ALPHA })
+      .stroke({ color: SQUARE_EDGE, alpha: bag ? BAG_CELL_EDGE_ALPHA : SQUARE_EDGE_ALPHA, width: 1, alignment: 1 });
+  }
+
+  /**
+   * Draws the bag's panel in a look (the settings' choice, looked at each time the inventory opens): the ornate pixel-art
+   * frame over the classic leather, its cells and the purse's plate to match; or the classic art as it is.
+   */
+  private applyLook(look: InventoryLook): void {
+    if (look === this.look) return;
+    this.look = look;
+    this.ornatePanel.visible = this.ornateGear.visible = look === 'ornate';
+    for (const square of this.squares) this.drawCell(square);
+    this.drawPurse();
+    this.styleSearch();
+  }
+
+  /** The search box drawn to match the bag's panel. */
+  private styleSearch(): void {
+    if (this.look === 'ornate') this.search?.restyle(ORNATE_INPUT.face, ORNATE_INPUT.rim);
+    else this.search?.restyle(THEME.input, THEME.inputBorder);
   }
 
   /**
@@ -1288,11 +1417,42 @@ export class InventoryOverlay {
     sprite.scale.set(Math.min(room / Math.max(1, sprite.texture.width), room / Math.max(1, sprite.texture.height)));
   }
 
+  /**
+   * A weapon coated in poison: the poison's picture in the cell's top right corner and the seconds it has left in its bottom
+   * left, counting down; dry, both go. Asked every update, it draws only what changed.
+   */
+  private showCoat(square: Square, item: InventoryItem | undefined): void {
+    const seconds = coatSecondsLeft(item);
+    const was = square.coatSeconds;
+    if (seconds === was) return;
+    square.coatSeconds = seconds;
+    // A coat put on or dried off changes the damage the sheet tells: drawn again.
+    if (was >= 0 && (was > 0) !== (seconds > 0)) this.shown = null;
+    const kind = seconds > 0 ? item?.coating?.kind : undefined;
+    square.coat.visible = !!kind;
+    square.coatTime.text = kind ? text('inventory.coat_time', { seconds }) : '';
+    if (!kind) return;
+    square.coat.texture = lazyTexture(throwableIconKey(kind));
+    const room = Math.min(square.box.width, square.box.height) * COAT_BADGE_SHARE;
+    square.coat.scale.set(room / Math.max(1, square.coat.texture.width, square.coat.texture.height));
+  }
+
+  /** Every update: the coats of poison count down on the cells, and the tooltip of a coated weapon under the pointer with them. */
+  private updateCoats(player: Player): void {
+    for (const square of this.squares) this.showCoat(square, this.itemIn(player, square.place));
+    const tip = this.tipAt;
+    if (!tip || !this.tooltip.visible || this.comparing) return;
+    const item = this.itemIn(player, tip.place);
+    if (item && (item.coating || tip.coated)) this.showItem(player, tip.place, item, tip.x, tip.y);
+  }
+
   private refresh(player: Player): void {
     this.layoutBag(player);
     for (const square of this.squares) {
       const item = this.itemIn(player, square.place);
       this.showIcon(square.icon, item, Math.min(square.box.width, square.box.height));
+      square.coatSeconds = -1;
+      this.showCoat(square, item);
       square.mark.visible = !!item && this.marked.has(placeKey(square.place));
     }
     const sheet = characterSheet(player);
@@ -1302,6 +1462,8 @@ export class InventoryOverlay {
       square.aura.visible = !!item && !this.trained(item);
     }
     this.title.text = player.playerName || heroName(sheet.heroClass.id);
+    this.levelBadge.set(sheet);
+    this.levelBadge.place(this.title.x, this.title.y, this.title.textWidth, this.title.textHeight);
     this.abilities?.set(sheet);
     for (const { field, def } of this.fields) field.set(def.value(sheet));
     this.info?.set(sheet);
@@ -1309,30 +1471,48 @@ export class InventoryOverlay {
     // The column's height may have changed: kept scrolled within it.
     this.scrollSheet(0);
     this.spells?.set(player);
-    this.gold.text = text('inventory.gold', { amount: player.playerStats.gold });
+    this.gold.text = String(player.playerStats.gold);
     const kg = carriedWeight(player);
-    this.weight.text = text('inventory.weight', { carried: kg.toFixed(1), max: MAX_CARRY_KG });
-    this.weight.fill = kg > MAX_CARRY_KG * HEAVY_SHARE ? 0xffa060 : THEME.buttonText;
+    const capacity = carryCapacity(player);
+    this.weight.text = text('inventory.weight', { carried: kg.toFixed(1), max: capacity.toFixed(0) });
+    this.weight.fill = kg > capacity * HEAVY_SHARE ? 0xffa060 : THEME.buttonText;
     this.drawPurse();
   }
 
   /**
-   * The plate the gold and weight stand on: the bag frame's iron, standing on the frame's top right corner and open at
-   * its foot, so it reads as part of the bag, sized to the longer line.
+   * The plate the gold and weight stand on, sized to the longer line with its picture before it: in the classic look the
+   * bag frame's iron, standing on the frame's top right corner and open at its foot, so it reads as part of the bag; in the
+   * ornate look a small plate of the frame's carved wood standing on its top right corner.
    */
   private drawPurse(): void {
-    const right = Math.round(BAG_FRAME.right * K);
-    const bottom = Math.round(PANEL_TOP * K) + 1;
-    const w = Math.ceil(Math.max(this.gold.textWidth, this.weight.textWidth)) + 2 * PURSE_PAD;
+    const ornate = this.look === 'ornate';
+    const h = ornate ? ORNATE_PURSE_H : PURSE_H;
+    const pad = ornate ? ORNATE_PLATE_INSET : PURSE_PAD;
+    const right = ornate ? Math.ceil(BAG_ART.right * K) : Math.round(BAG_FRAME.right * K);
+    // The ornate plate's outline lies on the frame's own; the iron one runs a pixel into the frame.
+    const bottom = ornate ? Math.floor(BAG_ART.top * K) + 1 : Math.round(PANEL_TOP * K) + 1;
+    const w = Math.ceil(Math.max(this.gold.textWidth, this.weight.textWidth)) + PURSE_ICON_W + PURSE_ICON_GAP + 2 * pad;
     const x = right - w;
-    const y = bottom - PURSE_H;
-    this.purse.clear()
-      .rect(x - 1, y - 1, w + 2, PURSE_H + 1).fill({ color: IRON_OUTLINE })
-      .rect(x, y, w, PURSE_H).fill({ color: IRON })
+    const y = bottom - h;
+    const textY = y + (ornate ? ORNATE_PURSE_TEXT_TOP : PURSE_TEXT_TOP);
+    this.gold.position.set(right - pad, textY);
+    this.weight.position.set(right - pad, textY + WEIGHT_ROW);
+    // The coin's sheet is art loaded before any level; looked up here, it is there by the time the bag is drawn.
+    this.coin.texture = frameTexture(PURSE_COIN.sheet, PURSE_COIN.frame, 0);
+    this.coin.position.set(x + pad, textY);
+    this.weightIcon.position.set(x + pad, textY + WEIGHT_ROW - 1);
+    this.purse.clear();
+    this.purseArt.visible = ornate;
+    if (ornate) {
+      this.purseArt.texture = ornatePlateTexture(w, h);
+      this.purseArt.position.set(x, y);
+      return;
+    }
+    this.purse
+      .rect(x - 1, y - 1, w + 2, h + 1).fill({ color: IRON_OUTLINE })
+      .rect(x, y, w, h).fill({ color: IRON })
       .rect(x, y, w, 1).fill({ color: IRON_EDGE })
-      .rect(x, y, 1, PURSE_H - 1).fill({ color: IRON_EDGE });
-    this.gold.position.set(right - PURSE_PAD, y + 3);
-    this.weight.position.set(right - PURSE_PAD, y + 3 + WEIGHT_ROW);
+      .rect(x, y, 1, h - 1).fill({ color: IRON_EDGE });
   }
 
   // ── Dragging ────────────────────────────────────────────────────────────────
@@ -1343,7 +1523,8 @@ export class InventoryOverlay {
     this.root.on('pointerdown', (e) => this.startDrag(e));
     this.root.on('globalpointermove', (e) => this.moveDrag(e));
     this.root.on('pointerup', (e) => this.drop(e));
-    this.root.on('pointerupoutside', () => this.endDrag());
+    // Let go outside the inventory: on a quick-bar square, or nowhere.
+    this.root.on('pointerupoutside', (e) => this.drop(e));
     this.root.on('wheel', (e) => this.wheel(e));
   }
 
@@ -1351,6 +1532,11 @@ export class InventoryOverlay {
   private wheel(e: FederatedWheelEvent): void {
     const p = this.root.toLocal(e.global);
     const bag = designRect(BAG_AREA);
+    const gear = designRect(GEAR_AREA);
+    if (this.lootShown && p.x >= gear.x && p.x <= gear.x + gear.w && p.y >= gear.y && p.y <= gear.y + gear.h) {
+      this.lootPage?.grid.scroll(Math.sign(e.deltaY));
+      return;
+    }
     if (p.x >= bag.x && p.x <= bag.x + bag.w && p.y >= bag.y && p.y <= bag.y + bag.h) {
       this.scrollBag(Math.sign(e.deltaY));
       return;
@@ -1361,6 +1547,74 @@ export class InventoryOverlay {
     }
     if (this.activeTab !== SKILLS_TAB) return;
     this.spells?.scroll(e.deltaY);
+  }
+
+  // ── A fallen companion's backpack ───────────────────────────────────────────
+
+  /** The backpack open beside the bag (in place of the character pages), or the pages again once it shuts. */
+  private updateLoot(): void {
+    const page = this.lootPage;
+    const bag = activeBackpack();
+    if (!page) return;
+    const shown = !!bag;
+    if (shown !== this.lootShown) this.showLoot(shown);
+    if (!bag) return;
+    page.set(bag, this.look);
+    this.takeAllOnSpace();
+  }
+
+  private showLoot(shown: boolean): void {
+    this.lootShown = shown;
+    if (this.lootPage) this.lootPage.view.visible = shown;
+    this.tabs.forEach((tab, i) => {
+      tab.stand.visible = tab.hit.visible = !shown;
+      tab.page.visible = !shown && i === this.activeTab;
+    });
+    this.infoTip.hide();
+    this.hideItemTips();
+    // Space held as the backpack opens (an attack, put away) takes nothing until it is pressed again.
+    this.spaceHeld = isKeyDown('Space');
+  }
+
+  /** Space takes everything (not while the search is being typed in). */
+  private takeAllOnSpace(): void {
+    const space = isKeyDown('Space');
+    const typing = !!this.search && document.activeElement === this.search.element;
+    if (space && !this.spaceHeld && !typing) this.takeAll();
+    this.spaceHeld = space;
+  }
+
+  private takeAll(): void {
+    const player = localPlayer();
+    if (player && activeBackpack()) requestTake(player, TAKE_ALL);
+  }
+
+  /** The backpack's item under a point, if the backpack is open. */
+  private lootUnder(x: number, y: number): { item: InventoryItem; index: number } | null {
+    const bag = activeBackpack();
+    return this.lootShown && bag && this.lootPage ? this.lootPage.itemAt(bag, x, y) : null;
+  }
+
+  /**
+   * A press on an item of the backpack: a right click offers Take, Ctrl and a click or a double click take it. Returns whether
+   * the press was the backpack's.
+   */
+  private pressLoot(player: Player, e: FederatedPointerEvent, x: number, y: number): boolean {
+    const loot = this.lootUnder(x, y);
+    if (!loot) return false;
+    const take = (): void => requestTake(player, loot.index);
+    if (e.button === RIGHT_BUTTON) {
+      this.hideItemTips();
+      this.itemMenu.show([{ label: text('loot.take'), action: take }], x, y, { w: DESIGN_W, h: DESIGN_H });
+      return true;
+    }
+    const native = e.nativeEvent;
+    const now = 'timeStamp' in native ? native.timeStamp : performance.now();
+    const last = this.lootPress;
+    const double = !!last && last.index === loot.index && now - last.at <= DOUBLE_CLICK_MS;
+    this.lootPress = double ? null : { index: loot.index, at: now };
+    if (double || e.ctrlKey || e.metaKey) take();
+    return true;
   }
 
   /** The square under the pointer; `forDrop` also counts a gear slot's whole row. */
@@ -1389,18 +1643,14 @@ export class InventoryOverlay {
     const equip = 'bag' in place ? this.equipRow(player, place, item) : null;
     if (equip) rows.push(equip);
     if ('slot' in place && freeSquare(player.inventory ?? []) >= 0) rows.push({ label: text('inventory.menu.take_off'), action: () => this.quickMove(player, place) });
-    // A potion of healing is drunk; anything is thrown, aimed in the world with the inventory put away.
-    if (isThrowableId(item.kind) && THROWABLES[item.kind].heal) rows.push({ label: text('inventory.menu.drink'), action: () => requestDrink(player, place) });
+    rows.push(...this.useRows(player, place, item));
+    // Anything is thrown, aimed in the world with the inventory put away.
     rows.push({ label: text('inventory.menu.throw'), action: () => this.aimThrow(place) });
     rows.push(
       { label: text('inventory.menu.drop'), action: () => requestDrop(player, place) },
       { label: text('inventory.menu.compare'), action: null, submenu: this.compareRows(player, item, p.x, p.y) },
+      this.sendRow(player, text('inventory.menu.send'), (other) => requestGive(player, place, seatOf(other))),
     );
-    for (const other of q.players) {
-      if (other === player) continue;
-      const name = other.playerName ?? '';
-      rows.push({ label: text('inventory.menu.send_to', { name }), action: () => requestGive(player, place, seatOf(other)) });
-    }
     this.hideItemTips();
     this.itemMenu.show(rows, p.x, p.y, { w: DESIGN_W, h: DESIGN_H });
   }
@@ -1430,12 +1680,10 @@ export class InventoryOverlay {
   private openMarkedMenu(player: Player, x: number, y: number): void {
     const places = [...this.marked.values()];
     const count = places.length;
-    const rows: MenuRow[] = [{ label: text('inventory.menu.drop_marked', { count }), action: () => this.forMarked(places, (place) => requestDrop(player, place)) }];
-    for (const other of q.players) {
-      if (other === player) continue;
-      const label = text('inventory.menu.send_marked_to', { count, name: other.playerName ?? '' });
-      rows.push({ label, action: () => this.forMarked(places, (place) => requestGive(player, place, seatOf(other))) });
-    }
+    const rows: MenuRow[] = [
+      { label: text('inventory.menu.drop_marked', { count }), action: () => this.forMarked(places, (place) => requestDrop(player, place)) },
+      this.sendRow(player, text('inventory.menu.send'), (other) => this.forMarked(places, (place) => requestGive(player, place, seatOf(other)))),
+    ];
     this.hideItemTips();
     this.itemMenu.show(rows, x, y, { w: DESIGN_W, h: DESIGN_H });
   }
@@ -1484,6 +1732,59 @@ export class InventoryOverlay {
   private aimThrow(place: ItemPlace): void {
     readyThrow(place);
     closeInventory();
+  }
+
+  /**
+   * "Send", with a submenu of the other players to send to (into the first free square of their bag); greyed out when the hero
+   * plays alone.
+   */
+  private sendRow(player: Player, label: string, send: (other: Player) => void): MenuRow {
+    const submenu: MenuRow[] = [];
+    for (const other of q.players) if (other !== player) submenu.push({ label: other.playerName ?? '', action: () => send(other) });
+    return submenu.length ? { label, action: null, submenu } : { label, action: null };
+  }
+
+  /**
+   * What a flask, potion or scroll offers besides Throw: "Use" (a potion drunk; a flask held ready to throw, the inventory put
+   * away; a scroll read — aimed first, the inventory put away, when its spell is aimed), "Coat weapon"
+   * for a poison (a submenu of the hero's weapons, worn and in the bag), and "Put on quick bar" (anywhere, not only in a safe room).
+   */
+  private useRows(player: Player, place: ItemPlace, item: InventoryItem): MenuRow[] {
+    const rows: MenuRow[] = [];
+    const flask = item.type === 'consumable' && isThrowableId(item.kind) ? item.kind : null;
+    if (flask) rows.push({ label: text('inventory.menu.use'), action: () => (drinkable(flask) ? requestDrink(player, place) : this.aimThrow(place)) });
+    if (item.type === 'scroll' && isScrollSpell(item.kind)) {
+      const spell = item.kind;
+      rows.push({ label: text('inventory.menu.use'), action: () => this.readScroll(player, place, spell) });
+    }
+    if (flask && coats(flask)) rows.push(this.coatRow(player, place));
+    const binding = bindingOfItem(item);
+    if (binding) rows.push({ label: text('inventory.menu.quick_bar'), action: () => beginBinding({ spell: binding, level: 0 }) });
+    return rows;
+  }
+
+  /** "Use" on a scroll: its spell is cast at once if it needs no aim, else held ready to cast where the next click on the world says. */
+  private readScroll(player: Player, place: ItemPlace, spell: SpellId): void {
+    if (!spellNeedsAim(SPELLS[spell])) {
+      requestRead(player, place);
+      return;
+    }
+    readyThrow(place, 'read');
+    closeInventory();
+  }
+
+  /** "Coat weapon": a submenu of the hero's weapons, worn first, then those in the bag; greyed out with none. */
+  private coatRow(player: Player, from: ItemPlace): MenuRow {
+    const label = text('inventory.menu.coat');
+    const submenu: MenuRow[] = [];
+    for (const slot of EQUIP_SLOTS) {
+      const weapon = player.equipped?.[slot];
+      if (weapon?.type === 'weapon') submenu.push({ label: text('inventory.menu.compare_worn', { name: weapon.name }), action: () => requestCoat(player, from, { slot }) });
+    }
+    (player.inventory ?? []).forEach((weapon, bag) => {
+      if (weapon?.type === 'weapon') submenu.push({ label: weapon.name, action: () => requestCoat(player, from, { bag }) });
+    });
+    return submenu.length ? { label, action: null, submenu } : { label: text('inventory.menu.coat_none'), action: null };
   }
 
   /** "Compare": every other item of the same kind the hero has (weapon with weapon, armour with armour), worn ones marked. */
@@ -1573,6 +1874,7 @@ export class InventoryOverlay {
     this.itemMenu.hide();
     this.endCompare();
     const p = this.root.toLocal(e.global);
+    if (player && this.pressLoot(player, e, p.x, p.y)) return;
     if (this.bagScrollbar?.grips(p.x, p.y)) {
       this.bagScrollbar.hold(true);
       this.scrollBagTo(p.y);
@@ -1605,6 +1907,7 @@ export class InventoryOverlay {
       return;
     }
     this.dragging = place;
+    setItemDragged(true);
     this.showIcon(this.ghost, this.itemIn(player, square.place));
     square.icon.alpha = 0.3;
     this.moveDrag(e);
@@ -1634,9 +1937,12 @@ export class InventoryOverlay {
     if (this.comparing) return;
     if (this.activeTab === SKILLS_TAB) this.spells?.hover(p.x, p.y);
     const item = player && square && !this.dragging && !this.itemMenu.open ? this.itemIn(player, square.place) : undefined;
-    // The square under the pointer is edged; while an item is dragged, the square it would land in.
+    // The square under the pointer is edged; while an item is dragged, the square it would land in (a quick-bar square too).
     this.highlight(this.dragging ? this.squareAt(e, true) : item ? square : undefined, !!this.dragging);
-    if (player && square && item) this.showItem(player, square.place, item, p.x, p.y);
+    if (this.dragging) hintQuickSquare(this.barSlotFor(player, this.dragging, e));
+    const loot = !this.dragging && !this.itemMenu.open ? this.lootUnder(p.x, p.y) : null;
+    if (loot) this.tooltip.show(loot.item, p.x, p.y, { w: DESIGN_W, h: DESIGN_H }, this.tipContext(loot.item));
+    else if (player && square && item) this.showItem(player, square.place, item, p.x, p.y);
     else this.hideItemTips();
     this.updateInfoTip(p.x, p.y);
   }
@@ -1646,6 +1952,7 @@ export class InventoryOverlay {
    * armour, headwear) is shown beside the worn one, arrows saying where it is better or worse.
    */
   private showItem(player: Player, place: ItemPlace, item: InventoryItem, x: number, y: number): void {
+    this.tipAt = { place: copyPlace(place), x, y, coated: !!item.coating };
     const worn = 'bag' in place ? wornCounterpart(player.equipped ?? {}, item) : undefined;
     if (!worn) {
       this.compareTip.hide();
@@ -1656,6 +1963,7 @@ export class InventoryOverlay {
   }
 
   private hideItemTips(): void {
+    this.tipAt = null;
     this.tooltip.hide();
     this.compareTip.hide();
     this.actionTip.hide();
@@ -1744,14 +2052,16 @@ export class InventoryOverlay {
       this.infoTip.showAt(level.topic, level.clear, bounds, 'clear');
       return;
     }
-    const topic = this.dragging ? null : skills ? this.spells?.topicAt(x, y) ?? null : this.pageTopicAt(x, y);
+    const badge = this.sheet && !this.dragging && this.levelBadge.hit.contains(x, y) ? experienceTopic(this.sheet) : null;
+    const topic = badge ?? (this.dragging ? null : skills ? this.spells?.topicAt(x, y) ?? null : this.pageTopicAt(x, y));
     if (topic) this.infoTip.show(topic, x, y, bounds);
     else this.infoTip.hide();
   }
 
   /** What the open page (the character sheet, or the quick bar's) tells at a point, if anything. */
   private pageTopicAt(x: number, y: number): TipTopic | null {
-    return this.activeTab === QUICK_BAR_TAB ? this.quickBarPage?.topicAt(x, y) ?? null : this.topicAt(x, y);
+    if (this.activeTab === QUICK_BAR_TAB) return this.quickBarPage?.topicAt(x, y) ?? null;
+    return this.topicAt(x, y);
   }
 
   /** The tooltip topic under a point of the character sheet's column (scrolled as it is), if any. */
@@ -1782,13 +2092,41 @@ export class InventoryOverlay {
     return slot ? { slot } : null;
   }
 
+  /**
+   * The quick-bar slot a dragged item would be bound to where the pointer is: a flask, potion or scroll over a square of the
+   * bar (-1: none, or the item cannot go on the bar).
+   */
+  private barSlotFor(player: Player | undefined, from: ItemPlace, e: FederatedPointerEvent): number {
+    const item = player ? this.itemIn(player, from) : undefined;
+    return item && bindingOfItem(item) ? quickSquareAt(e.global.x, e.global.y) : -1;
+  }
+
+  /** A flask, potion or scroll let go over a quick-bar square is bound there (anywhere, not only in a safe room). */
+  private dropOnBar(player: Player, from: ItemPlace, e: FederatedPointerEvent): boolean {
+    const slot = this.barSlotFor(player, from, e);
+    const item = this.itemIn(player, from);
+    const binding = item ? bindingOfItem(item) : null;
+    if (slot < 0 || !binding) return false;
+    requestBind(player, slot, binding, 0);
+    return true;
+  }
+
+  /** A poison let go on a weapon coats it (as the menu's "Coat weapon" does) instead of trading places with it. */
+  private coatByDrop(player: Player, from: ItemPlace, target: ItemPlace): boolean {
+    const poison = this.itemIn(player, from);
+    const weapon = this.itemIn(player, target);
+    if (!poison || weapon?.type !== 'weapon' || poison.type !== 'consumable' || !isThrowableId(poison.kind) || !coats(poison.kind)) return false;
+    requestCoat(player, from, copyPlace(target));
+    return true;
+  }
+
   private drop(e: FederatedPointerEvent): void {
     const player = localPlayer();
     const from = this.dragging;
     this.endDrag();
-    if (!player || !from) return;
+    if (!player || !from || this.dropOnBar(player, from, e)) return;
     const target = this.dropTarget(e, player, from);
-    if (!target || samePlace(from, target)) return;
+    if (!target || samePlace(from, target) || this.coatByDrop(player, from, target)) return;
     const next = moveWorn(player, from, target);
     if (!next) return;
     requestLoadout(player, next);
@@ -1797,9 +2135,11 @@ export class InventoryOverlay {
 
   private endDrag(): void {
     this.highlight(undefined, false);
+    hintQuickSquare(-1);
     this.bagScrollbar?.hold(false);
     this.sheetScrollbar?.hold(false);
     this.dragging = null;
+    setItemDragged(false);
     this.ghost.visible = false;
     for (const square of this.squares) square.icon.alpha = 1;
     this.shown = null;

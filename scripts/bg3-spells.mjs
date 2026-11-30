@@ -55,7 +55,12 @@ const HIDDEN = new Set([
   'friends', 'light', 'mage_hand', 'minor_illusion', 'bursting_sinew',
   'disguise_self', 'jump', 'expeditious_retreat', 'feather_fall', 'find_familiar',
   'arcane_lock', 'darkvision', 'detect_thoughts', 'enlarge_reduce', 'knock', 'phantasmal_force',
+  'blink', 'feign_death', 'fly', 'gaseous_form', 'glyph_of_warding', 'remove_curse',
 ]);
+/** Spells whose text the game tells more simply than the wiki: that text, the wiki's kept beside it as `originalText`. */
+const SIMPLER = {
+  animate_dead: 'Raise a fallen foe as your undead servant: it follows you and fights for you.',
+};
 /** Spells the game holds by concentration though the wiki's table does not say so (one held at a time, as every other). */
 const CONCENTRATION = new Set(['dancing_lights', 'true_strike']);
 /** The wiki's table gives some spells only their numbers: their description as Baldur's Gate tells it. */
@@ -119,7 +124,8 @@ for (const row of rows(await page())) {
   spells[id] = {
     name: NAMES[row.name] ?? row.name, level: row.level, school: row.school, concentration: row.concentration || CONCENTRATION.has(id),
     classes: classes.map((c) => c.toLowerCase()), knight: learners.includes('Eldritch Knight'), subclasses,
-    book: [BOOK[id], id].find((key) => key && key in book) ?? null, text: TEXTS[id] ?? row.text, img,
+    book: [BOOK[id], id].find((key) => key && key in book) ?? null, text: SIMPLER[id] ?? TEXTS[id] ?? row.text,
+    ...(SIMPLER[id] ? { originalText: TEXTS[id] ?? row.text } : {}), img,
     ...(HIDDEN.has(id) ? { hidden: true } : {}),
   };
 }

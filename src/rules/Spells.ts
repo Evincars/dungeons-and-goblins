@@ -31,7 +31,7 @@ export const SPELL_IDS = [
   'dancing_lights', 'true_strike', 'grease', 'sleep', 'longstrider', 'protection_from_evil_and_good', 'fog_cloud',
   'charm_person', 'tashas_hideous_laughter', 'blindness', 'hold_person', 'crown_of_madness', 'ray_of_enfeeblement', 'blur',
   'mirror_image', 'shadow_blade', 'see_invisibility', 'magic_weapon', 'invisibility', 'darkness', 'flaming_sphere', 'gust_of_wind',
-  'misty_step', 'web',
+  'misty_step', 'web', 'haste', 'protection_from_energy', 'slow', 'bestow_curse', 'counterspell', 'animate_dead',
 ] as const;
 export type SpellId = (typeof SPELL_IDS)[number];
 
@@ -49,9 +49,11 @@ export function isSpellId(value: unknown): value is SpellId {
  * systems/FogCloud.ts; Darkness, darker). hex: a foe the caster picks saves or is held in a condition (Charm Person, Tasha's
  * Hideous Laughter, Blindness/Deafness, Hold Person, Crown of Madness, systems/SpellHolds.ts). gust: a line of wind from the
  * caster that pushes whoever it catches (Gust of Wind, systems/GustOfWind.ts). teleport: the caster steps through mist to where
- * they aim (Misty Step, systems/MistyStep.ts).
+ * they aim (Misty Step, systems/MistyStep.ts). raise: a fallen foe under the crosshair rises as the caster's undead (Animate Dead,
+ * systems/SummonSystem.ts). counter: never cast by hand — ready on the quick bar, it stops a spell a foe casts near the hero
+ * (Counterspell, systems/Counterspell.ts).
  */
-export const SPELL_KINDS = ['bolt', 'missiles', 'burst', 'heal', 'buff', 'zone', 'water', 'lights', 'surface', 'sleep', 'ally', 'fog', 'hex', 'gust', 'teleport'] as const;
+export const SPELL_KINDS = ['bolt', 'missiles', 'burst', 'heal', 'buff', 'zone', 'water', 'lights', 'surface', 'sleep', 'ally', 'fog', 'hex', 'gust', 'teleport', 'raise', 'counter'] as const;
 export type SpellKind = (typeof SPELL_KINDS)[number];
 
 /**
@@ -63,7 +65,7 @@ export type SpellKind = (typeof SPELL_KINDS)[number];
  */
 export const BUFF_IDS = [
   'blade_ward', 'shield', 'mage_armor', 'false_life', 'stoneskin', 'true_strike', 'longstrider', 'protection_from_evil_and_good',
-  'blur', 'mirror_image', 'shadow_blade', 'see_invisibility', 'magic_weapon', 'invisibility',
+  'blur', 'mirror_image', 'shadow_blade', 'see_invisibility', 'magic_weapon', 'invisibility', 'haste', 'protection_from_energy',
 ] as const;
 export type BuffId = (typeof BUFF_IDS)[number];
 const isBuff = (v: unknown): v is BuffId => BUFF_IDS.some((b) => b === v);
@@ -123,6 +125,16 @@ export type SpellDef = {
   rolls: boolean;
   push: number;
   surface: SpellSurface;
+  /**
+   * A bolt's own pace (px a tick; 0: every bolt's, SPELL_STATS.boltSpeed), flying as far as any other; and whether it flies
+   * over what stands on the floor (statues, gates, columns), stopped only by walls (Chromatic Orb).
+   */
+  speed: number;
+  overObstacles: boolean;
+  /** What the spell does in the game, in a sentence or two (its tooltip's text; the tabletop rules under Alt). */
+  text: string;
+  /** The most foes a hex with an area takes (Slow: six), all within `radius` of the point aimed at (0: the one aimed at). */
+  most: number;
   effect: { shape: EffectShape; colour: EffectColour; scale: number };
 };
 
@@ -175,6 +187,10 @@ function readSpell(id: SpellId, raw: unknown): SpellDef {
     rolls: raw.rolls === true,
     push: feetToPx(num(raw.push, 0)),
     surface: isSpellSurface(raw.surface) ? raw.surface : 'grease',
+    speed: num(raw.speed, 0),
+    overObstacles: raw.overObstacles === true,
+    text: typeof raw.text === 'string' ? raw.text : '',
+    most: raw.kind === 'hex' ? num(raw.count, 0) : 0,
     effect: { shape: isShape(effect[0]) ? effect[0] : 'star_burst', colour: isColour(effect[1]) ? effect[1] : 'white', scale: num(raw.effectScale, 1) },
   };
 }
@@ -262,4 +278,10 @@ export const SPELLS = {
   gust_of_wind: readSpell('gust_of_wind', spells.gust_of_wind),
   misty_step: readSpell('misty_step', spells.misty_step),
   web: readSpell('web', spells.web),
+  haste: readSpell('haste', spells.haste),
+  protection_from_energy: readSpell('protection_from_energy', spells.protection_from_energy),
+  slow: readSpell('slow', spells.slow),
+  bestow_curse: readSpell('bestow_curse', spells.bestow_curse),
+  counterspell: readSpell('counterspell', spells.counterspell),
+  animate_dead: readSpell('animate_dead', spells.animate_dead),
 } as const satisfies Record<SpellId, SpellDef>;

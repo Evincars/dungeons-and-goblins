@@ -17,6 +17,9 @@ import { ambience } from '../audio/AmbiencePlayer';
 const COL_X = LAYOUT_LEFT + 136;
 const COL_W = 240;
 const ROW_H = 38;
+/** The checkboxes stand closer together than the other rows, so the page keeps clear of the Back button. */
+const CHECK_ROW_H = 28;
+const CHECK_TO_SLIDER = 4;
 const FIRST_ROW = 86;
 const TITLE_Y = 40;
 
@@ -55,7 +58,29 @@ export class SettingsScene implements Scene {
       if (change) reportRejection(change, 'Fullscreen change refused', 'settings');
     };
     this.container.addChild(fullscreen);
-    y += ROW_H;
+    y += CHECK_ROW_H;
+
+    // The inventory's ornate pixel-art frame, or its classic leather and cloth.
+    const ornate = new PixelCheckbox(text('settings.ornate_inventory'), settings.inventoryLook === 'ornate');
+    ornate.x = COL_X;
+    ornate.y = y;
+    ornate.onToggle = (on) => {
+      settings.inventoryLook = on ? 'ornate' : 'classic';
+      saveSettings();
+    };
+    this.container.addChild(ornate);
+    y += CHECK_ROW_H;
+
+    // The quick bar in the same ornate frame, or its squares bare.
+    const barFrame = new PixelCheckbox(text('settings.quick_bar_frame'), settings.quickBarFrame);
+    barFrame.x = COL_X;
+    barFrame.y = y;
+    barFrame.onToggle = (on) => {
+      settings.quickBarFrame = on;
+      saveSettings();
+    };
+    this.container.addChild(barFrame);
+    y += CHECK_ROW_H + CHECK_TO_SLIDER;
 
     const volume = new PixelSlider(text('settings.sound'), settings.sfxVolume, COL_W);
     volume.x = COL_X;

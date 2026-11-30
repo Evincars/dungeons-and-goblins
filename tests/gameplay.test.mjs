@@ -773,7 +773,7 @@ test('an opened chest pays its coins and hands its weapon or armour straight to 
   assert.equal(LOOT_KINDS[gem.loot.kind].sheet, 'pickup_gem_ruby_12', 'an exact 200 is a ruby');
 });
 
-test('a kill pays 3d20 gold, shared by the whole party, and nobody carries more than 115 kg', () => {
+test('a kill pays 3d20 gold, shared by the whole party, and nobody carries more than 115 % of what their STR lets them', async () => {
   assert.equal(killReward(), 57, 'the loaded dice roll 19 on each d20');
   useDieRoller(() => 1);
   assert.equal(killReward(), 3, 'and at the least 3');
@@ -792,13 +792,16 @@ test('a kill pays 3d20 gold, shared by the whole party, and nobody carries more 
   assert.equal(world.entities.filter((e) => e.loot).length, 0, 'no coins on the floor');
   assert.equal(killer.playerStats.exp, other.playerStats.exp, 'the experience is shared by everyone');
   world.clear();
+  const { carryCapacity } = await load('rules/CharacterSheet');
   const player = playerAt(2, 2);
   player.inventory = [];
-  assert.equal(addToBag(player, { type: 'armor', name: 'Anvil', value: 1, weight: 90 }), true);
-  assert.equal(addToBag(player, { type: 'armor', name: 'Ingot', value: 1, weight: 20 }), true, 'up to 115 kg is a strain, not a stop');
-  assert.equal(PlayerActions.receiveItem(player, { type: 'armor', name: 'Second anvil', value: 1, weight: 10 }), false, 'over 115 kg');
+  player.equipped = {};
+  const capacity = carryCapacity(player);
+  assert.equal(addToBag(player, { type: 'armor', name: 'Anvil', value: 1, weight: capacity * 0.9 }), true);
+  assert.equal(addToBag(player, { type: 'armor', name: 'Ingot', value: 1, weight: capacity * 0.2 }), true, 'up to 115 % is a strain, not a stop');
+  assert.equal(PlayerActions.receiveItem(player, { type: 'armor', name: 'Second anvil', value: 1, weight: capacity * 0.1 }), false, 'over 115 %');
   assert.ok(player.rollLog.some((l) => l.text === "You're overloaded"));
-  assert.equal(carriedWeight(player), 110);
+  assert.ok(Math.abs(carriedWeight(player) - capacity * 1.1) < 1e-9);
 });
 
 test('solid props block only the strip at their foot, so characters walk behind tall ones and up to urns', () => {
@@ -893,15 +896,18 @@ test('weapons and armour come from their JSON tables alone: D&D stats, the table
   assert.equal(ARMOR_BASES.includes('robe') && ARMOR_BASES.includes('shield') && ARMOR_BASES.includes('tower_shield'), true);
 });
 
-test('a new run starts with two flasks of Alchemist\'s Fire and one of each weapon, shield and armour the hero is trained in, light enough not to slow them', async () => {
+test('a new run starts with two flasks of Alchemist\'s Fire, a poison, three healing potions, three scrolls and one of each weapon, shield and armour the hero is trained in, light enough not to slow them', async () => {
   const { itemTrained, heroClass } = await load('rules/Classes');
-  const { MAX_CARRY_KG, LOAD_EASY } = await load('rules/Encumbrance');
+  const { LOAD_EASY } = await load('rules/Encumbrance');
+  const { carryCapacity } = await load('rules/CharacterSheet');
   const wizard = playerAt(2, 2, 'wizard');
   giveStartingKit(wizard);
   const flasks = wizard.inventory.filter((i) => i.type === 'consumable');
-  assert.deepEqual(flasks.map((i) => i.kind), ['alchemists_fire', 'alchemists_fire'], 'two flasks of Alchemist\'s Fire');
+  assert.deepEqual(flasks.map((i) => i.kind), ['alchemists_fire', 'alchemists_fire', 'basic_poison', 'potion_of_healing', 'potion_of_greater_healing', 'potion_of_superior_healing'], 'two flasks of Alchemist\'s Fire, a poison and the three lesser healing potions');
   assert.equal(wizard.inventory[0].kind, 'alchemists_fire', 'at the top of the bag');
-  wizard.inventory = wizard.inventory.filter((i) => i.type !== 'consumable');
+  const scrolls = wizard.inventory.filter((i) => i.type === 'scroll');
+  assert.deepEqual(scrolls.map((i) => i.kind), ['magic_missile', 'cure_wounds', 'burning_hands'], 'three scrolls of spells the game casts');
+  wizard.inventory = wizard.inventory.filter((i) => i.type !== 'consumable' && i.type !== 'scroll');
   const bases = new Set(wizard.inventory.map((i) => i.base));
   for (const base of ['dagger', 'quarterstaff', 'light_crossbow', 'robe']) assert.ok(bases.has(base), `a wizard has a ${base}`);
   for (const base of ['longsword', 'plate', 'shield']) assert.ok(!bases.has(base), `but no ${base}`);
@@ -910,7 +916,7 @@ test('a new run starts with two flasks of Alchemist\'s Fire and one of each weap
   const fighter = playerAt(2, 2, 'fighter');
   giveStartingKit(fighter);
   const kg = fighter.inventory.reduce((sum, i) => sum + (i.weight ?? 0), 0);
-  assert.ok(kg <= MAX_CARRY_KG * LOAD_EASY, `a fighter's kit is not a burden: ${kg} kg`);
+  assert.ok(kg <= carryCapacity(fighter) * LOAD_EASY, `a fighter's kit is not a burden: ${kg} kg`);
   assert.ok(fighter.inventory.some((i) => i.base === 'longsword'), 'martial arms');
   const sword = fighter.inventory.find((i) => i.base === 'longsword');
   assert.notEqual(sword, HAND_WEAPONS.find((w) => w.base === 'longsword'), 'copies, not the catalogue entries');
@@ -918,11 +924,12 @@ test('a new run starts with two flasks of Alchemist\'s Fire and one of each weap
 
 test('a load past 80 % of what a hero carries slows them, to a walk at all of it; then they cannot sprint', async () => {
   const { loadPace, fullyLaden, loadKg } = await load('rules/Encumbrance');
-  assert.equal(loadPace(50), 1);
-  assert.equal(loadPace(80), 1, 'free up to 80 %');
-  assert.ok(loadPace(90) < 1 && loadPace(90) > loadPace(100), 'slower and slower');
-  assert.equal(loadPace(100), loadPace(115), 'a walk at the whole load and past it');
-  assert.ok(fullyLaden(100) && !fullyLaden(99));
+  assert.equal(loadPace(50, 100), 1);
+  assert.equal(loadPace(80, 100), 1, 'free up to 80 %');
+  assert.ok(loadPace(90, 100) < 1 && loadPace(90, 100) > loadPace(100, 100), 'slower and slower');
+  assert.equal(loadPace(100, 100), loadPace(115, 100), 'a walk at the whole load and past it');
+  assert.ok(fullyLaden(100, 100) && !fullyLaden(99, 100));
+  assert.ok(loadPace(60, 54) < 1 && loadPace(60, 120) === 1, 'the same load is a burden to the weak, not to the strong');
   assert.equal(loadKg([{ weight: 2 }, null, { weight: 3 }], { armor: { weight: 10 } }), 15);
   const hero = playerAt(2, 2);
   hero.inventory = [];
@@ -931,7 +938,8 @@ test('a load past 80 % of what a hero carries slows them, to a walk at all of it
   updateMovement(arena(10, 10));
   const free = hero.velocity.x;
   hero.velocity.x = 0;
-  hero.inventory = [{ type: 'armor', name: 'Lead', value: 1, weight: 100 }];
+  const { carryCapacity } = await load('rules/CharacterSheet');
+  hero.inventory = [{ type: 'armor', name: 'Lead', value: 1, weight: carryCapacity(hero) }];
   updateMovement(arena(10, 10));
   assert.ok(hero.velocity.x < free * 0.6, `laden: ${hero.velocity.x} vs ${free}`);
   hero.playerInput.right = false;
@@ -1202,7 +1210,7 @@ test('the six stats are Strength to Charisma, each with a short name, a full nam
     assert.ok(text(`stat.${stat}.name`).toLowerCase() === stat);
     assert.ok(text(`stat.${stat}.description`).length > 10);
   }
-  assert.equal(text('inventory.gold', { amount: 7 }), 'Gold: 7', 'placeholders are filled in');
+  assert.equal(text('inventory.weight', { carried: '8.8', max: 61 }), '8.8 / 61 kg', 'placeholders are filled in');
 });
 
 test('dice: notation, ranges, criticals, advantage and attack rolls', async () => {
@@ -3040,7 +3048,7 @@ test('a spell tooltip reads at a glance as in Baldur\'s Gate: kind, damage in la
   const sickness = Spellbook.CATALOG.ray_of_sickness;
   const base = spellTopic(sickness, 1, 3);
   const upgraded = spellTopic(sickness, 2, 3);
-  assert.ok(base.body.startsWith('A ray of sickening greenish energy') && base.body.endsWith('...'), 'the start of the text, cut short');
+  assert.equal(base.body, SPELLS.ray_of_sickness.text, 'what it does in the game, said simply');
   assert.ok(base.body.length <= 110);
   assert.equal(base.subtitle, 'Level 1 Necromancy spell');
   assert.equal(base.headline.text, '2-16 Damage', '2d8 poison');
@@ -3297,7 +3305,7 @@ const { playerUsing } = await load('systems/TargetSystem');
 const { run } = await load('game/Run');
 const Fallen = await load('game/Fallen');
 
-test('in co-op a hero who dies stays down where they fell, their gear and gold left there; the run ends when all are down', () => {
+test('in co-op a hero who dies stays down where they fell, their gear and gold left in a backpack there for the others; the run ends when all are down', () => {
   run.over = false;
   const level = arena(14, 8);
   const ana = seated(3, 3, 'host', 'Ana');
@@ -3310,20 +3318,27 @@ test('in co-op a hero who dies stays down where they fell, their gear and gold l
   assert.equal(ana.inventory.length, 0);
   assert.deepEqual(ana.equipped, {});
   assert.equal(ana.playerStats.gold, 0);
-  assert.equal(world.entities.filter((e) => e.item).length, 2, 'the sword and the armour lie on the floor');
-  for (const item of world.entities.filter((e) => e.item)) {
-    const off = { x: (item.position.x - ana.position.x) / 30, y: (item.position.y - ana.position.y) / 14 };
-    assert.ok(off.x ** 2 + off.y ** 2 >= 1, 'round the body, never on it: the fallen hero stays in sight');
-  }
-  const purse = () => world.entities.filter((e) => e.loot && !e.removed).reduce((sum, e) => sum + e.loot.value, 0);
-  assert.equal(purse(), 40, 'every coin of the purse spilt');
+  assert.equal(world.entities.filter((e) => e.item).length, 0, 'nothing scattered on the floor');
+  const pack = world.entities.find((e) => e.backpack);
+  assert.ok(pack, 'a backpack lies where Ana fell');
+  assert.equal(pack.backpack.owner, 'Ana');
+  assert.deepEqual(pack.backpack.items.map((i) => i.name).sort(), [WEAPONS[0].name, ARMORS[0].name].sort(), 'the sword and the armour in it');
+  assert.equal(pack.backpack.gold, 40, 'and her purse');
   for (let t = 0; t < 2000; t++) {
     updateRespawns(1);
     updateLoot(level);
   }
   assert.equal(ana.health.current, 0, 'nobody gets up again');
   assert.equal(ana.respawnTicks, 0, 'the death has played out');
-  assert.equal(purse(), 40, 'the coins wait for somebody to come for them');
+  assert.ok(!pack.removed, 'the backpack waits for somebody to come for it');
+  bo.position.x = pack.position.x + 10;
+  bo.position.y = pack.position.y;
+  beginPerception();
+  assert.equal(PlayerActions.takeFromBackpack(bo, 0), 1, 'Bo takes one thing');
+  assert.equal(pack.backpack.items.length, 1);
+  assert.equal(PlayerActions.takeFromBackpack(bo, PlayerActions.TAKE_ALL), 1, 'and the rest with Take all');
+  assert.equal(bo.playerStats.gold - 0 >= 40, true, 'the gold with it');
+  assert.ok(pack.removed, 'the empty backpack goes');
   assert.equal(run.over, false, 'Bo is still standing');
   bo.health.current = 0;
   updateDeath(level);
@@ -3362,8 +3377,8 @@ test('in co-op a hero who falls into a pit stays at its bottom; what they carrie
   assert.equal(ana.health.current, 0);
   assert.equal(ana.respawnTicks, 0);
   assert.deepEqual([ana.position.x, ana.position.y], [6 * TILE_WIDTH, 5 * TILE_WIDTH], 'still down in the pit');
-  const sword = world.entities.find((e) => e.item);
-  assert.ok(level.canHold(sword.position.x, sword.position.y), 'on the floor at the edge, not in the pit');
+  const pack = world.entities.find((e) => e.backpack);
+  assert.ok(level.canHold(pack.position.x, pack.position.y), 'the backpack on the floor at the edge, not in the pit');
   const god = seated(2, 6, 'p3', 'Cy');
   god.godMode = true;
   god.position.x = ana.position.x;
@@ -5319,13 +5334,15 @@ test('the DMG tooltip names both weapons: the off hand with its whole blow, or w
   const sheet = characterSheet(hero);
   assert.equal(sheet.offHand, null, 'a longsword is not light');
   assert.equal(sheet.offHandBlocked.base, 'dagger');
-  const lines = damageTopic(sheet).more.detail.map((l) => (typeof l === 'string' ? l : l.text));
-  assert.ok(lines.includes('Main hand:') && lines.includes('Off hand:'));
+  const topic = damageTopic(sheet);
+  const headings = topic.table.filter((row) => row.heading).map((row) => row.label);
+  assert.deepEqual(headings, ['Main hand: longsword', 'Off-hand: dagger'], 'a table for each hand');
+  const lines = topic.detail.map((l) => (typeof l === 'string' ? l : l.text));
   assert.ok(lines.some((l) => l.startsWith('The off hand makes no blow')));
   hero.equipped = { primary: weaponItem('shortsword'), secondary: weaponItem('dagger') };
-  const both = damageTopic(characterSheet(hero)).more.detail.map((l) => (typeof l === 'string' ? l : l.text));
-  assert.ok(both.includes('Off hand:') && !both.some((l) => l.startsWith('The off hand makes no blow')));
-  assert.equal(both.filter((l) => l.startsWith('To hit:')).length, 2, 'each hand with its to-hit');
+  const both = damageTopic(characterSheet(hero));
+  assert.ok(!both.detail.some((l) => (typeof l === 'string' ? l : l.text).startsWith('The off hand makes no blow')));
+  assert.equal(both.table.filter((row) => row.total && row.label === 'To hit').length, 2, 'each hand with its to-hit');
 });
 
 test('what the tables say is what plays: range, loading, reach, both hands, the STR to wear armour, clothes', async () => {
@@ -6892,7 +6909,7 @@ test('a spell cast on oneself shows in particles alone (no halo of library art);
   cleric.casting = { ticks: 0, dirX: 1, dirY: 0, released: false, spell: 'prayer_of_healing', level: 2, targetX: 0, targetY: 0 };
   for (let t = 0; t < 40; t++) updateSpells(arena(10, 8));
   vfxEvents.onPlay = null;
-  assert.ok(sent.filter((e) => e === 'prayer-of-healing').length >= 2, 'healing light round every hero it mends');
+  assert.ok(sent.filter((e) => e === 'heal-pillar').length >= 2, 'a column of healing light round every hero it mends');
   world.clear();
 });
 
@@ -7064,10 +7081,10 @@ test('a hero throws a potion of healing: it flies to the crosshair and heals eve
   assert.equal(hero.inventory.length, 0, 'and is gone');
 });
 
-test('Alchemist\'s Fire splashes 10 feet round, a potion of healing 5; a throw lands no further than the item flies', async () => {
+test('Alchemist\'s Fire splashes 7 feet round, a potion of healing 5; a throw lands no further than the item flies', async () => {
   const { THROWABLES } = await load('rules/Throwables');
   const { feetToPx } = await load('rules/Scale');
-  assert.equal(THROWABLES.alchemists_fire.radius, feetToPx(10));
+  assert.equal(THROWABLES.alchemists_fire.radius, feetToPx(7));
   assert.equal(THROWABLES.potion_of_healing.radius, feetToPx(5));
   const out = { x: 0, y: 0 };
   Throw.landingPoint({ x: 0, y: 0 }, 100, 300, 0, out);
@@ -7810,4 +7827,447 @@ test('in the caverns a cliff ending beside open floor has cave ground under its 
   assert.ok(groundAt(level, 4, 2), 'its end is floored');
   assert.equal(groundAt(level, 2, 2), null, 'a cliff running on is not');
   assert.equal(groundAt(level, 2, 1), null, 'nor the rock behind it');
+});
+
+// ── Potions, elixirs, poisons and scrolls ─────────────────────────────────────────────────────────────────────────────
+
+const Potions = await load('systems/Potions');
+const { quickBinding: quickBindingOf } = await load('rules/Spellbook');
+const { consumable: flaskItem, scroll: scrollItem } = await load('entities/ItemCatalog');
+
+test('a hero carries 15 pounds for every point of STR, in kilograms; an Elixir of Hill Giant Strength lifts it', async () => {
+  const { carryCapacityKg } = await load('rules/Encumbrance');
+  const { carryCapacity, strengthScore, characterSheet } = await load('rules/CharacterSheet');
+  assert.equal(carryCapacityKg(10), 68);
+  assert.equal(carryCapacityKg(8), 54.4);
+  const hero = playerAt(2, 2, 'wizard');
+  hero.equipped = {};
+  const weak = carryCapacity(hero);
+  assert.equal(weak, carryCapacityKg(strengthScore(hero)));
+  hero.attackCooldown = 0;
+  hero.inventory = [flaskItem('elixir_of_hill_giant_strength')];
+  assert.ok(PlayerActions.drinkPotion(hero, { bag: 0 }));
+  assert.equal(strengthScore(hero), 21);
+  assert.equal(characterSheet(hero).scores.strength, 21, 'the sheet shows it');
+  assert.equal(carryCapacity(hero), carryCapacityKg(21));
+  assert.ok(carryCapacity(hero) > weak);
+});
+
+test('a potion of healing shows its healing in blue over the head, with crosses rising; a flask cannot be drunk', () => {
+  const hero = playerAt(2, 2);
+  hero.health.current = 1;
+  hero.attackCooldown = 0;
+  hero.inventory = [flaskItem('potion_of_healing'), flaskItem('alchemists_fire')];
+  assert.ok(PlayerActions.drinkPotion(hero, { bag: 0 }));
+  assert.ok(hero.rollLog.some((line) => line.tone === 'potion' && line.text === '+10 HP'), 'the number in the potion\'s blue');
+  assert.ok(world.entities.some((e) => e.visual?.sheet === 'fx_heal_plus'), 'blue crosses rise off them');
+  hero.attackCooldown = 0;
+  assert.equal(PlayerActions.drinkPotion(hero, { bag: 1 }), false, 'Alchemist\'s Fire is not drunk');
+  assert.equal(hero.inventory[1].kind, 'alchemists_fire');
+});
+
+test('a Potion of Speed hastes: twice the speed and +2 AC; Barkskin keeps AC at 16; an elixir of resistance halves its kind; one elixir at a time', async () => {
+  const { characterSheet } = await load('rules/CharacterSheet');
+  const { damageTaken } = await load('rules/Resistances');
+  const hero = playerAt(2, 2, 'wizard');
+  hero.equipped = {};
+  const ac = characterSheet(hero).armorClass.total;
+  const drink = (id) => {
+    hero.attackCooldown = 0;
+    hero.inventory = [flaskItem(id)];
+    assert.ok(PlayerActions.drinkPotion(hero, { bag: 0 }), id);
+  };
+  drink('potion_of_speed');
+  assert.equal(hero.potion.haste, THROWABLES.potion_of_speed.effectTicks);
+  assert.equal(characterSheet(hero).armorClass.total, ac + 2);
+  hero.playerInput.right = true;
+  updateMovement(arena(10, 10));
+  const hasted = hero.velocity.x;
+  hero.velocity.x = 0;
+  hero.potion.haste = 0;
+  updateMovement(arena(10, 10));
+  assert.ok(Math.abs(hasted - 2 * hero.velocity.x) < 1e-6, 'twice as fast');
+  hero.playerInput.right = false;
+  drink('elixir_of_barkskin');
+  assert.equal(characterSheet(hero).armorClass.total, Math.max(16, ac));
+  drink('elixir_of_fire_resistance');
+  assert.equal(hero.potion.elixir, 'elixir_of_fire_resistance', 'the new elixir takes the last one\'s place');
+  assert.equal(characterSheet(hero).armorClass.total, ac, 'Barkskin is gone');
+  assert.equal(damageTaken(hero, 10, 'fire'), 5);
+  assert.equal(damageTaken(hero, 10, 'cold'), 10);
+  assert.equal(damageTaken(hero, 10, undefined), 10, 'damage of no named kind is not resisted');
+  Lasting.endUntilRest(hero);
+  assert.equal(hero.potion, undefined, 'a long rest ends it');
+});
+
+test('a thrown potion does to every hero it wets what drinking it does; holy water harms only undead', () => {
+  const level = arena(16, 8);
+  const hero = playerAt(3, 4);
+  const friend = playerAt(10, 4);
+  const goblin = mobAt(level, 'goblin_grunt', 10, 5);
+  beginPerception();
+  Throw.land('elixir_of_heroism', friend.position.x, friend.position.y, world.id(hero));
+  assert.equal(friend.tempHealth, 10, 'Heroism\'s temporary hit points');
+  assert.equal(goblin.tempHealth, undefined, 'a foe is not made a hero');
+  useDieRoller(SURE_FAIL);
+  const before = goblin.health.current;
+  Throw.land('holy_water', goblin.position.x, goblin.position.y, world.id(hero));
+  assert.equal(goblin.health.current, before, 'holy water does not hurt a goblin');
+  const skeleton = mobAt(level, 'skeleton', 4, 2);
+  beginPerception();
+  const bones = skeleton.health.current;
+  Throw.land('holy_water', skeleton.position.x, skeleton.position.y, world.id(hero));
+  assert.ok(skeleton.health.current < bones, 'but it burns the undead');
+});
+
+test('a poison coats a weapon: every hit deals its 1d4 poison more until the coat dries', async () => {
+  const { characterSheet } = await load('rules/CharacterSheet');
+  const { elementalHit } = await load('systems/WeaponHits');
+  const level = arena(10, 6);
+  const hero = playerAt(2, 2);
+  const sword = structuredClone(HAND_WEAPONS.find((w) => w.base === 'longsword'));
+  hero.equipped = { primary: sword };
+  hero.inventory = [flaskItem('basic_poison')];
+  assert.ok(PlayerActions.coatWeapon(hero, { bag: 0 }, { slot: 'primary' }));
+  assert.equal(hero.inventory.length, 0, 'the poison is used');
+  assert.equal(sword.coating.kind, 'basic_poison');
+  const attack = characterSheet(hero).attack;
+  assert.deepEqual(attack.coated, { dice: THROWABLES.basic_poison.coat, type: 'poison' });
+  const goblin = mobAt(level, 'goblin_grunt', 3, 2);
+  const before = goblin.health.current;
+  elementalHit(goblin, hero, attack, false);
+  assert.equal(before - goblin.health.current, 4, 'the poison\'s 1d4 at its top');
+  sword.coating.ticks = 1;
+  Potions.updatePotions();
+  assert.equal(sword.coating, undefined, 'dried');
+  assert.equal(characterSheet(hero).attack.coated, undefined);
+});
+
+test('a coat of poison dries in the bag as in the hand, and the sheet\'s damage figure counts it while it lasts', async () => {
+  const { characterSheet } = await load('rules/CharacterSheet');
+  const { damageFigure, damageSpan, hitFigure, handTable } = await load('ui/WeaponFigures');
+  arena(10, 6);
+  const hero = playerAt(2, 2);
+  const sword = structuredClone(HAND_WEAPONS.find((w) => w.base === 'longsword'));
+  const spare = structuredClone(HAND_WEAPONS.find((w) => w.base === 'dagger'));
+  hero.equipped = { primary: sword };
+  hero.inventory = [spare];
+  spare.coating = { kind: 'basic_poison', ticks: 61 };
+  assert.equal(Potions.coatSecondsLeft(spare), 2);
+  Potions.updatePotions();
+  assert.equal(spare.coating.ticks, 60, 'a weapon in the bag dries too');
+  assert.equal(Potions.coatSecondsLeft(spare), 1);
+  spare.coating.ticks = 1;
+  Potions.updatePotions();
+  assert.equal(spare.coating, undefined);
+  assert.equal(Potions.coatSecondsLeft(spare), 0);
+  const plain = characterSheet(hero).attack;
+  const bare = damageSpan(plain);
+  assert.equal(hitFigure(plain), `+${plain.attackBonus}`);
+  assert.equal(damageFigure(plain), `${bare.min}-${bare.max}`);
+  const plainRows = handTable(plain, 'Main hand');
+  assert.equal(plainRows.find((row) => row.total && row.label === 'To hit').value, hitFigure(plain), 'the to-hit\'s rows add up to the figure');
+  assert.equal(plainRows[0].label, 'Main hand: Longsword', 'headed by the hand and its weapon');
+  sword.coating = { kind: 'basic_poison', ticks: 600 };
+  const coated = characterSheet(hero).attack;
+  assert.deepEqual(damageSpan(coated), { min: bare.min + 1, max: bare.max + 4 }, 'the poison\'s 1d4 counted in');
+  const table = handTable(coated, 'Main hand');
+  assert.ok(table.some((row) => row.label.startsWith('Basic Poison') && row.value === '1-4'));
+  assert.equal(table.at(-1).value, damageFigure(coated));
+  // Bare hands roll no dice: their own 1 shows on the strike's line, with no "Other" beside it.
+  hero.equipped = {};
+  const unarmed = characterSheet(hero).attack;
+  const rows = handTable(unarmed, 'Main hand');
+  const damageRows = rows.slice(rows.findIndex((row) => row.total && row.label === 'To hit') + 1);
+  assert.equal(damageRows[0].value, '+1', 'an unarmed strike\'s own damage on its line');
+  assert.ok(!rows.some((row) => row.label === 'Other'));
+  assert.equal(rows.at(-1).value, damageFigure(unarmed));
+});
+
+test('the quick bar offers its squares for drops from the inventory, and only the bar that offered them takes them back', async () => {
+  const { hintQuickSquare, quickSquareAt, releaseQuickSquares, useQuickSquares } = await load('game/SpellBinding');
+  const hinted = [];
+  const bar = { slotAt: (x) => (x < 10 ? 3 : -1), hint: (slot) => hinted.push(slot) };
+  const older = { slotAt: () => 7, hint: () => {} };
+  useQuickSquares(older);
+  useQuickSquares(bar);
+  releaseQuickSquares(older);
+  assert.equal(quickSquareAt(5, 0), 3, 'the newer bar still answers');
+  assert.equal(quickSquareAt(50, 0), -1);
+  hintQuickSquare(3);
+  assert.deepEqual(hinted, [3]);
+  releaseQuickSquares(bar);
+  assert.equal(quickSquareAt(5, 0), -1, 'no bar, no square');
+  const { isItemDragged, setItemDragged } = await load('game/SpellBinding');
+  setItemDragged(true);
+  assert.ok(isItemDragged(), 'an item dragged out of the inventory: the bar stands back under it');
+  setItemDragged(false);
+  assert.ok(!isItemDragged());
+});
+
+test('every healing spell raises a column of blue light round the hero it mends, and casts with the healing miracle', async () => {
+  const { SPELL_VFX } = await load('render/SpellVfx');
+  const { SPELL_SOUNDS, SFX } = await load('audio/SoundBank');
+  const { SPELLS } = await load('rules/Spells');
+  const heals = Object.values(SPELLS).filter((def) => def.kind === 'heal').map((def) => def.id);
+  assert.ok(heals.includes('cure_wounds') && heals.includes('healing_word'));
+  for (const id of heals) {
+    assert.equal(SPELL_VFX[id]?.heal, 'heal-pillar', id);
+    assert.equal(SPELL_SOUNDS[id], 'cast_heal', id);
+  }
+  assert.deepEqual(SFX.cast_heal[0].clips.map((clip) => clip.file), ['/audio/sorcery/healing_miracle_cast_01.webm']);
+});
+
+test('potions and scrolls go on the quick bar anywhere; a tap drinks a potion, a hold throws it; a flask is always thrown; the last used empties its square', async () => {
+  const { itemBinding } = await load('rules/Throwables');
+  const { scrollBinding } = await load('rules/Scrolls');
+  const level = arena(16, 8);
+  const hero = playerAt(3, 4);
+  hero.inSafeRoom = false;
+  hero.inventory = [flaskItem('potion_of_healing'), flaskItem('potion_of_healing'), flaskItem('alchemists_fire')];
+  assert.ok(PlayerActions.bindSpell(hero, 0, itemBinding('potion_of_healing'), 0), 'a potion is bound outside a safe room');
+  assert.ok(PlayerActions.bindSpell(hero, 1, itemBinding('alchemists_fire'), 0));
+  assert.ok(PlayerActions.bindSpell(hero, 2, scrollBinding('magic_missile'), 0), 'a scroll too');
+  assert.equal(PlayerActions.bindSpell(hero, 3, 'fire_bolt', 0), false, 'a spell still needs a safe room');
+  hero.health.current = 1;
+  hero.attackCooldown = 0;
+  assert.equal(PlayerActions.useBarItem(hero, 'potion_of_healing', true, centre(8), centre(4)), 'ok');
+  assert.equal(hero.health.current, 11, 'tapped: drunk');
+  assert.equal(world.entities.some((e) => e.thrown), false);
+  hero.attackCooldown = 0;
+  assert.equal(PlayerActions.useBarItem(hero, 'potion_of_healing', false, centre(8), centre(4)), 'ok');
+  assert.equal(world.entities.find((e) => e.thrown)?.thrown.item, 'potion_of_healing', 'held and let go: thrown');
+  assert.equal(quickBindingOf(hero, 0), null, 'the last one used: its square is empty');
+  assert.equal(quickBindingOf(hero, 2)?.spell, scrollBinding('magic_missile'), 'a scroll not in the bag stays bound');
+  hero.attackCooldown = 0;
+  assert.equal(PlayerActions.useBarItem(hero, 'alchemists_fire', true, centre(8), centre(4)), 'ok');
+  assert.equal(world.entities.filter((e) => e.thrown).length, 2, 'a flask tapped is thrown too');
+  assert.equal(PlayerActions.useBarItem(hero, 'alchemists_fire', true, centre(8), centre(4)), 'none', 'none left');
+  assert.ok(level);
+});
+
+test('anyone reads a scroll once: its spell is cast as the spell is, the scroll is gone and so is its square', async () => {
+  const { scrollBinding } = await load('rules/Scrolls');
+  const { queueScroll } = await load('systems/SpellSystem');
+  const level = arena(14, 6);
+  const fighter = casterAt(2, 2, 'fighter', 0);
+  fighter.inSafeRoom = false;
+  fighter.inventory = [scrollItem('magic_missile')];
+  assert.ok(PlayerActions.bindSpell(fighter, 0, scrollBinding('magic_missile'), 0));
+  const orc = mobAt(level, 'orc', 6, 2);
+  beginPerception();
+  const before = orc.health.current;
+  cast(level, fighter);
+  assert.equal(fighter.inventory.filter(Boolean).length, 0, 'the scroll is gone');
+  assert.ok(orc.health.current < before, 'its darts struck');
+  assert.equal(quickBindingOf(fighter, 0), null, 'its square is empty');
+  fighter.inventory = [scrollItem('fire_bolt')];
+  fighter.castCooldown = 0;
+  queueScroll(fighter, { bag: 0 });
+  updateSpells(level);
+  assert.equal(fighter.casting?.spell, 'fire_bolt', 'read from the inventory: cast on the next tick');
+  assert.equal(fighter.inventory.filter(Boolean).length, 0);
+});
+
+test('fire and grease on the floor ask their save again every round of everyone standing in them; Flaming Sphere strikes every foe in its fire each round', () => {
+  const level = arena(14, 8);
+  const goblin = mobAt(level, 'goblin_grunt', 6, 4);
+  beginPerception();
+  useDieRoller(SURE_HIT);
+  Surfaces.spreadSurface('fire', goblin.position.x, goblin.position.y, 30, -1, 0, 10);
+  const fire = world.entities.find((e) => e.surface?.kind === 'fire');
+  Surfaces.updateSurfaces();
+  useDieRoller(SURE_FAIL);
+  const before = goblin.health.current;
+  fire.surface.pulse = 1;
+  Surfaces.updateSurfaces();
+  assert.ok(goblin.health.current < before, 'a failed save in the fire: burnt');
+  assert.ok(goblin.burning, 'and alight');
+  world.removeComponent(goblin, 'burning');
+  fire.surface.kind = 'grease';
+  fire.surface.pulse = 1;
+  Surfaces.updateSurfaces();
+  assert.ok(goblin.status?.prone > 0, 'a failed save in grease, again a round on: down');
+});
+
+test('the protocol takes potion and scroll bindings, Coat weapon and Read, and a coated weapon; it refuses a forged coat', async () => {
+  const { isInventoryItem } = await load('network/protocol');
+  assert.ok(validCommand({ kind: 'bind_spell', slot: 1, spell: 'item:potion_of_speed', level: 0 }));
+  assert.ok(validCommand({ kind: 'bind_spell', slot: 1, spell: 'scroll:fireball', level: 0 }));
+  assert.equal(validCommand({ kind: 'bind_spell', slot: 1, spell: 'item:rubbish', level: 0 }), false);
+  assert.ok(validCommand({ kind: 'coat', from: { bag: 0 }, weapon: { slot: 'primary' } }));
+  assert.ok(validCommand({ kind: 'read', from: { bag: 2 } }));
+  const sword = { ...HAND_WEAPONS[0], coating: { kind: 'basic_poison', ticks: 100 } };
+  assert.ok(isInventoryItem(sword));
+  assert.equal(isInventoryItem({ ...sword, coating: { kind: 'dragon_venom', ticks: 100 } }), false);
+});
+
+test('Chromatic Orb flies fast and as far as any bolt, over what stands on the floor, and bursts only on a wall', () => {
+  const level = arena(14, 5);
+  assert.equal(SPELLS.chromatic_orb.speed, 8);
+  assert.equal(SPELLS.chromatic_orb.overObstacles, true);
+  level.setTile(6, 2, createTile(TileType.Obstacle));
+  level.blockBoxes.set(level.tileIndex(6, 2), { x0: 0, y0: 0, x1: 32, y1: 32 });
+  assert.equal(level.blocksPoint(centre(6), centre(2)), true, 'the prop stops other bolts');
+  assert.equal(level.blocksWallPoint(centre(6), centre(2)), false, 'but not one that flies over obstacles');
+  assert.equal(level.blocksWallPoint(centre(13), centre(2)), true, 'a wall stops it');
+  const orb = createSpellBolt(centre(2), centre(2), 1, 0, {}, undefined, undefined, { spell: 'chromatic_orb' });
+  assert.equal(orb.velocity.x, 8);
+  assert.equal(orb.projectile.life * 8, Math.round(SPELL_STATS.boltLife * SPELL_STATS.boltSpeed / 8) * 8, 'its life shortened for its pace');
+  for (let t = 0; t < 120 && !orb.removed; t++) updateSpells(level);
+  assert.ok(orb.removed);
+  assert.ok(orb.position.x > 7 * TILE_WIDTH, `it flew past the prop (burst at ${orb.position.x})`);
+  const plain = createSpellBolt(centre(2), centre(2), 1, 0, {}, undefined, undefined, { spell: 'fire_bolt' });
+  for (let t = 0; t < 120 && !plain.removed; t++) updateSpells(level);
+  assert.ok(plain.position.x < 7 * TILE_WIDTH, 'a fire bolt bursts on the prop');
+});
+
+test('Dancing Lights draw no foe that is in the fight already, and one drawn shakes them off as it joins it', () => {
+  const level = arena(20, 10);
+  const wizard = playerAt(3, 5, 'wizard');
+  const fighting = mobAt(level, 'goblin_grunt', 12, 5);
+  const idle = mobAt(level, 'goblin_grunt', 12, 6);
+  beginPerception();
+  fighting.ai.state = 'engage';
+  useDieRoller(SURE_FAIL);
+  Lights.castDancingLights(wizard, SPELLS.dancing_lights, centre(11), centre(5));
+  Lights.updateDancingLights(1);
+  assert.equal(fighting.entranced, undefined, 'a foe fighting the heroes pays the lights no heed');
+  assert.ok(idle.entranced !== undefined, 'one that has not noticed them is drawn');
+  idle.ai.state = 'alert';
+  assert.equal(Lights.followLights(idle), false, 'noticing the heroes, it shakes the lights off');
+  assert.equal(idle.entranced, undefined);
+});
+
+test('Animate Dead\'s undead step apart rather than into one another', () => {
+  const level = arena(14, 8);
+  const necromancer = wizardOf('necromancy', 6);
+  assert.equal(usedFeature(necromancer, 'animate_dead_zombie', 11, level), 'ok');
+  const [a, b] = [...world.with('summon')].filter((u) => !u.removed);
+  a.position.x = b.position.x = necromancer.position.x + 100;
+  a.position.y = b.position.y = necromancer.position.y;
+  for (let t = 0; t < 60; t++) {
+    beginPerception();
+    SummonSystem.updateSummons(level);
+    updateMovement(level);
+  }
+  const apart = Math.hypot(a.position.x - b.position.x, a.position.y - b.position.y);
+  assert.ok(apart >= a.radius.x + b.radius.x, `the two undead stepped apart (${apart.toFixed(1)} px)`);
+});
+
+// ── Third-level spells: Haste, Protection from Energy, Slow, Bestow Curse, Counterspell, Animate Dead ──────────
+
+const Counter = await load('systems/Counterspell');
+const { withDamageType } = await load('rules/DamageChoice');
+const { resists } = await load('rules/Resistances');
+
+test('Haste on a companion: twice the pace and +2 AC while the caster concentrates; Protection from Energy halves the energy bound', async () => {
+  const { characterSheet } = await load('rules/CharacterSheet');
+  const { hasted } = await load('rules/Elixirs');
+  const wizard = playerAt(3, 3, 'wizard');
+  const ally = playerAt(4, 3, 'fighter');
+  const before = characterSheet(ally).armorClass.total;
+  assert.equal(Ally.castOnAlly(wizard, SPELLS.haste, ally.position.x, ally.position.y - 14), true);
+  assert.ok(hasted(ally.potion, ally.buffs), 'hasted');
+  assert.equal(characterSheet(ally).armorClass.total, before + 2, '+2 Armor Class');
+  assert.equal(wizard.concentration.spell, 'haste');
+  Lasting.endConcentration(wizard);
+  assert.ok(!hasted(ally.potion, ally.buffs), 'it ends with the concentration');
+  const ward = withDamageType(SPELLS.protection_from_energy, 'cold');
+  assert.equal(Ally.castOnAlly(wizard, ward, ally.position.x, ally.position.y - 14), true);
+  assert.ok(resists(ally, 'cold'), 'the energy bound is halved');
+  assert.ok(!resists(ally, 'fire'), 'no other');
+});
+
+test('Slow takes up to six foes in its cube: half pace, -2 AC and Dexterity saves, attacks and casts twice as slow; enemies cast it on heroes too', () => {
+  const level = arena(20, 10);
+  const wizard = playerAt(3, 5, 'wizard');
+  const foes = [mobAt(level, 'goblin', 8, 5), mobAt(level, 'goblin', 9, 5), mobAt(level, 'goblin', 8, 6), mobAt(level, 'goblin', 18, 8)];
+  const ac = Strike.armorClassOf(foes[0]);
+  beginPerception();
+  useDieRoller(SURE_FAIL);
+  assert.equal(Holds.castHex(wizard, SPELLS.slow, foes[0].position.x, foes[0].position.y - 14, 'slowed'), true);
+  assert.deepEqual(foes.map((f) => Holds.slowed(f)), [true, true, true, false], 'the three in its cube, not the one far off');
+  assert.equal(Strike.armorClassOf(foes[0]), ac - 2);
+  assert.equal(Holds.slowedPace(foes[0]), 0.5);
+  assert.equal(Holds.slowedPeriod(foes[0]), 2);
+  assert.equal(Holds.foeSaveModifier(foes[0], 'dexterity'), MonstersModule.MONSTERS.goblin.modifiers.dexterity - 2);
+  const hero = playerAt(5, 5, 'fighter');
+  const heroAc = Strike.armorClassOf(hero);
+  assert.equal(Holds.hexHero(foes[3], SPELLS.slow, hero, 30), true, 'an enemy\'s Slow on a hero');
+  assert.equal(Strike.armorClassOf(hero), heroAc - 2, 'the same rules for the hero');
+  assert.equal(Holds.slowedPeriod(hero), 2);
+});
+
+test('Bestow Curse as bound: attacks at disadvantage, the curser\'s hits 1d8 necrotic more, or a lost turn on a failed save', () => {
+  const level = arena(14, 8);
+  const wizard = playerAt(3, 4, 'wizard');
+  const goblin = mobAt(level, 'goblin', 4, 4);
+  beginPerception();
+  useDieRoller(SURE_FAIL);
+  assert.equal(Holds.castHex(wizard, SPELLS.bestow_curse, goblin.position.x, goblin.position.y - 14, 'cursed', 'curse_attacks'), true);
+  assert.ok(Holds.cursedBy(goblin, 'curse_attacks'));
+  const d20s = [];
+  useDieRoller((sides) => { if (sides === 20) d20s.push(sides); return 10; });
+  Strike.strike(wizard, { attackBonus: 0, damage: { count: 1, sides: 4, bonus: 0 }, mode: 'normal' }, goblin);
+  assert.equal(d20s.length, 2, 'its attack rolled twice: disadvantage');
+  Holds.releaseHold(goblin, 'cursed', false);
+  useDieRoller(SURE_FAIL);
+  Holds.castHex(wizard, SPELLS.bestow_curse, goblin.position.x, goblin.position.y - 14, 'cursed', 'curse_damage');
+  useDieRoller((sides) => (sides === 20 ? 19 : 1));
+  const hit = Strike.strike(goblin, { attackBonus: 10, damage: { count: 1, sides: 4, bonus: 0 }, mode: 'normal' }, wizard);
+  assert.equal(hit.damage, 2, 'the blow\'s 1 and the curse\'s 1d8 (1)');
+  Holds.releaseHold(goblin, 'cursed', false);
+  useDieRoller(SURE_FAIL);
+  Holds.castHex(wizard, SPELLS.bestow_curse, goblin.position.x, goblin.position.y - 14, 'cursed', 'curse_turn');
+  for (let t = 0; t < Holds.TURN_TICKS; t++) Holds.updateSpellHolds();
+  assert.ok(Holds.incapacitated(goblin), 'it failed its save and loses its turn');
+  for (let t = 0; t < Holds.TURN_TICKS - 1; t++) Holds.updateSpellHolds();
+  useDieRoller(() => 20);
+  Holds.updateSpellHolds();
+  assert.ok(!Holds.incapacitated(goblin), 'the next round it saved');
+  assert.ok(Holds.heldIn(goblin, 'cursed'), 'and the curse holds on: no save ends it');
+});
+
+test('Counterspell, ready on the quick bar, stops a foe\'s spell near the hero by itself, its icon over their head; recovering, it does nothing', () => {
+  const level = arena(16, 8);
+  const wizard = boundOn(casterAt(3, 4, 'wizard', 0), 4, 'counterspell');
+  const mage = mobAt(level, 'goblin', 8, 4);
+  assert.equal(Counter.counterspelled(mage, SPELLS.fireball), true, 'a 3rd-level spell is stopped');
+  assert.equal(wizard.spellFlash?.spell, 'counterspell', 'its icon over the hero\'s head');
+  assert.equal(wizard.spellbook.recovery[4], SPELLS.counterspell.recoveryTicks, 'and it recovers');
+  assert.equal(Counter.counterspelled(mage, SPELLS.fireball), false, 'recovering, it cannot react');
+  wizard.spellbook.recovery[4] = 0;
+  assert.equal(Counter.counterspelled(mage, SPELLS.fire_bolt), false, 'a cantrip is not worth it');
+  mage.position.x = centre(15) + 600;
+  assert.equal(Counter.counterspelled(mage, SPELLS.fireball), false, 'out of its reach');
+  for (let t = 0; t < Counter.FLASH_TICKS; t++) Counter.updateSpellFlashes();
+  assert.equal(wizard.spellFlash, undefined, 'the icon goes');
+  const caster = boundOn(casterAt(3, 4, 'wizard', 4), 4, 'counterspell');
+  caster.playerStats.level = 5;
+  cast(level, caster);
+  assert.equal(caster.spellbook.recovery[4] ?? 0, 0, 'its key does not cast it');
+});
+
+test('Animate Dead raises the fallen foe under the crosshair as the caster\'s undead, in its own look; the corpse goes', async () => {
+  const { corpseAt, raiseCorpse } = await load('systems/SummonSystem');
+  const level = arena(14, 8);
+  const wizard = playerAt(3, 4, 'wizard');
+  wizard.playerStats.level = 5;
+  const goblin = mobAt(level, 'goblin', 5, 4);
+  const corpse = world.add({ position: { x: goblin.position.x, y: goblin.position.y }, corpse: { def: goblin.character.def, flipX: false, scale: 1, seed: 1 } });
+  world.addComponent(goblin, 'removed', true);
+  assert.equal(corpseAt(wizard, centre(9), centre(4), SPELLS.animate_dead.range), undefined, 'nothing where nothing fell');
+  assert.equal(corpseAt(wizard, corpse.position.x, corpse.position.y, SPELLS.animate_dead.range), corpse);
+  assert.equal(raiseCorpse(wizard, corpse), true);
+  const undead = world.entities.find((e) => e.summon && !e.removed);
+  assert.equal(undead.summon.owner, world.id(wizard), 'it serves the caster');
+  assert.equal(undead.character.def, goblin.character.def, 'in the fallen foe\'s own look');
+  assert.ok(corpse.removed);
+});
+
+test('the Skills tab leaves out Blink, Feign Death, Fly, Gaseous Form, Glyph of Warding and Remove Curse; every spell cast says simply what it does', () => {
+  for (const id of ['blink', 'feign_death', 'fly', 'gaseous_form', 'glyph_of_warding', 'remove_curse']) assert.ok(Spellbook.CATALOG[id].hidden, `${id} hidden`);
+  for (const [id, def] of Object.entries(SPELLS)) assert.ok(def.text.length > 10 && def.text.length <= 220, `${id} has a short in-game text`);
+  assert.equal(Spellbook.CATALOG.animate_dead.played, SPELLS.animate_dead.text);
 });

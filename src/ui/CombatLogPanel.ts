@@ -12,10 +12,12 @@ import { COMBAT_LOG_SIZES, saveSettings, settings } from '../game/Settings';
 import { THEME } from './Theme';
 
 /**
- * The sizes the log can be drawn at (its width and how many lines it shows), smallest first; the header's − and + step
- * through them, and the step chosen is kept in the settings (game/Settings.ts `combatLogSize`).
+ * The sizes the log can be drawn at (how many lines it shows; it only grows upwards, always this wide, so the quick bar
+ * keeps the middle of the screen), smallest first; the header's − and + step through them, and the step chosen is kept in
+ * the settings (game/Settings.ts `combatLogSize`).
  */
-const LOG_SIZES = [{ w: 152, lines: 5 }, { w: 168, lines: 8 }, { w: 184, lines: 12 }, { w: 200, lines: 16 }] as const;
+const LOG_W = 160;
+const LOG_SIZES = [{ w: LOG_W, lines: 5 }, { w: LOG_W, lines: 8 }, { w: LOG_W, lines: 12 }, { w: LOG_W, lines: 16 }] as const;
 const MAX_LINES = Math.max(...LOG_SIZES.map((size) => size.lines));
 const MAX_W = Math.max(...LOG_SIZES.map((size) => size.w));
 /** The padding inside, the header's height, and the distance from the screen's edges. */
@@ -304,6 +306,15 @@ export class CombatLogPanel {
     this.thumb.clear().rect(0, 0, BAR_W, thumbH).fill({ color: THEME.control, alpha: this.hidden ? 0.9 : 0.35 });
     this.thumb.position.set(x, Math.round(top + at));
     this.thumb.hitArea = new Rectangle(-1, 0, BAR_W + 2, thumbH);
+  }
+
+  /** Hidden (while the inventory is open, so the eye goes to the quick bar) it lets go of the pointer; it keeps taking in lines. */
+  setHidden(hidden: boolean): void {
+    if (this.container.visible === !hidden) return;
+    this.container.visible = !hidden;
+    if (!hidden) return;
+    this.drag = null;
+    claimPointer(this, false);
   }
 
   /** Takes in the blows written since last time; scrolled back, the view stays on the lines it was showing. */

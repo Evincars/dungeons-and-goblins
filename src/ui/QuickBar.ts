@@ -8,7 +8,7 @@ import { GAME_HEIGHT, GAME_WIDTH } from '../render/Camera';
 import { frameTexture } from '../render/Sheets';
 import { lazyTexture, requestArt } from '../assets/LazyArt';
 import { EFFECT_COLOURS, EFFECT_SHAPES, effectSheetKey } from '../assets/Effects';
-import { chooseQuickSlot, chosenQuickSlot, claimPointer, quickRow, setQuickSquaresShown } from '../systems/InputSystem';
+import { chooseQuickSlot, chosenQuickSlot, claimPointer, pointer, quickRow, setQuickSquaresShown } from '../systems/InputSystem';
 import { shownSquares } from '../game/profile/QuickBarProfile';
 import { codeLabel, QUICK_KEYS } from '../game/Settings';
 import { isInventoryOpen } from '../systems/InventorySystem';
@@ -17,9 +17,13 @@ import { SPELLS, TICKS_PER_SECOND, isSpellId } from '../rules/Spells';
 import type { SpellDef } from '../rules/Spells';
 import { CATALOG, castDef, quickBinding, spellIconKey } from '../rules/Spellbook';
 import type { CatalogSpell, QuickBinding } from '../rules/Spellbook';
-import { abandonBinding, bindRefusal, cancelBinding, finishBinding, pendingBinding, setOverQuickSquare } from '../game/SpellBinding';
+import { abandonBinding, bindRefusal, cancelBinding, finishBinding, pendingBinding, releaseQuickSquares, setOverQuickSquare, useQuickSquares } from '../game/SpellBinding';
+import type { QuickSquares } from '../game/SpellBinding';
 import { bindingFeatureId, featureCooldown, featureOfClass } from '../rules/ClassFeatures';
-import { requestUnbind } from '../game/PlayerActions';
+import { countOfKind, requestUnbind } from '../game/PlayerActions';
+import { THROWABLES, bindingItemId, drinkable, throwableIconKey } from '../rules/Throwables';
+import { SCROLLS, bindingScrollId, scrollIconKey } from '../rules/Scrolls';
+import { itemSummary } from './ItemSummary';
 import { featureCharges } from '../systems/SchoolSystem';
 import type { FeatureDef } from '../rules/ClassFeatures';
 import { reportRejection } from '../core/errors';
@@ -32,7 +36,9 @@ import { bindingFeatId } from '../rules/Feats';
 import { damageTypeName, featName } from '../rules/Names';
 import { THEME } from './Theme';
 import { DAMAGE_COLORS } from './TipText';
-import { RING_COLOURS } from '../systems/ConditionRingSystem';
+import { VARIANT_COLOURS } from '../rules/SpellVariants';
+import { settings } from '../game/Settings';
+import { ORNATE_BAR_PAD, ORNATE_GLOW, drawOrnateWell, ornateBarTexture } from './OrnateFrame';
 
 /** The squares: this big, this far apart, this far up from the bottom edge (the bar shrinks when the screen is too narrow). */
 const SLOT = 22;
@@ -43,6 +49,13 @@ export const QUICK_BAR_HEIGHT = SLOT + 2 * MARGIN;
 const SLOT_FILL_ALPHA = 0.55;
 const SLOT_EDGE = 0xb4a488;
 const SLOT_EDGE_ALPHA = 0.6;
+/**
+ * In the ornate frame (settings.quickBarFrame) the inner edge round the squares glows in gold while the bar waits for a
+ * square — breathing with the squares while a spell from the inventory waits, steady while an item dragged from it is over
+ * a square — this bright at most, this far in from the frame's edge.
+ */
+const GLOW_ALPHA = 0.7;
+const GLOW_INSET = 4;
 /** Effect frames are 64 px with room round the flash: drawn this much bigger than the square, clipped to it. */
 const EFFECT_FRAME = 64;
 const ICON_ZOOM = 1.7;
@@ -66,6 +79,12 @@ const CHARGES_TAG_Y = 2;
 const TYPE_MARK = 7;
 /** A square of the second row names its key with this before it ("sQ": Shift and Q). */
 const SHIFT_MARK = 's';
+/**
+ * A potion or scroll used from a square: its picture flares and fades, swelling, over this many updates (the last of its kind
+ * gone, the square empties under it), this much bigger at the end.
+ */
+const VANISH_UPDATES = 28;
+const VANISH_SWELL = 0.8;
 
 type SlotView = {
   square: Container;
@@ -87,6 +106,10 @@ type SlotView = {
   timeShown: number;
   /** What it was last drawn as, so it is drawn again only when that changes. */
   bound: string | null;
+  /** A potion's or scroll's count in the bag (null: not one), and the flare of one used, over the square (updates left). */
+  count: number | null;
+  vanish: Sprite;
+  vanishLeft: number;
   active: boolean;
   locked: boolean;
   shadeH: number;
@@ -125,10 +148,14 @@ function featureOfBinding(binding: QuickBinding | null, castWith: Player['heroCl
   return (id && featureOfClass(heroClass(castWith).dndClass, id)) || null;
 }
 
-/** The icon a binding shows (a spell's own, or its class feature's), if it has one. */
+/** The icon a binding shows (a spell's own, its class feature's, a potion's or a scroll's), if it has one. */
 export function bindingIconKey(binding: QuickBinding, castWith: Player['heroClass']): string | null {
   const action = bindingActionId(binding.spell);
   if (action) return actionIconKey(action);
+  const item = bindingItemId(binding.spell);
+  if (item) return throwableIconKey(item);
+  const scroll = bindingScrollId(binding.spell);
+  if (scroll) return scrollIconKey(scroll);
   return spellIconKey(binding.spell) ?? featureOfBinding(binding, castWith)?.icon ?? null;
 }
 
@@ -138,7 +165,37 @@ export function bindingName(binding: QuickBinding, castWith: Player['heroClass']
   if (feat) return featName(feat);
   const action = bindingActionId(binding.spell);
   if (action) return weaponAction(action).name;
+  const item = bindingItemId(binding.spell);
+  if (item) return THROWABLES[item].name;
+  const scroll = bindingScrollId(binding.spell);
+  if (scroll) return SCROLLS.get(scroll)?.name ?? scroll;
   return featureOfBinding(binding, castWith)?.name ?? CATALOG[binding.spell]?.name ?? binding.spell;
+}
+
+/** The bag's items a binding uses (a potion's or flask's, a scroll's): their type and kind, or null for a spell or feature. */
+function usesItem(binding: QuickBinding | null): { type: 'consumable' | 'scroll'; kind: string } | null {
+  const item = binding ? bindingItemId(binding.spell) : null;
+  if (item) return { type: 'consumable', kind: item };
+  const scroll = binding ? bindingScrollId(binding.spell) : null;
+  return scroll ? { type: 'scroll', kind: scroll } : null;
+}
+
+/** What a potion, flask or scroll on the quick bar does, how many the bag holds, and how its key works. */
+function itemTopic(binding: QuickBinding, player: Player): TipTopic | null {
+  const uses = usesItem(binding);
+  if (!uses) return null;
+  const count = countOfKind(player.inventory, uses.type, uses.kind);
+  const scroll = bindingScrollId(binding.spell);
+  if (scroll) {
+    const spell = spellTopic(CATALOG[scroll], SPELLS[scroll].level, player.playerStats.level);
+    return { ...spell, title: bindingName(binding, player.heroClass), subtitle: text('hud.slot.carried', { count }) };
+  }
+  const item = bindingItemId(binding.spell);
+  if (!item) return null;
+  const def = THROWABLES[item];
+  const summary = itemSummary({ type: 'consumable', kind: item, name: def.name, value: 0 });
+  const hint = text(drinkable(item) ? 'item.tip.bar_potion' : 'item.tip.bar_flask');
+  return { title: def.name, subtitle: text('hud.slot.carried', { count }), body: summary, detail: [{ text: hint, color: THEME.muted }] };
 }
 
 /**
@@ -156,7 +213,8 @@ function actionBlocked(player: Player, binding: QuickBinding): boolean {
 function slotTopic(binding: QuickBinding | null, player: Player): TipTopic {
   if (!binding) return { title: text('hud.slot.empty'), body: text('hud.slot.empty_body') };
   const action = bindingActionId(binding.spell);
-  const topic = action ? actionTopic(weaponAction(action), player) : boundTopic(binding, player.playerStats.level, player.heroClass, player.featsOn ?? []);
+  const topic = action ? actionTopic(weaponAction(action), player)
+    : itemTopic(binding, player) ?? boundTopic(binding, player.playerStats.level, player.heroClass, player.featsOn ?? []);
   return { ...topic, detail: [...(topic.detail ?? []), { text: text('hud.slot.unbind_hint'), color: THEME.muted }] };
 }
 
@@ -177,7 +235,7 @@ function boundTopic(binding: QuickBinding, heroLevel: number, castWith: Player['
 function withVariant(topic: TipTopic, binding: QuickBinding): TipTopic {
   const variant = binding.variant;
   if (!variant) return topic;
-  const line = { text: text('hud.slot.variant', { condition: text(`condition.${variant}.name`) }), color: RING_COLOURS[variant] };
+  const line = { text: text('hud.slot.variant', { condition: text(`condition.${variant}.name`) }), color: VARIANT_COLOURS[variant] };
   return { ...topic, detail: [line, ...(topic.detail ?? [])] };
 }
 
@@ -221,6 +279,14 @@ export class QuickBar {
   private player: Player | undefined;
   /** Updates spent waiting for a square, which the breathing goes by. */
   private breath = 0;
+  /** The slot an item dragged from the inventory would be bound to, edged in gold (-1: none). */
+  private dropSlot = -1;
+  /** The ornate frame round the squares shown and the glow of its inner edge; whether it is drawn (the settings' choice). */
+  private readonly frame = new Sprite();
+  private readonly glow = new Graphics();
+  private framed = false;
+  /** The squares as the inventory asks for them, to drop a flask, potion or scroll on (game/SpellBinding.ts). */
+  private readonly drops: QuickSquares = { slotAt: (x, y) => this.slotUnder(x, y), hint: (slot) => this.hintDrop(slot) };
 
   /**
    * `freeLeft`, `freeRight`: the stretch of the bottom edge the bar may use (between the bars and buttons on the left
@@ -234,10 +300,30 @@ export class QuickBar {
     // Scaled for the whole row, so the squares keep one size however many are shown.
     this.scale = Math.min(1, (freeRight - freeLeft) / this.rowWidth(QUICK_ROW));
     this.row.scale.set(this.scale);
+    this.glow.visible = false;
+    this.row.addChild(this.frame, this.glow);
+    this.framed = settings.quickBarFrame;
     for (let i = 0; i < QUICK_ROW; i++) this.addSlot(i);
     this.prompt.visible = false;
     this.placeRow(QUICK_ROW);
     this.view.addChild(this.row, this.prompt, this.tip.view);
+    useQuickSquares(this.drops);
+  }
+
+  /** The slot of the square shown under a point of the screen, or -1. */
+  private slotUnder(x: number, y: number): number {
+    for (let i = 0; i < this.shownCount; i++) {
+      const square = this.slots[i].square;
+      if (square.visible && this.view.visible && square.getBounds().containsPoint(x, y)) return this.slotAt(i);
+    }
+    return -1;
+  }
+
+  /** Edges the square an item dragged from the inventory would land in (and no other). */
+  private hintDrop(slot: number): void {
+    if (slot === this.dropSlot) return;
+    this.dropSlot = slot;
+    for (const view of this.slots) this.drawFrame(view);
   }
 
   /** The squares' top edge on screen. */
@@ -260,6 +346,36 @@ export class QuickBar {
     this.slots.forEach((view, i) => { view.square.visible = i < count; });
     if (this.hovered >= count) this.hovered = -1;
     setQuickSquaresShown(count);
+    this.drawBarFrame();
+  }
+
+  /** The ornate frame sized to the squares shown (none while the settings leave it off), and the glow along its inner edge. */
+  private drawBarFrame(): void {
+    this.frame.visible = this.framed;
+    this.glow.clear();
+    if (!this.framed) return;
+    const pad = ORNATE_BAR_PAD;
+    const w = this.rowWidth(this.shownCount) + 2 * pad;
+    const h = SLOT + 2 * pad;
+    this.frame.texture = ornateBarTexture(w, h);
+    this.frame.position.set(-pad, -pad);
+    const inset = GLOW_INSET;
+    this.glow.rect(-pad + inset, -pad + inset, w - 2 * inset, h - 2 * inset).stroke({ color: ORNATE_GLOW, width: 1, alignment: 1 });
+  }
+
+  /** The settings switched the frame on or off: the frame and every square drawn the new way. */
+  private followSettings(): void {
+    if (settings.quickBarFrame === this.framed) return;
+    this.framed = settings.quickBarFrame;
+    this.drawBarFrame();
+    for (const view of this.slots) this.drawFrame(view);
+  }
+
+  /** The frame's inner edge glows while the bar waits for a square: breathing (`phase`) for a spell, steady under a dragged item. */
+  private glowFrame(phase: number): void {
+    const waiting = this.framed && (phase > 0 || this.dropSlot >= 0);
+    this.glow.visible = waiting;
+    if (waiting) this.glow.alpha = GLOW_ALPHA * (this.dropSlot >= 0 ? 1 : phase);
   }
 
   /** A square's left edge within the row. */
@@ -296,7 +412,12 @@ export class QuickBar {
     const timeTag = new PixelLabel('', { color: THEME.title, align: 'center', outline: true });
     timeTag.position.set(SLOT / 2, SLOT / 2 - 4);
     const typeMark = new Graphics();
-    square.addChild(frame, mask, icon, initials, shade, typeMark, levelTag, keyTag, chargesTag, timeTag);
+    const vanish = new Sprite();
+    vanish.anchor.set(0.5);
+    vanish.position.set(SLOT / 2, SLOT / 2);
+    vanish.blendMode = 'add';
+    vanish.visible = false;
+    square.addChild(frame, mask, icon, initials, shade, typeMark, levelTag, keyTag, chargesTag, timeTag, vanish);
     square.eventMode = 'static';
     square.cursor = 'pointer';
     square.hitArea = new Rectangle(0, 0, SLOT, SLOT);
@@ -304,7 +425,10 @@ export class QuickBar {
     square.on('pointerout', () => { if (this.hovered === i) this.hovered = -1; claimPointer(square, false); setOverQuickSquare(false); });
     square.on('pointertap', () => this.pick(i));
     square.on('rightclick', () => this.unbind(i));
-    this.slots.push({ square, frame, icon, shade, initials, levelTag, keyTag, chargesTag, typeMark, charges: null, timeTag, timeShown: 0, bound: null, active: false, locked: false, shadeH: -1 });
+    this.slots.push({
+      square, frame, icon, shade, initials, levelTag, keyTag, chargesTag, typeMark, charges: null, timeTag, timeShown: 0, bound: null, active: false,
+      locked: false, shadeH: -1, count: null, vanish, vanishLeft: 0,
+    });
     this.row.addChild(square);
     this.drawFrame(this.slots[i]);
   }
@@ -322,10 +446,17 @@ export class QuickBar {
     requestUnbind(this.player, this.slotAt(i));
   }
 
-  /** A dark well; the picked one edged in gold. */
+  /**
+   * A dark well (in the ornate frame, a black well with one even 1 px rim of warm brown); the picked one, and the one a
+   * dragged item would land in, edged in gold.
+   */
   private drawFrame(view: SlotView): void {
-    view.frame.clear().rect(0, 0, SLOT, SLOT).fill({ color: 0x000000, alpha: SLOT_FILL_ALPHA })
-      .stroke({ color: view.active ? THEME.title : SLOT_EDGE, alpha: view.active ? 1 : SLOT_EDGE_ALPHA, width: view.active ? 2 : 1, alignment: 1 });
+    const lit = view.active || (this.dropSlot >= 0 && this.slotAt(this.slots.indexOf(view)) === this.dropSlot);
+    const g = view.frame.clear();
+    if (this.framed) drawOrnateWell(g, 0, 0, SLOT, SLOT);
+    else g.rect(0, 0, SLOT, SLOT).fill({ color: 0x000000, alpha: SLOT_FILL_ALPHA });
+    if (lit) g.rect(0, 0, SLOT, SLOT).stroke({ color: THEME.title, width: 2, alignment: 1 });
+    else if (!this.framed) g.rect(0, 0, SLOT, SLOT).stroke({ color: SLOT_EDGE, alpha: SLOT_EDGE_ALPHA, width: 1, alignment: 1 });
   }
 
   /** A square shows a new spell: its picture (or initials, for a spell with none) and the level it is cast at. */
@@ -346,21 +477,57 @@ export class QuickBar {
     if (type) view.typeMark.poly([1, SLOT - 1 - TYPE_MARK, 1 + TYPE_MARK, SLOT - 1, 1, SLOT - 1]).fill({ color: DAMAGE_COLORS[type] });
     // What the spell was bound to do (Blindness or Deafness), a corner in its condition's colour.
     const variant = binding?.variant;
-    if (variant) view.typeMark.poly([1, SLOT - 1 - TYPE_MARK, 1 + TYPE_MARK, SLOT - 1, 1, SLOT - 1]).fill({ color: RING_COLOURS[variant] });
+    if (variant) view.typeMark.poly([1, SLOT - 1 - TYPE_MARK, 1 + TYPE_MARK, SLOT - 1, 1, SLOT - 1]).fill({ color: VARIANT_COLOURS[variant] });
+  }
+
+  /**
+   * A potion or scroll was used from the square (its count fell, or the last went and the square emptied): its picture flares
+   * up and fades away over the square.
+   */
+  private startVanish(view: SlotView): void {
+    if (view.icon.texture === Texture.EMPTY) return;
+    view.vanish.texture = view.icon.texture;
+    view.vanishLeft = VANISH_UPDATES;
+    view.vanish.visible = true;
+  }
+
+  /** The flare of a used potion or scroll, an update on: swelling, fading. */
+  private updateVanish(view: SlotView): void {
+    if (view.vanishLeft <= 0) return;
+    view.vanishLeft--;
+    const done = 1 - view.vanishLeft / VANISH_UPDATES;
+    view.vanish.scale.set((SLOT / Math.max(1, view.vanish.texture.width)) * (1 + VANISH_SWELL * done));
+    view.vanish.alpha = 1 - done;
+    view.vanish.visible = view.vanishLeft > 0;
+  }
+
+  /** How many of a square's potion or scroll the bag holds; one fewer than last time (or the square emptied) flares it away. */
+  private updateCount(view: SlotView, binding: QuickBinding | null, player: Player, emptied: boolean): void {
+    const uses = usesItem(binding);
+    const count = uses ? countOfKind(player.inventory, uses.type, uses.kind) : null;
+    const used = view.count !== null && (emptied || (count !== null && count < view.count));
+    if (used) this.startVanish(view);
+    if (view.count !== count || used) view.chargesTag.text = count === null ? '' : String(count);
+    view.count = count;
   }
 
   /** One square for the player's spell in it: its picture, whether it is picked, learnt and recovering. */
   private updateSlot(view: SlotView, slot: number, player: Player): void {
     const binding = quickBinding(player, slot);
-    if (view.bound !== bindingKey(binding)) this.showBinding(view, binding, player.heroClass);
+    const key = bindingKey(binding);
+    // A potion or scroll square emptied because the last was used: it flares away (before the picture goes).
+    if (view.bound !== key && usesItem(binding) === null && view.count !== null) this.updateCount(view, binding, player, true);
+    if (view.bound !== key) this.showBinding(view, binding, player.heroClass);
     const active = chosenQuickSlot() === slot;
     if (view.active !== active) {
       view.active = active;
       this.drawFrame(view);
     }
+    this.updateCount(view, binding, player, false);
+    this.updateVanish(view);
     const locked = !!binding && (isSpellId(binding.spell)
       ? player.playerStats.level < spellLevelFor(heroClass(player.heroClass), binding.spell)
-      : actionBlocked(player, binding));
+      : actionBlocked(player, binding) || view.count === 0);
     if (view.locked !== locked) {
       view.locked = locked;
       view.icon.alpha = locked ? LOCKED_ALPHA : 1;
@@ -369,8 +536,9 @@ export class QuickBar {
     this.updateCharges(view, binding, player);
   }
 
-  /** A feature used by charges shows how many are left in the top right corner. */
+  /** A feature used by charges shows how many are left in the top right corner (a potion's or scroll's count is its own). */
   private updateCharges(view: SlotView, binding: QuickBinding | null, player: Player): void {
+    if (view.count !== null) return;
     const feature = featureOfBinding(binding, player.heroClass);
     const charges = feature?.charges ? featureCharges(player, feature.id) : null;
     if (view.charges === charges) return;
@@ -412,14 +580,31 @@ export class QuickBar {
   update(player: Player | undefined): void {
     this.player = player;
     if (!player) return;
+    this.followSettings();
     const count = shownSquares(player.heroClass);
     if (count !== this.shownCount) this.placeRow(count);
     this.updateRow();
     for (let i = 0; i < count; i++) this.updateSlot(this.slots[i], this.slotAt(i), player);
     this.updateBinding();
+    this.dropStaleHover();
     this.updateTip(player);
     // Alt held or let go: the tooltip shows its whole story or its short one.
     this.tip.refresh();
+  }
+
+  /**
+   * A square the pointer has left without its pointerout (the bar moves between layers as a binding starts and ends, and the
+   * pointer's leaving is not heard then): its hover, tooltip and claim on the pointer are let go, so clicks fight again.
+   */
+  private dropStaleHover(): void {
+    if (this.hovered < 0) return;
+    const p = pointer();
+    const size = SLOT * this.scale;
+    const x = this.left + this.slotX(this.hovered) * this.scale;
+    if (p.x >= x && p.x <= x + size && p.y >= this.top && p.y <= this.top + size) return;
+    claimPointer(this.slots[this.hovered].square, false);
+    setOverQuickSquare(false);
+    this.hovered = -1;
   }
 
   /** Shift held or let go: the squares show the other row, their key tags saying so ("sQ"). */
@@ -439,6 +624,7 @@ export class QuickBar {
     if (!waiting) {
       this.breath = 0;
       for (const view of this.slots) view.square.scale.set(1);
+      this.glowFrame(0);
       return;
     }
     const spell = CATALOG[waiting.spell] ?? { name: this.player ? bindingName(waiting, this.player.heroClass) : waiting.spell, level: 0 };
@@ -447,12 +633,14 @@ export class QuickBar {
     this.prompt.text = full ? text('skills.bind_replace', { what: full }) : text('skills.bind_prompt', { spell: spell.name, level });
     const phase = (Math.sin((this.breath++ / BREATH_PERIOD) * 2 * Math.PI) + 1) / 2;
     for (const view of this.slots) view.square.scale.set(1 + BREATH_SWELL * phase);
+    this.glowFrame(Math.max(phase, Number.EPSILON));
   }
 
   /** The tooltip of the square under the pointer, just over it (asked for every update, so holding Alt shows its whole story). */
   private updateTip(player: Player): void {
     const view = this.slots[this.hovered];
-    if (!view || pendingBinding()) {
+    // Nor while an item dragged from the inventory is over a square: the gold edge says enough.
+    if (!view || pendingBinding() || this.dropSlot >= 0) {
       this.tip.hide();
       return;
     }
@@ -475,5 +663,6 @@ export class QuickBar {
     for (const view of this.slots) view.icon.mask = null;
     this.tip.hide();
     abandonBinding();
+    releaseQuickSquares(this.drops);
   }
 }

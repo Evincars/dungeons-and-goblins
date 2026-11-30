@@ -42,6 +42,11 @@ export function isQuickKey(code: string): boolean {
   return QUICK_KEYS.some((key) => key === code);
 }
 
+/** How the inventory is drawn: the ornate pixel-art frame (ui/OrnateFrame.ts) or the classic leather and cloth art. */
+export const INVENTORY_LOOKS = ['ornate', 'classic'] as const;
+export type InventoryLook = (typeof INVENTORY_LOOKS)[number];
+const isInventoryLook = (value: unknown): value is InventoryLook => INVENTORY_LOOKS.some((look) => look === value);
+
 export type Settings = {
   bindings: Record<ActionName, string>;
   /** The hero class picked for the next game (character select). */
@@ -53,6 +58,10 @@ export type Settings = {
   playerName: string;
   /** How large the combat log is drawn: a step of ui/CombatLogPanel.ts `LOG_SIZES`. */
   combatLogSize: number;
+  /** How the inventory is drawn. */
+  inventoryLook: InventoryLook;
+  /** Whether the quick bar stands in the ornate frame (ui/OrnateFrame.ts) or its squares stand bare. */
+  quickBarFrame: boolean;
 };
 
 export const NAME_MAX = 12;
@@ -71,7 +80,7 @@ export function cleanName(text: unknown): string {
 const STORAGE_KEY = 'dungeons-and-goblins-settings';
 
 function defaults(): Settings {
-  return { bindings: { ...DEFAULT_BINDINGS }, heroClass: DEFAULT_CLASS, sfxVolume: DEFAULT_SFX_VOLUME, musicVolume: DEFAULT_MUSIC_VOLUME, fullscreen: false, playerName: '', combatLogSize: DEFAULT_COMBAT_LOG_SIZE };
+  return { bindings: { ...DEFAULT_BINDINGS }, heroClass: DEFAULT_CLASS, sfxVolume: DEFAULT_SFX_VOLUME, musicVolume: DEFAULT_MUSIC_VOLUME, fullscreen: false, playerName: '', combatLogSize: DEFAULT_COMBAT_LOG_SIZE, inventoryLook: 'ornate', quickBarFrame: true };
 }
 
 function isActionName(key: string): key is ActionName {
@@ -124,6 +133,8 @@ function parseSettings(value: unknown, base: Settings): Settings {
     playerName: cleanName(value.playerName),
     combatLogSize: Number.isInteger(value.combatLogSize) && isFiniteNumber(value.combatLogSize)
       ? MathUtils.clamp(value.combatLogSize, 0, COMBAT_LOG_SIZES - 1) : base.combatLogSize,
+    inventoryLook: isInventoryLook(value.inventoryLook) ? value.inventoryLook : base.inventoryLook,
+    quickBarFrame: typeof value.quickBarFrame === 'boolean' ? value.quickBarFrame : base.quickBarFrame,
   };
 }
 

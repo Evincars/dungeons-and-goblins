@@ -4,16 +4,19 @@ import type { DamageType } from './DamageTypes';
 import { featureOn } from './ClassFeatures';
 import type { MobType } from '../world';
 import { MONSTERS } from './Monsters';
+import { elixirResists } from './Elixirs';
 
 /**
  * Resistances and immunities to the kinds of damage (src/rules/DamageTypes.ts). A resistance halves the damage of its kind
  * (rounded down), an immunity takes all of it. What gives them: Blade Ward and Stoneskin (the damage of weapons: bludgeoning,
- * piercing and slashing), a necromancer's Inured to Undeath (necrotic). Nothing gives an immunity yet; when something does,
+ * piercing and slashing), Protection from Energy (the energy it was bound against), a necromancer's Inured to Undeath
+ * (necrotic), an elixir of resistance (its kind, rules/Elixirs.ts).
+ * Nothing gives an immunity yet; when something does,
  * it goes in `immuneTo`.
  */
 
 /** Who may resist: anything with the hero's lasting spells, their class features and their level. */
-type Bearer = Pick<Entity, 'buffs'> & Partial<Pick<Entity, 'heroClass' | 'playerStats' | 'build' | 'featuresOff'>>;
+type Bearer = Pick<Entity, 'buffs'> & Partial<Pick<Entity, 'heroClass' | 'playerStats' | 'build' | 'featuresOff' | 'potion'>>;
 
 const isPhysical = (type: DamageType): boolean => PHYSICAL_DAMAGE_TYPES.some((t) => t === type);
 
@@ -26,6 +29,9 @@ function featureOf(who: Bearer, id: string): boolean {
 export function resists(who: Bearer, type: DamageType): boolean {
   const buffs = who.buffs;
   if (isPhysical(type) && buffs && (buffs.bladeWard > 0 || buffs.stoneskin > 0)) return true;
+  // Protection from Energy: the energy its caster bound it against.
+  if (buffs && (buffs.energyWard ?? 0) > 0 && buffs.energy === type) return true;
+  if (elixirResists(who.potion, type)) return true;
   return type === 'necrotic' && featureOf(who, 'inured_to_undeath');
 }
 

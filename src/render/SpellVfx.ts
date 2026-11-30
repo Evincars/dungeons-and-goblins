@@ -1,6 +1,6 @@
 import type { SpellId } from '../rules/Spells';
 import type { VfxEffectId } from './Vfx';
-import type { ThrownKind } from '../rules/Throwables';
+import type { ThrowableId, ThrownKind } from '../rules/Throwables';
 import type { AfflictionKind } from '../world';
 
 /**
@@ -18,7 +18,7 @@ import type { AfflictionKind } from '../world';
  *   BUFF_AURAS);
  * - `zone`: over a zone for as long as it lasts (Cloud of Daggers, Cloudkill: systems/VfxSystem.ts follows every zone of the
  *   world);
- * - `heal`: round each hero a healing spell mends.
+ * - `heal`: round each hero a healing spell mends (every healing spell: a column of blue light, `heal-pillar`).
  * Casts, impacts, bursts and auras are one-shots: the co-op host sends each guest a short signal (render/VfxPlayer.ts).
  */
 export type SpellVfx = {
@@ -47,6 +47,8 @@ export const SPELL_VFX: Readonly<Partial<Record<SpellId, SpellVfx>>> = {
   ice_knife: { burst: 'ice-knife' },
   magic_missile: bolt('magic-missile'),
   ray_of_sickness: bolt('ray-of-sickness'),
+  cure_wounds: { heal: 'heal-pillar' },
+  healing_word: { heal: 'heal-pillar' },
   witch_bolt: bolt('witch-bolt'),
   thunderwave: { burst: 'thunderwave' },
   false_life: { aura: 'false-life' },
@@ -57,11 +59,12 @@ export const SPELL_VFX: Readonly<Partial<Record<SpellId, SpellVfx>>> = {
   scorching_ray: bolt('scorching-ray'),
   shatter: { burst: 'shatter' },
   cloud_of_daggers: { zone: 'cloud-of-daggers' },
-  prayer_of_healing: { heal: 'prayer-of-healing' },
+  prayer_of_healing: { heal: 'heal-pillar' },
   // 3rd-level spells.
   fireball: { cast: 'fireball-cast', burst: 'fireball' },
   lightning_bolt: { burst: 'lightning-bolt' },
   vampiric_touch: bolt('vampiric-touch'),
+  mass_healing_word: { heal: 'heal-pillar' },
   // 4th-level spells.
   blight: { cast: 'necrotic-cast', burst: 'blight' },
   ice_storm: { cast: 'ray-of-frost-cast', burst: 'ice-storm' },
@@ -70,9 +73,11 @@ export const SPELL_VFX: Readonly<Partial<Record<SpellId, SpellVfx>>> = {
   // 5th-level spells.
   cloudkill: { zone: 'cloudkill' },
   cone_of_cold: { burst: 'cone-of-cold' },
+  mass_cure_wounds: { heal: 'heal-pillar' },
   // 6th-level spells.
   chain_lightning: { cast: 'shocking-grasp-cast', burst: 'chain-lightning', strike: 'chain-lightning-strike' },
   circle_of_death: { cast: 'necrotic-cast', burst: 'circle-of-death' },
+  heal: { heal: 'heal-pillar' },
   disintegrate: bolt('disintegrate'),
   otilukes_freezing_sphere: { cast: 'ray-of-frost-cast', burst: 'freezing-sphere' },
   sunbeam: { cast: 'sunbeam-cast', burst: 'sunbeam' },
@@ -97,6 +102,44 @@ export const SPELL_VFX: Readonly<Partial<Record<SpellId, SpellVfx>>> = {
   flaming_sphere: { zone: 'flaming-sphere' },
   web: { burst: 'web' },
 };
+
+/**
+ * The flasks', poisons', potions' and elixirs' particles (src/data/throwables.json; systems/ThrowSystem.ts, systems/Potions.ts):
+ * `splash` where one thrown bursts (liquid fire, a slick of grease, a hiss of acid, poison's green spray, holy water's
+ * sparkling burst, any potion's glass and liquid); `drink` on whoever drinks it or is wet by it — healing's blue glow (the
+ * blue crosses rise with it, the `fx_heal_plus` strip), haste's golden streaks, heroism's golden embers, the giant's red
+ * might, barkskin's flakes of bark, each resistance in its element's colour, invisibility's shimmer.
+ */
+export const POTION_VFX: Readonly<Record<ThrowableId, { splash?: VfxEffectId; drink?: VfxEffectId }>> = {
+  alchemists_fire: { splash: 'alchemists-fire' },
+  grease_bottle: { splash: 'grease-splash' },
+  acid_vial: { splash: 'acid-vial' },
+  holy_water: { splash: 'holy-water' },
+  basic_poison: { splash: 'poison-splash' },
+  potion_of_healing: { splash: 'potion-splash', drink: 'potion-heal' },
+  potion_of_greater_healing: { splash: 'potion-splash', drink: 'potion-heal' },
+  potion_of_superior_healing: { splash: 'potion-splash', drink: 'potion-heal' },
+  potion_of_supreme_healing: { splash: 'potion-splash', drink: 'potion-heal' },
+  potion_of_speed: { splash: 'potion-splash', drink: 'potion-speed' },
+  potion_of_invisibility: { splash: 'potion-splash' },
+  elixir_of_heroism: { splash: 'potion-splash', drink: 'potion-heroism' },
+  elixir_of_hill_giant_strength: { splash: 'potion-splash', drink: 'elixir-strength' },
+  elixir_of_barkskin: { splash: 'potion-splash', drink: 'elixir-barkskin' },
+  elixir_of_fire_resistance: { splash: 'potion-splash', drink: 'elixir-fire' },
+  elixir_of_cold_resistance: { splash: 'potion-splash', drink: 'elixir-cold' },
+  elixir_of_lightning_resistance: { splash: 'potion-splash', drink: 'elixir-lightning' },
+  elixir_of_poison_resistance: { splash: 'potion-splash', drink: 'elixir-poison' },
+  elixir_of_acid_resistance: { splash: 'potion-splash', drink: 'elixir-acid' },
+};
+
+/** The blue crosses rising off a body a potion heals: the strip built at load (assets/AssetLoader.ts) and its frames. */
+export const HEAL_CROSS_SHEET = 'fx_heal_plus';
+export const HEAL_CROSS_FRAMES = 12;
+
+/** A hasted hero (a Potion of Speed) keeps golden streaks of speed round them while it lasts. */
+export const HASTE_AURA: VfxEffectId = 'haste-aura';
+/** A scroll read flares in the reader's hands, its parchment crumbling to golden dust (systems/SpellSystem.ts `readScroll`). */
+export const SCROLL_READ: VfxEffectId = 'scroll-read';
 
 /** The flasks' flight, a trail of particles behind them (systems/ThrowSystem.ts). */
 export const FLASK_FLIGHT: Readonly<Partial<Record<ThrownKind, VfxEffectId>>> = { alchemists_fire: 'alchemists-fire-flight', grease_bottle: 'grease-flight' };

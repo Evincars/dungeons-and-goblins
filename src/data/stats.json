@@ -56,7 +56,7 @@
       "source": "Mage", "creature": "humanoid", "health": 40, "ac": 12, "proficiency": 3, "xp": 2300,
       "abilities": { "strength": 9, "dexterity": 14, "constitution": 11, "intelligence": 17, "wisdom": 12, "charisma": 11 },
       "weapons": ["dagger", "quarterstaff"], "deathPoints": 320,
-      "spellcaster": { "class": "wizard", "ability": "intelligence", "spells": ["fire_bolt", "ray_of_frost", "magic_missile", "thunderwave", "ice_knife", "hold_person", "gust_of_wind", "invisibility", "see_invisibility", "lightning_bolt"] }
+      "spellcaster": { "class": "wizard", "ability": "intelligence", "spells": ["fire_bolt", "ray_of_frost", "magic_missile", "thunderwave", "ice_knife", "hold_person", "gust_of_wind", "invisibility", "see_invisibility", "slow", "lightning_bolt"] }
     },
     "shade": {
       "source": "Shadow", "creature": "undead", "health": 16, "ac": 12, "proficiency": 2, "xp": 100,

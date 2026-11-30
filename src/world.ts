@@ -11,6 +11,7 @@ import type { WeaponBase } from './rules/WeaponTable';
 import type { AttackProfile } from './rules/Combat';
 import type { Dice, DieSides } from './rules/Dice';
 import type { SpellId } from './rules/Spells';
+import type { CurseKind } from './rules/SpellVariants';
 import type { QuickBinding } from './rules/Spellbook';
 import type { ThrowableId, ThrownKind } from './rules/Throwables';
 import type { DamageType } from './rules/DamageTypes';
@@ -48,7 +49,7 @@ export function isStatName(value: unknown): value is StatName {
   return STAT_NAMES.some((stat) => stat === value);
 }
 
-export const ITEM_TYPES = ['weapon', 'shield', 'helmet', 'armor', 'boots', 'ring', 'medal', 'consumable'] as const;
+export const ITEM_TYPES = ['weapon', 'shield', 'helmet', 'armor', 'boots', 'ring', 'medal', 'consumable', 'scroll'] as const;
 export type ItemType = (typeof ITEM_TYPES)[number];
 
 export function isItemType(value: unknown): value is ItemType {
@@ -79,13 +80,18 @@ export type InventoryItem = {
    * (doubled on a critical), and fire sets the one struck alight for a couple of rounds (systems/WeaponHits.ts).
    */
   extraDamage?: { count: number; sides: DieSides; type: DamageType };
+  /**
+   * A poison put on a weapon (the inventory's Coat weapon, src/data/throwables.json `coat`): every hit of it deals the poison's
+   * damage more, for the ticks left (they run down while it is worn, systems/Potions.ts).
+   */
+  coating?: { kind: ThrowableId; ticks: number };
 };
 
 /** A square of the bag: an item, or empty (the bag keeps items where they were put). */
 export type BagSquare = InventoryItem | null;
 
 /** How a line of the roll log reads: a hit, a miss, a natural 20 or 1, or the damage dealt. */
-export const ROLL_TONES = ['hit', 'miss', 'crit', 'fumble', 'damage', 'heal', 'gold'] as const;
+export const ROLL_TONES = ['hit', 'miss', 'crit', 'fumble', 'damage', 'heal', 'gold', 'potion'] as const;
 export type RollTone = (typeof ROLL_TONES)[number];
 
 export function isRollTone(value: unknown): value is RollTone {
@@ -238,7 +244,11 @@ export const PUDDLE_FRAMES = { water: 0, shock: 1, grease: 2, fire: 3, web: 4 } 
  * A spell holding a body in a condition (systems/SpellHolds.ts): the spell, the ticks it may still last, its caster's entity id,
  * the DC of the save that ends it and the ticks until that save comes round again (at the end of each of its turns).
  */
-export type SpellHold = { spell: SpellId; ticks: number; by: number; dc: number; pulse: number };
+/**
+ * A spell's hold on a body (systems/SpellHolds.ts): the spell, its ticks left, its caster, the DC, the ticks to its next save;
+ * Bestow Curse's `curse` as bound, and (its curse on turns) the ticks of a turn it is losing (`lost`).
+ */
+export type SpellHold = { spell: SpellId; ticks: number; by: number; dc: number; pulse: number; curse?: CurseKind; lost?: number };
 
 /** The kinds of damage that leave their mark on a body for a while after the blow (systems/Afflictions.ts). */
 export const AFFLICTION_KINDS = ['fire', 'poison', 'acid', 'cold', 'lightning'] as const;
@@ -431,8 +441,13 @@ export type Entity = {
    * Prone is the foe's own mark (`status.prone`); a disarmed foe fights barehanded (`mobWeapon`).
    */
   weaponMarks?: WeaponMarks;
-  /** Hit points the hero loses before their own (Rally's temporary hit points). */
+  /** Hit points the hero loses before their own (Rally's temporary hit points, an Elixir of Heroism's). */
   tempHealth?: number;
+  /**
+   * What potions drunk do to a hero (systems/Potions.ts): the ticks left of a Potion of Speed's haste (twice the speed, +2 Armor
+   * Class), and the elixir at work until the next long rest ('' for none; one at a time, the newest taking the place of the last).
+   */
+  potion?: { haste: number; elixir: ThrowableId | '' };
   /**
    * What a hero's maneuvers or spells have done to a foe, as ticks left of each: tripped, frightened, goaded (disadvantage
    * against anyone but `by`, the entity id of whoever did it), distracted (the next attacker of someone else has advantage)
@@ -487,6 +502,11 @@ export type Entity = {
     blur?: number; mirrorImage?: number; images?: number; shadowBlade?: number; bladeDice?: number;
     /** Magic Weapon: its ticks, and the bonus it gives the weapon in hand (+1, more cast higher). */
     magicWeapon?: number; weaponBonus?: number;
+    /**
+     * Haste (twice the pace, +2 AC, rules/Elixirs.ts `hasted`) and Protection from Energy (half damage of `energy`), cast by a
+     * companion and held by their concentration: the ticks each lasts.
+     */
+    haste?: number; energyWard?: number; energy?: DamageType;
   };
   /**
    * The conditions spells hold the body in (heroes and foes alike, systems/SpellHolds.ts): Hold Person's paralysis, Tasha's
@@ -641,8 +661,11 @@ export type Entity = {
     keyAim: { x: number; y: number } | null;
     /** The quick-bar square last picked (its key, or a click): the spell right click and the cast key cast. */
     spellSlot: number;
-    /** One-tick commands raised by key presses; `swap` trades the 1st and 2nd weapon. */
-    intents: { use: boolean; attack: boolean; cast: boolean; inventoryOpen: boolean; swap: boolean };
+    /**
+     * One-tick commands raised by key presses; `swap` trades the 1st and 2nd weapon; `tap`: the quick-bar key that cast was only
+     * tapped, not held (a potion there is drunk, not thrown).
+     */
+    intents: { use: boolean; attack: boolean; cast: boolean; inventoryOpen: boolean; swap: boolean; tap: boolean };
   };
   /** Breadcrumbs of where this player walked, for enemies to follow. */
   trail?: Trail;
@@ -887,6 +910,13 @@ export type Entity = {
    * a piece of gear buried with its dead.
    */
   stash?: { coins: number; gear?: boolean };
+  /**
+   * A fallen hero's backpack (game/Fallen.ts): everything they carried and wore, and their gold, left where they fell for
+   * the others to take (systems/BackpackSystem.ts); `owner` is the fallen hero's name.
+   */
+  backpack?: { owner: string; items: InventoryItem[]; gold: number };
+  /** A spell's icon rising over the head for a moment (Counterspell as it reacts, systems/Counterspell.ts). */
+  spellFlash?: { spell: SpellId; ticks: number };
   /** Mist breathes out of it (a portal; drawn by systems/MistSystem.ts, every screen for itself). */
   mist?: true;
   /**
@@ -952,6 +982,7 @@ export const q = {
   glowing:     world.with('position', 'glow'),
   removed:     world.with('removed'),
   summons:     world.with('position', 'velocity', 'radius', 'health', 'summon'),
+  backpacks:   world.with('position', 'backpack'),
   zones:       world.with('position', 'zone'),
   surfaces:    world.with('position', 'surface'),
 };
@@ -970,7 +1001,7 @@ export type PlayerInput = NonNullable<Entity['playerInput']>;
 export type Intents = PlayerInput['intents'];
 
 export function noIntents(): Intents {
-  return { use: false, attack: false, cast: false, inventoryOpen: false, swap: false };
+  return { use: false, attack: false, cast: false, inventoryOpen: false, swap: false, tap: false };
 }
 
 /** Lets go of every key and button, e.g. for a remote player whose input stopped arriving. */

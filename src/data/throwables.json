@@ -1,7 +1,7 @@
 {
-  "$comment": "Flasks and potions: enemies carry the flasks and throw them at the heroes (src/data/stats.json `throwables`; systems/ThrowSystem.ts); heroes carry all of them in the bag, throw any (the inventory's Throw) and drink the potions. After the D&D 5e Player's Handbook and Baldur's Gate 3. rangeFeet: how far one is thrown. radiusFeet: how wide it splashes where it lands. save and dc: the saving throw everyone in the splash makes (none for a potion). damage and damageType: what the splash deals on a failed save (none on a success). burnSeconds: how long a body that failed burns, taking burnDamage each round (6 s; standing in water puts it out). surface: what it leaves on the floor (systems/Surfaces.ts; none for a potion), surfaceSeconds how long that lasts (0: for good) and surfaceDc the save it asks of whoever enters it (grease: DEX or fall prone). Fire sets grease alight. heal: what a potion restores to whoever drinks it, and to every creature its splash wets when thrown (foes too). cost (gold), weight (kg) and icon (under public/, from scripts/download-potion-icons.py and scripts/potion-icons.sh): the item in the bag.",
+  "$comment": "Flasks, poisons, potions and elixirs: enemies carry the flasks and throw them at the heroes (src/data/stats.json `throwables`; systems/ThrowSystem.ts); heroes carry all of them in the bag, throw any (the inventory's Throw, or the quick bar held) and drink the potions and elixirs (Drink or Use, or the quick bar tapped). After the D&D 5e Player's Handbook and Baldur's Gate 3. rangeFeet: how far one is thrown. radiusFeet: how wide it splashes where it lands. save and dc: the saving throw everyone in the splash makes (none for a potion). damage and damageType: what the splash deals on a failed save (none on a success); creatures: the only creature types it harms (holy water: undead and fiends). burnSeconds: how long a body that failed burns, taking burnDamage each round (6 s; standing in water puts it out). surface: what it leaves on the floor (systems/Surfaces.ts; none for a potion), surfaceSeconds how long that lasts (0: for good) and surfaceDc the save it asks of whoever enters it, and again every round they stand in it (grease: DEX or fall prone; fire: DEX or catch fire). Fire sets grease alight. effect: what drinking it does, and what its splash does to every creature it wets when thrown (systems/Potions.ts): heal (heal: the dice it restores, foes too), haste (Potion of Speed: twice the speed and +2 AC for `seconds`), invisibility (for `seconds`, until the drinker attacks or casts), heroism (tempHp temporary hit points), elixir (one at a time, until a long rest: `strength` the STR score it sets, `armorClass` the least AC it leaves, `resist` the damage type it halves). coat and coatSeconds: a poison put on a weapon (the inventory's Coat weapon): every hit of it deals `coat` more of its damageType for that long. Without `effect` it cannot be drunk. cost (gold), weight (kg) and icon (under public/, from scripts/download-potion-icons.py and scripts/potion-icons.sh): the item in the bag. Their particles: render/SpellVfx.ts POTION_VFX.",
   "alchemists_fire": {
-    "name": "Alchemist's Fire", "rangeFeet": 60, "radiusFeet": 10, "save": "dexterity", "dc": 10,
+    "name": "Alchemist's Fire", "rangeFeet": 60, "radiusFeet": 7, "save": "dexterity", "dc": 10,
     "damage": "1d4", "damageType": "fire", "burnSeconds": 18, "burnDamage": "1d4",
     "surface": "fire", "surfaceSeconds": 18, "surfaceDc": 10,
     "cost": 50, "weight": 0.5, "icon": "/potions/grenades/alchemists-fire_pixelart.png"
@@ -11,20 +11,75 @@
     "surface": "grease", "surfaceSeconds": 60, "surfaceDc": 12,
     "cost": 20, "weight": 0.5, "icon": "/potions/grenades/grease-bottle_pixelart.png"
   },
+  "acid_vial": {
+    "name": "Acid Vial", "rangeFeet": 60, "radiusFeet": 5, "save": "dexterity", "dc": 12,
+    "damage": "2d6", "damageType": "acid",
+    "cost": 25, "weight": 0.5, "icon": "/potions/grenades/acid-vial_pixelart.png"
+  },
+  "holy_water": {
+    "name": "Holy Water", "rangeFeet": 60, "radiusFeet": 5, "save": "dexterity", "dc": 12,
+    "damage": "2d6", "damageType": "radiant", "creatures": ["undead", "fiend"],
+    "cost": 25, "weight": 0.5, "icon": "/potions/grenades/holy-water_pixelart.png"
+  },
+  "basic_poison": {
+    "name": "Basic Poison", "rangeFeet": 60, "radiusFeet": 5, "save": "constitution", "dc": 10,
+    "damage": "1d4", "damageType": "poison", "coat": "1d4", "coatSeconds": 60,
+    "cost": 100, "weight": 0.5, "icon": "/potions/coatings/basic-poison_pixelart.png"
+  },
   "potion_of_healing": {
-    "name": "Potion of Healing", "rangeFeet": 60, "radiusFeet": 5, "heal": "2d4+2",
+    "name": "Potion of Healing", "rangeFeet": 60, "radiusFeet": 5, "effect": "heal", "heal": "2d4+2",
     "cost": 50, "weight": 0.5, "icon": "/potions/potions/potion-of-healing_pixelart.png"
   },
   "potion_of_greater_healing": {
-    "name": "Potion of Greater Healing", "rangeFeet": 60, "radiusFeet": 5, "heal": "4d4+4",
+    "name": "Potion of Greater Healing", "rangeFeet": 60, "radiusFeet": 5, "effect": "heal", "heal": "4d4+4",
     "cost": 150, "weight": 0.5, "icon": "/potions/potions/potion-of-greater-healing_pixelart.png"
   },
   "potion_of_superior_healing": {
-    "name": "Potion of Superior Healing", "rangeFeet": 60, "radiusFeet": 5, "heal": "8d4+8",
+    "name": "Potion of Superior Healing", "rangeFeet": 60, "radiusFeet": 5, "effect": "heal", "heal": "8d4+8",
     "cost": 450, "weight": 0.5, "icon": "/potions/potions/potion-of-superior-healing_pixelart.png"
   },
   "potion_of_supreme_healing": {
-    "name": "Potion of Supreme Healing", "rangeFeet": 60, "radiusFeet": 5, "heal": "10d4+20",
+    "name": "Potion of Supreme Healing", "rangeFeet": 60, "radiusFeet": 5, "effect": "heal", "heal": "10d4+20",
     "cost": 1350, "weight": 0.5, "icon": "/potions/potions/potion-of-supreme-healing_pixelart.png"
+  },
+  "potion_of_speed": {
+    "name": "Potion of Speed", "rangeFeet": 60, "radiusFeet": 5, "effect": "haste", "seconds": 60,
+    "cost": 300, "weight": 0.5, "icon": "/potions/potions/potion-of-speed_pixelart.png"
+  },
+  "potion_of_invisibility": {
+    "name": "Potion of Invisibility", "rangeFeet": 60, "radiusFeet": 5, "effect": "invisibility", "seconds": 600,
+    "cost": 250, "weight": 0.5, "icon": "/potions/potions/potion-of-invisibility_pixelart.png"
+  },
+  "elixir_of_heroism": {
+    "name": "Elixir of Heroism", "rangeFeet": 60, "radiusFeet": 5, "effect": "heroism", "tempHp": 10,
+    "cost": 150, "weight": 0.5, "icon": "/potions/elixirs/elixir-of-heroism_pixelart.png"
+  },
+  "elixir_of_hill_giant_strength": {
+    "name": "Elixir of Hill Giant Strength", "rangeFeet": 60, "radiusFeet": 5, "effect": "elixir", "strength": 21,
+    "cost": 250, "weight": 0.5, "icon": "/potions/elixirs/elixir-of-hill-giant-strength_pixelart.png"
+  },
+  "elixir_of_barkskin": {
+    "name": "Elixir of Barkskin", "rangeFeet": 60, "radiusFeet": 5, "effect": "elixir", "armorClass": 16,
+    "cost": 150, "weight": 0.5, "icon": "/potions/elixirs/elixir-of-barkskin_pixelart.png"
+  },
+  "elixir_of_fire_resistance": {
+    "name": "Elixir of Fire Resistance", "rangeFeet": 60, "radiusFeet": 5, "effect": "elixir", "resist": "fire",
+    "cost": 100, "weight": 0.5, "icon": "/potions/elixirs/elixir-of-fire-resistance_pixelart.png"
+  },
+  "elixir_of_cold_resistance": {
+    "name": "Elixir of Cold Resistance", "rangeFeet": 60, "radiusFeet": 5, "effect": "elixir", "resist": "cold",
+    "cost": 100, "weight": 0.5, "icon": "/potions/elixirs/elixir-of-cold-resistance_pixelart.png"
+  },
+  "elixir_of_lightning_resistance": {
+    "name": "Elixir of Lightning Resistance", "rangeFeet": 60, "radiusFeet": 5, "effect": "elixir", "resist": "lightning",
+    "cost": 100, "weight": 0.5, "icon": "/potions/elixirs/elixir-of-lightning-resistance_pixelart.png"
+  },
+  "elixir_of_poison_resistance": {
+    "name": "Elixir of Poison Resistance", "rangeFeet": 60, "radiusFeet": 5, "effect": "elixir", "resist": "poison",
+    "cost": 100, "weight": 0.5, "icon": "/potions/elixirs/elixir-of-poison-resistance_pixelart.png"
+  },
+  "elixir_of_acid_resistance": {
+    "name": "Elixir of Acid Resistance", "rangeFeet": 60, "radiusFeet": 5, "effect": "elixir", "resist": "acid",
+    "cost": 100, "weight": 0.5, "icon": "/potions/elixirs/elixir-of-acid-resistance_pixelart.png"
   }
 }

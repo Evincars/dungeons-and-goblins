@@ -2031,7 +2031,8 @@
       "knight": false,
       "subclasses": [],
       "book": "animate_dead",
-      "text": "Create an undead servant from a corpse. The target must be a Medium or Small corpse. 3m",
+      "text": "Raise a fallen foe as your undead servant: it follows you and fights for you.",
+      "originalText": "Create an undead servant from a corpse. The target must be a Medium or Small corpse. 3m",
       "img": "spells-icons/Animate-Dead-Baldurs-Gate-3-Spells_pixelart.png"
     },
     "beacon_of_hope": {
@@ -2081,6 +2082,7 @@
     },
     "blink": {
       "name": "Blink",
+      "hidden": true,
       "level": 3,
       "school": "Transmutation",
       "concentration": false,
@@ -2206,6 +2208,7 @@
     },
     "feign_death": {
       "name": "Feign Death",
+      "hidden": true,
       "level": 3,
       "school": "Necromancy",
       "concentration": false,
@@ -2238,6 +2241,7 @@
     },
     "fly": {
       "name": "Fly",
+      "hidden": true,
       "level": 3,
       "school": "Transmutation",
       "concentration": true,
@@ -2254,6 +2258,7 @@
     },
     "gaseous_form": {
       "name": "Gaseous Form",
+      "hidden": true,
       "level": 3,
       "school": "Transmutation",
       "concentration": true,
@@ -2270,6 +2275,7 @@
     },
     "glyph_of_warding": {
       "name": "Glyph of Warding",
+      "hidden": true,
       "level": 3,
       "school": "Abjuration",
       "concentration": false,
@@ -2409,6 +2415,7 @@
     },
     "remove_curse": {
       "name": "Remove Curse",
+      "hidden": true,
       "level": 3,
       "school": "Abjuration",
       "concentration": false,

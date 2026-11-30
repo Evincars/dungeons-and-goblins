@@ -26,6 +26,7 @@ import { isDamageType } from '../rules/DamageTypes';
 import { isSpellId } from '../rules/Spells';
 import { isDieSides } from '../rules/Dice';
 import { isHoldKind } from '../rules/Conditions';
+import { isCurse } from '../rules/SpellVariants';
 
 /**
  * The live world as the co-op host sends it: every entity that is not rebuilt locally from the level
@@ -49,6 +50,8 @@ const LOCAL_AFTER_CREATE: ReadonlySet<string> = new Set(['character', 'animation
 
 const MAX_ENTITIES = 5000;
 const MAX_DOOR_TILES = 16;
+/** A fallen hero's backpack holds no more than a full bag and every equipment slot (with room to spare). */
+const MAX_BACKPACK = 128;
 /**
  * Longer than any line the roll log writes: its longest wording ("You've received …") round an item's name, which
  * may be MAX_ITEM_NAME long. A limit that a long name broke turned an honest host's update away and dropped the guest.
@@ -132,6 +135,7 @@ const SCHEMAS: Readonly<Record<string, Schema>> = {
   fogCloud: { owner: 'number', radius: 'number', ticks: 'number' },
   spellHolds: {},
   invisible: { ticks: 'number', by: 'number' },
+  potion: { haste: 'number', elixir: 'string' },
   afflicted: { kind: 'string', ticks: 'number' },
   shove: { x: 'number', y: 'number', ticks: 'number' },
   gust: { owner: 'number', ticks: 'number', pulse: 'number', dirX: 'number', dirY: 'number', level: 'number' },
@@ -154,6 +158,8 @@ const SCHEMAS: Readonly<Record<string, Schema>> = {
   gate: { lift: 'number' },
   lever: { pulled: 'boolean', rest: 'number' },
   stash: { coins: 'number' },
+  backpack: { owner: 'string', items: 'object', gold: 'number' },
+  spellFlash: { spell: 'string', ticks: 'number' },
   spikeTrap: { sprung: 'boolean', ticks: 'number' },
   lootRoll: { id: 'number', item: 'object', ticks: 'number', choices: 'object' },
   inventory: {},
@@ -267,7 +273,8 @@ function isDice(dice: unknown): boolean {
 /** The conditions spells hold a body in: known kinds, each a known spell with whole, sane numbers. */
 function validHolds(holds: NonNullable<EntityState['spellHolds']>): boolean {
   return Object.entries(holds).every(([kind, hold]) => isHoldKind(kind) && isRecord(hold) && isSpellId(hold.spell)
-    && isFiniteNumber(hold.ticks) && isFiniteNumber(hold.by) && isFiniteNumber(hold.dc) && isFiniteNumber(hold.pulse));
+    && isFiniteNumber(hold.ticks) && isFiniteNumber(hold.by) && isFiniteNumber(hold.dc) && isFiniteNumber(hold.pulse)
+    && (hold.curse === undefined || isCurse(hold.curse)) && (hold.lost === undefined || isFiniteNumber(hold.lost)));
 }
 
 /** Rules beyond field types: known names and kinds, clean player names, well-formed lists. */
@@ -292,6 +299,9 @@ function checkDetails(data: EntityState): void {
   ensure(!data.item || isInventoryItem(data.item), 'Invalid item');
   ensure(!data.equipped || Object.entries(data.equipped).every(([slot, item]) => isEquipSlot(slot) && isInventoryItem(item)), 'Invalid equipment');
   ensure(!data.shopNpc || (Array.isArray(data.shopNpc.items) && data.shopNpc.items.every(isInventoryItem)), 'Invalid shop');
+  ensure(!data.spellFlash || isSpellId(data.spellFlash.spell), 'Invalid spell flash');
+  ensure(!data.backpack || (Array.isArray(data.backpack.items) && data.backpack.items.length <= MAX_BACKPACK && data.backpack.items.every(isInventoryItem)
+    && Number.isFinite(data.backpack.gold) && data.backpack.gold >= 0 && data.backpack.owner.length <= MAX_ITEM_NAME), 'Invalid backpack');
   ensure(!data.shopNpc?.resale || (Array.isArray(data.shopNpc.resale) && data.shopNpc.resale.every(isInventoryItem)), 'Invalid shop resale');
   ensure(data.shopNpc?.gold === undefined || (Number.isFinite(data.shopNpc.gold) && data.shopNpc.gold >= 0), 'Invalid shop gold');
   ensure(!data.door || (Array.isArray(data.door.tiles) && data.door.tiles.length <= MAX_DOOR_TILES && data.door.tiles.every(isTile)), 'Invalid door');
@@ -322,7 +332,9 @@ function checkDetails(data: EntityState): void {
   const slot = data.playerInput?.spellSlot;
   ensure(slot === undefined || (Number.isInteger(slot) && slot >= 0 && slot < QUICK_SLOTS), 'Invalid quick-bar square');
   const intents = data.playerInput?.intents;
-  ensure(!intents || ['use', 'attack', 'cast', 'inventoryOpen', 'swap'].every((k) => hasKey(intents, k) && typeof intents[k] === 'boolean'),
+  // `tap` came later: a game saved before it has none.
+  const tapOk = !intents || !hasKey(intents, 'tap') || typeof intents.tap === 'boolean';
+  ensure(!intents || (tapOk && ['use', 'attack', 'cast', 'inventoryOpen', 'swap'].every((k) => hasKey(intents, k) && typeof intents[k] === 'boolean')),
     'Invalid controls');
 }
 

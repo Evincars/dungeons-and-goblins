@@ -1,3 +1,5 @@
+import { counterspelled } from './Counterspell';
+import { slowedPeriod } from './SpellHolds';
 import { world, q, isActivePlayer, isMob, Team } from '../world';
 import type { Entity, Player } from '../world';
 import type { Level } from '../level/Level';
@@ -14,7 +16,7 @@ import { feetToPx } from '../rules/Scale';
 import { areaCentre, areaReach, inArea } from '../rules/SpellArea';
 import type { Point } from '../rules/SpellArea';
 import { MIN_HIT_DAMAGE } from '../rules/Combat';
-import { createArrow, createSpellBolt } from '../entities/ProjectileFactory';
+import { createArrow, createSpellBolt, spellBoltSpeed } from '../entities/ProjectileFactory';
 import { ARROW_STATS, ATTACK_PERIOD, SPELL_STATS } from '../entities/WeaponStats';
 import { sound } from '../audio/SoundPlayer';
 import { MOB_CRIES, SPELL_SOUNDS } from '../audio/SoundBank';
@@ -122,7 +124,7 @@ function shoot(level: Level, mob: Shooter): boolean {
   const dir = aimAt(mob, hero, ARROW_STATS.speed);
   standAndAim(mob, dir);
   if ((mob.attackCooldown ?? 0) > 0) return true;
-  mob.attackCooldown = SHOT_PERIOD;
+  mob.attackCooldown = SHOT_PERIOD * slowedPeriod(mob);
   mob.attackTime = SHOT_PERIOD / 2;
   revealOnAct(mob);
   const arrow = createArrow(mob.position.x, mob.position.y, dir.x, dir.y, monsterAttack(mob.mobType, mob.mobWeapon), world.id(mob), reach, Team.Mob);
@@ -166,6 +168,23 @@ function spellValue(level: Level, mob: Shooter, def: SpellDef, hero: Player): nu
   if (def.kind !== 'burst') return 0;
   const centre = burstCentre(mob, def, hero);
   return mean * heroesCaught(mob, def, centre);
+}
+
+/**
+ * An enemy's hex on the heroes: the hero it aims at; a hex with an area (Slow) every hero on their feet within it round them
+ * as well, up to its most. Each saves as a hero saves (systems/SpellHolds.ts `hexHero`).
+ */
+function hexHeroes(mob: Shooter, def: SpellDef, hero: Player, dc: number): void {
+  hexHero(mob, def, hero, dc);
+  if (def.most <= 1) return;
+  let more = def.most - 1;
+  for (const other of q.players) {
+    if (more <= 0) return;
+    if (other === hero || !isActivePlayer(other)) continue;
+    if (Math.abs(other.position.x - hero.position.x) > def.radius || Math.abs(other.position.y - hero.position.y) > def.radius) continue;
+    hexHero(mob, def, other, dc);
+    more--;
+  }
 }
 
 /** Holding a hero (paralysed: every blow at them has advantage, a critical from close by) is worth this much harm. */
@@ -263,17 +282,19 @@ function cast(level: Level, mob: Shooter): boolean {
   if (!hero) return false;
   const pick = bestSpell(level, mob, caster, hero);
   if (!pick) return false;
-  const dir = aimAt(mob, hero, SPELL_STATS.boltSpeed);
+  const dir = aimAt(mob, hero, spellBoltSpeed(pick.def.id));
   standAndAim(mob, dir);
   if ((mob.attackCooldown ?? 0) > 0) return true;
   const { def, index } = pick;
   const { attack, dc } = castingOf(mob, caster);
   caster.recovery[index] = Math.max(def.recoveryTicks, CAST_PERIOD);
-  mob.attackCooldown = CAST_PERIOD;
+  mob.attackCooldown = CAST_PERIOD * slowedPeriod(mob);
   mob.attackTime = CAST_PERIOD / 2;
   sound.playSound(SPELL_SOUNDS[def.id] ?? MOB_CRIES[mob.mobType].attack, mob.position.x, mob.position.y);
   // Casting a spell at the heroes ends its invisibility (systems/Invisibility.ts).
   revealOnAct(mob);
+  // A hero's ready Counterspell may stop it (systems/Counterspell.ts).
+  if (counterspelled(mob, def)) return true;
   release(mob, def, dir, hero, { attackBonus: attack, damage: def.damage, mode: 'normal' }, dc);
   return true;
 }
@@ -318,7 +339,7 @@ function castOnSelf(mob: Shooter, caster: Caster, hero: Player | null): boolean 
 function selfCast(mob: Shooter, caster: Caster, index: number): void {
   const def = SPELLS[caster.spells[index]];
   caster.recovery[index] = Math.max(def.recoveryTicks, CAST_PERIOD);
-  mob.attackCooldown = CAST_PERIOD;
+  mob.attackCooldown = CAST_PERIOD * slowedPeriod(mob);
   mob.attackTime = CAST_PERIOD / 2;
   sound.playSound(SPELL_SOUNDS[def.id], mob.position.x, mob.position.y);
 }
@@ -331,7 +352,7 @@ function release(mob: Shooter, def: SpellDef, dir: typeof aim, hero: Player, att
   }
   // Hold Person on the hero; a gust of wind blowing them back along it (systems/GustOfWind.ts).
   if (def.kind === 'hex') {
-    hexHero(mob, def, hero, dc);
+    hexHeroes(mob, def, hero, dc);
     return;
   }
   if (def.kind === 'gust') {

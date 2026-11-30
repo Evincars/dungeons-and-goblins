@@ -1,3 +1,4 @@
+import { foeSaveModifier } from './SpellHolds';
 import { world, isPlayer, isActivePlayer, q } from '../world';
 import type { Entity, Player, StatName } from '../world';
 import { text } from '../core/texts';
@@ -188,7 +189,7 @@ export function prepareBlow(attack: AttackProfile, attacker: Entity | undefined,
 
 /** The foe makes the saving throw against the hero's maneuver DC; whether it resisted is said over its head. */
 function resists(foe: Entity, save: StatName, dc: number): boolean {
-  const modifier = foe.mobType ? MONSTERS[foe.mobType].modifiers[save] : 0;
+  const modifier = foeSaveModifier(foe, save);
   const roll = rollCheck(modifier, dc);
   logLine(foe, text(roll.success ? 'roll.maneuver_resisted' : 'roll.maneuver_failed', { total: roll.total }), roll.success ? 'miss' : 'damage');
   return roll.success;

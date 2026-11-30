@@ -6,6 +6,7 @@ Stáhne ikonky lektvarů, elixírů, barviv a granátů (lahví k hození) z bg3
     Category:Elixir_controller_icons    (Elixir of Bloodlust…)
     Category:Dye_controller_icons       (Ruby Red Dye…)
     Category:Grenade_controller_icons   (Alchemist's Fire, Grease Bottle, Smokepowder Bomb…)
+    Category:Coating_icons              (Basic Poison, Drow Poison, Oil of Sharpness…: weapon coatings)
 
 Každou kategorii projde stránku po stránce (odkaz „next page“ pod galerií), stejně jako
 download-condition-icons.py, a z každé položky galerie vezme originál souboru (ne zmenšeninu). Uloží je jako PNG pod
@@ -15,13 +16,14 @@ názvem předmětu (bez „ Icon“, „ Unfaded Icon“, „ controller“…),
     bg3_potion_icons/elixirs/<Elixír>.png
     bg3_potion_icons/dyes/<Barvivo>.png
     bg3_potion_icons/grenades/<Granát>.png          (Alchemist's Fire.png, Grease Bottle.png…)
+    bg3_potion_icons/coatings/<Potah>.png           (Basic Poison.png, Malice.png…)
     bg3_potion_icons/manifest.json                  (kategorie, předmět, soubor, zdroj)
 
 Použití (potřebuje requests, beautifulsoup4 a Pillow):
 
     python3 scripts/download-potion-icons.py                  # vše, co ještě není staženo
     python3 scripts/download-potion-icons.py --clean          # nejdřív smaže výstup a stáhne znovu
-    python3 scripts/download-potion-icons.py grenades potions # jen vybrané kategorie
+    python3 scripts/download-potion-icons.py grenades coatings # jen vybrané kategorie
 
 Pak `scripts/potion-icons.sh` je zkopíruje do public/potions (každou kategorii do své podsložky) a zpixeluje.
 """
@@ -48,6 +50,7 @@ CATEGORIES = {
     "elixirs": "Elixir_controller_icons",
     "dyes": "Dye_controller_icons",
     "grenades": "Grenade_controller_icons",
+    "coatings": "Coating_icons",
 }
 
 # Přípony názvu souboru na wiki, které k názvu předmětu nepatří („Alchemist's Fire Icon.webp“,

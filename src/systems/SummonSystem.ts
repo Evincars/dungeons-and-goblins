@@ -11,8 +11,7 @@ import { stateDuration } from '../characters/Characters';
 import { ATTACK_RECOVERY } from '../characters/StateTriggers';
 import { nearby, Sense } from '../ai/perception/spatial';
 import { clearLine, mobRoute } from '../ai/perception/navigation';
-import { playAura, playEffect } from '../assets/Effects';
-import type { Aura } from '../assets/Effects';
+import { playEffect } from '../assets/Effects';
 import { sound } from '../audio/SoundPlayer';
 import { strike } from './Strike';
 import { hitMob } from './Hits';
@@ -44,9 +43,14 @@ const REACH = 4;
 const REPATH_TICKS = 30;
 /** A waypoint of its route counts as reached this close (px). */
 const WAYPOINT_REACHED = 10;
-/** Its green aura is played again this often, so it never fades. */
-const AURA_TICKS = 120;
-const UNDEAD_AURA: Aura = { shape: 'halo_ring', tint: 0x7fd35a, ticks: AURA_TICKS, lift: AIM_HEIGHT / 2, scale: 0.75 };
+/**
+ * The undead keep apart: one whose body comes nearer another's (or its master's) than their two radii and this much room is
+ * pushed away from it this much a tick, so they stand side by side instead of one in another.
+ */
+const APART_ROOM = 6;
+const APART_PUSH = 0.9;
+/** The push fades out over the last this many px before they stand clear, so they come to rest side by side. */
+const APART_SOFT = 4;
 const RAISE_EFFECT = { shape: 'swirl_bloom', colour: 'green', scale: 1 } as const;
 /** An undead struck shows hurt this long (ticks). */
 const UNDEAD_HURT_TICKS = 25;
@@ -55,7 +59,6 @@ const UNDEAD_HURT_TICKS = 25;
 type Route = { tiles: number[]; step: number; repathIn: number; goal: number };
 const routes = new WeakMap<Entity, Route>();
 const scratch: Entity[] = [];
-let auraClock = 0;
 
 /** The hero who raised this undead, if they are still standing. */
 function masterOf(undead: Summon): Player | undefined {
@@ -113,6 +116,43 @@ export function raiseUndead(hero: Player, kind: SummonKind, canStand: (x: number
   }
   return count;
 }
+
+const corpses = world.with('corpse', 'position');
+/** Animate Dead finds the fallen foe whose body lies this near the point aimed at (px). */
+const CORPSE_PICK = 28;
+
+/** The corpse nearest (x, y) within the pick, that also lies within `range` of the caster, if any. */
+export function corpseAt(caster: Player, x: number, y: number, range: number): Entity | undefined {
+  let best: Entity | undefined;
+  let bestD = CORPSE_PICK;
+  for (const corpse of corpses) {
+    if (corpse.removed || distance(corpse.position, caster.position) > range) continue;
+    const d = Math.hypot(corpse.position.x - x, corpse.position.y - y);
+    if (d > bestD) continue;
+    best = corpse;
+    bestD = d;
+  }
+  return best;
+}
+
+/**
+ * Animate Dead, the spell: the fallen foe lying there rises as the hero's undead (a zombie, with the foe's own look, in the
+ * grave's tint) and its corpse is gone; with as many standing as the hero may keep, the oldest crumbles. Returns whether one rose.
+ */
+export function raiseCorpse(hero: Player, corpse: Entity): boolean {
+  const owner = world.id(hero);
+  const body = corpse.corpse;
+  if (owner === undefined || !body || !corpse.position || corpse.removed) return false;
+  if (undeadOf(hero) >= undeadCap(hero)) crumbleOldest(owner);
+  const { x, y } = corpse.position;
+  createUndead(RAISED_KIND, x, y, owner, 0, 0, { def: body.def, scale: body.scale });
+  playEffect(RAISE_EFFECT.shape, RAISE_EFFECT.colour, x, y, AIM_HEIGHT, RAISE_EFFECT.scale);
+  world.addComponent(corpse, 'removed', true);
+  return true;
+}
+
+/** What a corpse raised by the spell rises as. */
+const RAISED_KIND = 'zombie';
 
 /** How many undead the hero has raised that still stand. */
 export function undeadOf(hero: Player): number {
@@ -220,14 +260,37 @@ function act(level: Level, undead: Summon): void {
   else if (distance(undead.position, master.position) > HEEL) walkTo(level, undead, master.position.x, master.position.y);
 }
 
-/** Every standing undead acts, and every now and then its green aura is played afresh. */
+/** Pushes the undead away from a body it stands too close to (another undead, or its master). */
+function stepAwayFrom(undead: Summon, other: { position: { x: number; y: number }; radius?: { x: number } }): void {
+  const dx = undead.position.x - other.position.x;
+  const dy = undead.position.y - other.position.y;
+  const room = undead.radius.x + (other.radius?.x ?? 0) + APART_ROOM;
+  const d = Math.hypot(dx, dy);
+  if (d >= room) return;
+  // Two standing on one spot part sideways, each its own way (by its id).
+  const ux = d > 0 ? dx / d : (world.id(undead) ?? 0) % 2 === 0 ? 1 : -1;
+  const uy = d > 0 ? dy / d : 0;
+  // Full strength (more than its walking pace, so walking to one spot never presses them together) until nearly clear.
+  const push = APART_PUSH * Math.min(1, (room - d) / APART_SOFT);
+  undead.velocity.x += ux * push;
+  undead.velocity.y += uy * push;
+}
+
+/** The undead keeps clear of the other undead and of its master (a handful at most: Animate Dead keeps few). */
+function keepApart(undead: Summon): void {
+  for (const other of q.summons) {
+    if (other !== undead && !other.removed && other.health.current > 0) stepAwayFrom(undead, other);
+  }
+  const master = masterOf(undead);
+  if (master) stepAwayFrom(undead, master);
+}
+
+/** Every standing undead acts and keeps clear of the others. */
 export function updateSummons(level: Level): void {
-  auraClock = (auraClock + 1) % AURA_TICKS;
   for (const undead of q.summons) {
     if (undead.removed || undead.health.current <= 0) continue;
     act(level, undead);
-    const id = world.id(undead);
-    if (auraClock === 0 && id !== undefined && !undead.removed) playAura(UNDEAD_AURA, id, undead.position.x, undead.position.y);
+    if (!undead.removed) keepApart(undead);
   }
 }
 

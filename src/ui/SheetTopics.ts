@@ -7,6 +7,7 @@ import { NATURAL_CRIT, formatDamage, formatDice, formatModifier } from '../rules
 import { armorName, damageTypeName, dndClassName, featName, featureName, fightingStyleName, trainingName, weaponName } from '../rules/Names';
 import { BASE_SPEED_FT } from '../rules/CharacterSheet';
 import type { TipDetail, TipTopic } from './InfoTooltip';
+import { handNotes, handTable } from './WeaponFigures';
 import { THEME } from './Theme';
 import type { DamageType } from '../rules/DamageTypes';
 
@@ -38,6 +39,7 @@ export function armorClassTopic(sheet: CharacterSheet): TipTopic {
   if (ac.feat) detail.push(text('sheet.ac.feat', { bonus: formatModifier(ac.feat) }));
   if (ac.school) detail.push(text('sheet.ac.school', { bonus: formatModifier(ac.school) }));
   if (ac.spell) detail.push(text('sheet.ac.spell', { bonus: formatModifier(ac.spell) }));
+  if (ac.potion) detail.push(text('sheet.ac.potion', { bonus: formatModifier(ac.potion) }));
   detail.push(text('sheet.ac.total', { total: ac.total }));
   // What the hero resists (half damage) and is immune to (none), every kind of damage, weapons' and spells'.
   const { resist, immune } = sheet.defences;
@@ -57,73 +59,23 @@ export function hitPointsTopic(sheet: CharacterSheet): TipTopic {
  * Weapon damage: how the blow of the weapon in hand adds up, and what it adds to its d20. With a weapon in each hand the
  * main hand's blow comes first under a heading, then the off hand's, each told whole.
  */
+/**
+ * The damage field's tooltip, as Baldur's Gate lays it out: for each hand that holds a weapon (the butt end of a Polearm
+ * Master's weapon too) a table of what its to-hit and one hit's damage are made of, with their totals; under it, what holds
+ * for the swing (how many attacks, the critical range, an off hand that makes no blow).
+ */
 export function damageTopic(sheet: CharacterSheet): TipTopic {
-  const attack = sheet.attack;
-  const second = sheet.offHand ?? sheet.offHandBlocked;
+  const table = handTable(sheet.attack, text('sheet.figure.main_hand'));
   const detail: TipDetail[] = [];
-  if (second) detail.push({ text: text('sheet.dmg.main_hand'), color: THEME.title });
-  detail.push(...attackLines(attack));
-  if (attack.critFrom < NATURAL_CRIT) detail.push(text('sheet.dmg.crit', { from: attack.critFrom }));
   if (sheet.attacks > 1) detail.push(text('sheet.dmg.attacks', { count: sheet.attacks }));
-  if (second) {
-    detail.push({ text: text('sheet.dmg.off_hand'), color: THEME.title });
-    detail.push(...attackLines(second));
-  }
+  detail.push(...handNotes(sheet.attack));
+  const off = sheet.offHand ?? sheet.offHandBlocked;
+  if (off) table.push(...handTable(off, text('sheet.figure.off_hand'), !sheet.offHand));
+  if (sheet.butt) table.push(...handTable(sheet.butt, text('sheet.dmg.butt')));
   // A weapon in the second hand that makes no blow: two-weapon fighting asks for light weapons without Dual Wielder.
   if (!sheet.offHand && sheet.offHandBlocked) detail.push({ text: text('sheet.dmg.off_hand_blocked'), color: BLOCKED_COLOR });
   if (sheet.battleMaster) detail.push(text('sheet.dmg.maneuver_dc', { dc: sheet.maneuverDc }));
-  const full: TipTopic = { title: text('sheet.dmg.name'), body: text('sheet.dmg.description'), detail };
-  // Short, two lines: what each hand deals and how it hits; holding Alt shows the whole breakdown and the rules.
-  const short: TipDetail[] = [];
-  if (sheet.offHand) short.push(text('sheet.dmg.short_hand', { hand: text('sheet.dmg.off_hand'), line: shortAttack(sheet.offHand) }));
-  if (sheet.butt) short.push(text('sheet.dmg.short_hand', { hand: text('sheet.dmg.butt'), line: shortAttack(sheet.butt) }));
-  if (sheet.attacks > 1) short.push(text('sheet.dmg.attacks', { count: sheet.attacks }));
-  const main = shortAttack(attack);
-  return { title: text('sheet.dmg.name'), body: sheet.offHand ? text('sheet.dmg.short_hand', { hand: text('sheet.dmg.main_hand'), line: main }) : main, detail: short, more: full };
-}
-
-/** One hand's blow in a line: "Rapier 1d8+3 piercing, +5 to hit". */
-function shortAttack(attack: WeaponAttack): string {
-  const name = attack.item?.name ?? weaponName(attack.base);
-  return text('sheet.dmg.short_line', { name, dice: formatDamage(attack.damage, attack.extra), type: damageTypeName(attack.rule.type), bonus: formatModifier(attack.attackBonus) });
-}
-
-/** One weapon's blow: its dice, every bonus to damage, the total, and the to-hit with what it is made of. */
-function attackLines(attack: WeaponAttack): string[] {
-  const base = weaponName(attack.base);
-  const lines = [
-    text('sheet.dmg.weapon', { name: attack.item?.name ?? base }),
-    text('sheet.dmg.dice', { base, dice: formatDice(attack.rule.damage), type: damageTypeName(attack.rule.type) }),
-  ];
-  if (attack.twoHanded && attack.rule.versatile) lines.push(text('sheet.dmg.two_handed', { dice: formatDice(attack.rule.versatile) }));
-  lines.push(abilityLine(attack));
-  if (attack.magic) lines.push(text('sheet.dmg.magic', { bonus: formatModifier(attack.magic) }));
-  if (attack.styleDamage && attack.styleName) lines.push(text('sheet.dmg.style', { style: fightingStyleName(attack.styleName), bonus: formatModifier(attack.styleDamage) }));
-  if (attack.featDamage && attack.featName) lines.push(text('sheet.dmg.style', { style: featName(attack.featName), bonus: formatModifier(attack.featDamage) }));
-  if (attack.extra) lines.push(text('sheet.dmg.sneak', { dice: formatDice(attack.extra) }));
-  if (attack.rerollBelow) lines.push(text('sheet.dmg.reroll', { below: attack.rerollBelow }));
-  if (attack.savage) lines.push(text('sheet.dmg.savage'));
-  lines.push(text('sheet.dmg.total', { dice: formatDamage(attack.damage, attack.extra) }));
-  lines.push(text('sheet.dmg.to_hit', { bonus: formatModifier(attack.attackBonus), parts: hitParts(attack) }));
-  if (attack.mode === 'disadvantage') lines.push(text('sheet.dmg.disadvantage'));
-  return lines;
-}
-
-/** What the ability adds to damage: all of it, or (an off-hand blow without Two-Weapon Fighting) none of it. */
-function abilityLine(attack: WeaponAttack): string {
-  const vars = { ability: statShort(attack.ability), modifier: formatModifier(attack.abilityDamage) };
-  if (attack.abilityDamage === 0 && attack.abilityModifier > 0) return text('sheet.dmg.ability_off_hand', { ability: vars.ability, modifier: formatModifier(attack.abilityModifier) });
-  return text('sheet.dmg.ability', vars);
-}
-
-/** "STR +3, proficiency +2, Archery +2, magic +1": what the to-hit is made of (proficiency only for a weapon the hero is trained in). */
-function hitParts(attack: WeaponAttack): string {
-  const parts = [`${statShort(attack.ability)} ${formatModifier(attack.abilityHit)}`];
-  parts.push(attack.proficient ? text('sheet.dmg.hit_proficiency', { bonus: formatModifier(attack.proficiency) }) : text('sheet.dmg.hit_untrained'));
-  if (attack.styleHit && attack.styleName) parts.push(`${fightingStyleName(attack.styleName)} ${formatModifier(attack.styleHit)}`);
-  if (attack.magic) parts.push(text('sheet.dmg.hit_magic', { bonus: formatModifier(attack.magic) }));
-  if (attack.featHit && attack.featName) parts.push(`${featName(attack.featName)} ${formatModifier(attack.featHit)}`);
-  return parts.join(', ');
+  return { title: text('sheet.dmg.name'), body: text('sheet.dmg.brief'), table, detail };
 }
 
 /** Armour training: what it means, and whether what is worn now is covered. */

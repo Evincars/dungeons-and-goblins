@@ -1,3 +1,4 @@
+import { slowed, slowedPeriod } from './SpellHolds';
 import { world, q, Team, isTarget } from '../world';
 import { takeCleave } from './WeaponActions';
 import type { Entity, Player } from '../world';
@@ -109,7 +110,8 @@ function startSwing(player: Player, fromKey = true): void {
   player.playerInput.intents.attack = false;
   const aim = player.aimVector ?? { x: 0, y: 1 };
   const sheet = characterSheet(player);
-  const blows = sheet.attacks + earnedAttack(player, fromKey);
+  // Slowed (Slow, systems/SpellHolds.ts): one blow a swing, and swings come half as often.
+  const blows = slowed(player) ? 1 : sheet.attacks + earnedAttack(player, fromKey);
   const timing = blowTiming(player, blows);
   const long = sheet.attack.rule.properties.includes('reach') ? SWORD_STATS.reachExtra : 0;
   const reach = swingRange(player.playerStats.swordTier) + long + (lungeReady(player) ? LUNGE_REACH : 0);
@@ -127,7 +129,7 @@ function startSwing(player: Player, fromKey = true): void {
     ...(takeCleave(player) ? { cleave: true } : {}),
   };
   world.addComponent(player, 'swordSwing', swing);
-  player.swordCooldown = SWORD_STATS.cooldown;
+  player.swordCooldown = SWORD_STATS.cooldown * slowedPeriod(player);
   // An attack ends Invisibility (systems/Invisibility.ts).
   revealOnAct(player);
   if (swing.delay === 0) swingLands(player, swing);

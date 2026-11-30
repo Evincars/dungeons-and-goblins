@@ -1,3 +1,4 @@
+import { updateBackpacks } from '../systems/BackpackSystem';
 import type { LevelMap } from '../level/LevelMap';
 import { world, localPlayer, noIntents, releaseControls } from '../world';
 import type { Entity, PlayerSlot } from '../world';
@@ -191,6 +192,7 @@ export class GuestGame {
       updateTargeting();
       updateInventoryToggle();
       updateShop();
+      updateBackpacks();
     }
     this.sendInput(idle);
     this.replica.glide(performance.now());

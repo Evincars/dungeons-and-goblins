@@ -1,5 +1,5 @@
 import type { EquipSlot, InventoryItem, MobType, Player, StatName } from '../world';
-import { abilities, proficiencyBonus } from './Abilities';
+import { abilities, abilityModifier, proficiencyBonus } from './Abilities';
 import type { Abilities } from './Abilities';
 import { UNARMORED_AC } from './ArmorTable';
 import type { ArmorBase, ArmorRule } from './ArmorTable';
@@ -31,6 +31,10 @@ import type { DamageType } from './DamageTypes';
 import { hasKey, isRecord } from '../core/guards';
 import spellList from '../data/spell-list.json';
 import { withSpellWeapon } from './SpellWeapons';
+import { carryCapacityKg } from './Encumbrance';
+import { THROWABLES } from './Throwables';
+import { HASTE_ARMOR_CLASS, elixirArmorClass, elixirStrength, hasted } from './Elixirs';
+import type { PotionState } from './Elixirs';
 
 /**
  * What the rules make of a character's class, gear and abilities: Armor Class, the damage and attack bonus
@@ -61,6 +65,8 @@ export type ArmorClass = {
   school: number;
   /** What spells on the hero add: Mage Armour (13 + DEX instead of 10 + DEX, with no body armour) and Shield (+5). */
   spell: number;
+  /** What potions add: a Potion of Speed's +2, and whatever lifts it to an Elixir of Barkskin's 16 (rules/Elixirs.ts). */
+  potion: number;
   /** Trained in the armour and shield worn; untrained, every attack roll has disadvantage. */
   proficient: boolean;
 };
@@ -115,7 +121,7 @@ export function armorClass(equipped: Equipped, modifiers: Modifiers, cls: HeroCl
   const { feature, featureName } = featureAC(styles, !!armor);
   const feat = meleeInBothHands(equipped) ? feats.dualWieldArmorClass : 0;
   const proficient = !cls || ((!armor || armorTrained(cls, feats, armor.category)) && (!shieldItem || armorTrained(cls, feats, 'shield')));
-  return { total: base + dex + magic + shield + feature + feat, armor, base, dex, magic, shield, feature, featureName, feat, school: 0, spell: 0, proficient };
+  return { total: base + dex + magic + shield + feature + feat, armor, base, dex, magic, shield, feature, featureName, feat, school: 0, spell: 0, potion: 0, proficient };
 }
 
 export type WeaponAttack = {
@@ -186,8 +192,10 @@ function attackWith(w: Wielding, modifiers: Modifiers): WeaponAttack {
   const magic = magicBonus(w.item ?? undefined);
   const dice = w.twoHanded && rule.versatile ? rule.versatile : rule.damage;
   const extra = w.item?.extraDamage;
+  const coat = w.item?.coating && w.item.coating.ticks > 0 ? THROWABLES[w.item.coating.kind] : null;
   return {
     ...(extra ? { elemental: { dice: { count: extra.count, sides: extra.sides, bonus: 0 }, type: extra.type } } : {}),
+    ...(coat?.coat ? { coated: { dice: coat.coat, type: coat.damageType } } : {}),
     item: w.item, base: w.base, rule, ability, abilityModifier, abilityDamage: abilityModifier, abilityHit: abilityModifier, magic,
     styleHit: 0, styleDamage: 0, styleName: null, featHit: 0, featDamage: 0, featName: null,
     proficiency: w.proficiency, proficient: w.proficiency > 0, twoHanded: w.twoHanded,
@@ -544,20 +552,49 @@ function withSpellAC(ac: ArmorClass, buffs: Player['buffs']): ArmorClass {
   return spell ? { ...ac, spell, total: ac.total + spell } : ac;
 }
 
+/** Armor Class with what potions add: haste's +2, then an Elixir of Barkskin's floor (rules/Elixirs.ts). */
+function withPotionAC(ac: ArmorClass, potion: PotionState, buffs: Player['buffs']): ArmorClass {
+  const hasteBonus = hasted(potion, buffs) ? HASTE_ARMOR_CLASS : 0;
+  const lift = Math.max(0, elixirArmorClass(potion) - (ac.total + hasteBonus));
+  const bonus = hasteBonus + lift;
+  return bonus ? { ...ac, potion: bonus, total: ac.total + bonus } : ac;
+}
+
+/** The scores with an elixir's: Hill Giant Strength sets STR to its score when it is the higher (rules/Elixirs.ts). */
+function withElixirScores(scores: Abilities, potion: PotionState): Abilities {
+  const strength = elixirStrength(potion);
+  if (strength <= scores.scores.strength) return scores;
+  return { scores: { ...scores.scores, strength }, modifiers: { ...scores.modifiers, strength: abilityModifier(strength) } };
+}
+
+/** What a hero's STR score comes from: their class, level and build, the gear they wear and an elixir drunk. */
+type StrengthBearer = Partial<Pick<Player, 'equipped' | 'heroClass' | 'build' | 'potion'>> & { playerStats: { level: number } };
+
+/** What a hero's STR score is now, gear and elixir and all, worked out alone (it is asked every tick: how much they carry). */
+export function strengthScore(player: StrengthBearer): number {
+  const base = baseScores(heroClass(player.heroClass), player.playerStats.level, player.build);
+  return withElixirScores(abilities(player.equipped ?? {}, base), player.potion).scores.strength;
+}
+
+/** Kilograms the hero can carry, bag and worn gear together: 15 pounds a point of STR (rules/Encumbrance.ts). */
+export function carryCapacity(player: StrengthBearer): number {
+  return carryCapacityKg(strengthScore(player));
+}
+
 /** Everything the inventory's character sheet shows, from the player's class and what they wear. */
-export function characterSheet(player: Pick<Player, 'equipped' | 'playerStats' | 'health' | 'heroClass' | 'build' | 'featuresOff' | 'actionSurge' | 'featsOn' | 'arcana' | 'buffs'>): CharacterSheet {
+export function characterSheet(player: Pick<Player, 'equipped' | 'playerStats' | 'health' | 'heroClass' | 'build' | 'featuresOff' | 'actionSurge' | 'featsOn' | 'arcana' | 'buffs' | 'potion'>): CharacterSheet {
   const equipped = player.equipped ?? {};
   // A Bladesinger is trained beyond the wizard's own (Training in War and Song).
   const cls = trainedClass(heroClass(player.heroClass), player.build);
   const level = player.playerStats.level;
   const base = baseScores(cls, level, player.build);
-  const scores = abilities(equipped, base);
+  const scores = withElixirScores(abilities(equipped, base), player.potion);
   const styles = player.build ?? null;
   const off = player.featuresOff ?? NONE_OFF;
   const feats = featEffects(cls, level, player.build, player.featsOn ?? NONE_OFF);
   const proficiency = proficiencyBonus(level);
   const school = schoolNow(player, equipped, proficiency);
-  const ac = withSpellAC(withSchoolAC(armorClass(equipped, scores.modifiers, cls, styles, feats), school), player.buffs);
+  const ac = withPotionAC(withSpellAC(withSchoolAC(armorClass(equipped, scores.modifiers, cls, styles, feats), school), player.buffs), player.potion, player.buffs);
   const surge = (player.actionSurge ?? 0) > 0 ? ACTION_SURGE_ATTACKS_FACTOR : 1;
   const offHand = offHandAttack(equipped, scores.modifiers, level, cls, ac.proficient, styles, feats);
   // Magic Weapon and Shadow Blade shape the weapon in hand (rules/SpellWeapons.ts).

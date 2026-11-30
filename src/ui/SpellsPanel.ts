@@ -33,7 +33,7 @@ import type { DamageType } from '../rules/DamageTypes';
 import { damageTypeName } from '../rules/Names';
 import { SPELL_VARIANTS, variantChoices } from '../rules/SpellVariants';
 import type { SpellVariant } from '../rules/SpellVariants';
-import { RING_COLOURS } from '../systems/ConditionRingSystem';
+import { VARIANT_COLOURS } from '../rules/SpellVariants';
 
 type Rect = { x: number; y: number; w: number; h: number };
 /**
@@ -638,7 +638,7 @@ export class SpellsPanel {
   private addVariantOption(r: Rectangle, variant: SpellVariant): void {
     const g = new Graphics();
     this.drawBox(g, r);
-    const colour = RING_COLOURS[variant];
+    const colour = VARIANT_COLOURS[variant];
     g.rect(r.x + 1, r.y + 1, r.width - 2, r.height - 2).fill({ color: colour, alpha: TYPE_TINT_ALPHA });
     const label = new PixelLabel(text(`skills.variant.${variant}`), { color: colour, align: 'center', shadow: true });
     label.position.set(Math.round(r.x + r.width / 2), Math.round(r.y + (r.height - 8) / 2));

@@ -6,12 +6,14 @@ import { loadSheets } from './SpriteSheet';
 import { registerSheet } from '../render/Sheets';
 import { allSheets, registerLazyArt } from './SheetCatalog';
 import { FLAME_PROPS } from '../level/Props';
+import { HEAL_CROSS_FRAMES, HEAL_CROSS_SHEET } from '../render/SpellVfx';
 import { sheetInfo } from '../render/Sheets';
 import { loadVfx } from '../render/Vfx';
 import {
   BRINK_BLOCK, BRINK_DARKEST_GROUND, CAVE_BRINKS, CAVE_ROCK_CUT, CAVE_SHEET, ROCK_BLACK, ROCK_CUT, SLANT_FACE, SLANT_RIM, SLANT_SHEAR,
   caveSlantKey, slantShift,
 } from '../level/CaveTerrain';
+import { buildBackpackArt } from '../entities/Backpack';
 import type { SlantLean } from '../level/CaveTerrain';
 import {
   genSpellBoltSheet, genPuddleSheet,
@@ -165,6 +167,53 @@ function buildCampfireStrip(): void {
  * The hearth under a campfire: a ring of the tileset's warm cobbles (the cobblestone face's stones, cols 5–8, rows
  * 22–24), unlike the floor round it, darkening a little to a sooty rim.
  */
+/**
+ * The blue crosses that rise off a body a potion heals (systems/Potions.ts `quaff`): a strip of HEAL_CROSS_FRAMES frames, each
+ * HEAL_CELL wide and tall, in which every cross of HEAL_CROSSES rises from the foot of the frame to its top, fading in and out,
+ * a share of its way out of step with the others. A cross is CROSS_SIZE px across, its arms CROSS_ARM thick, a pale core
+ * line along them and a dark edge round them, so it reads on any floor.
+ */
+const HEAL_CELL = { w: 28, h: 34 };
+const HEAL_CROSSES = [{ x: 5, lag: 0 }, { x: 14, lag: 0.45 }, { x: 22, lag: 0.2 }, { x: 10, lag: 0.7 }];
+const CROSS_SIZE = 7;
+const CROSS_ARM = 3;
+const CROSS_FILL = '#4aa8ff';
+const CROSS_CORE = '#d4ecff';
+const CROSS_EDGE = 'rgba(8,24,64,0.85)';
+
+/** One cross, its middle at (cx, cy), drawn with its edge, its fill and its core. */
+function drawCross(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
+  const half = Math.floor(CROSS_SIZE / 2);
+  const arm = Math.floor(CROSS_ARM / 2);
+  const bar = (color: string, grow: number, thin: number): void => {
+    ctx.fillStyle = color;
+    ctx.fillRect(cx - half - grow, cy - arm - grow + thin, CROSS_SIZE + 2 * grow, CROSS_ARM + 2 * grow - 2 * thin);
+    ctx.fillRect(cx - arm - grow + thin, cy - half - grow, CROSS_ARM + 2 * grow - 2 * thin, CROSS_SIZE + 2 * grow);
+  };
+  bar(CROSS_EDGE, 1, 0);
+  bar(CROSS_FILL, 0, 0);
+  bar(CROSS_CORE, 0, 1);
+}
+
+function buildHealCrosses(): void {
+  const { w, h } = HEAL_CELL;
+  const canvas = createCanvas(w * HEAL_CROSS_FRAMES, h);
+  const ctx = context2d(canvas);
+  ctx.imageSmoothingEnabled = false;
+  for (let frame = 0; frame < HEAL_CROSS_FRAMES; frame++) {
+    for (const cross of HEAL_CROSSES) {
+      const t = (frame / HEAL_CROSS_FRAMES + cross.lag) % 1;
+      ctx.globalAlpha = Math.sin(t * Math.PI);
+      drawCross(ctx, frame * w + cross.x, Math.round(h - CROSS_SIZE - t * (h - 2 * CROSS_SIZE)));
+    }
+  }
+  ctx.globalAlpha = 1;
+  const texture = Texture.from(canvas);
+  texture.source.scaleMode = 'nearest';
+  setTexture(HEAL_CROSS_SHEET, texture);
+  registerSheet(HEAL_CROSS_SHEET, { frameWidth: w, frameHeight: h });
+}
+
 const HEARTH = { w: 50, h: 22 };
 const HEARTH_STONES = { x: 80, y: 352, w: 64, h: 48 };
 const HEARTH_SOOT = 0.35;
@@ -289,6 +338,8 @@ export async function loadAllAssets(onProgress?: (done: number, total: number) =
   buildTorchStrip();
   buildCampfireStrip();
   buildCampfireFloor();
+  buildHealCrosses();
+  buildBackpackArt();
   buildFlamePropsOut();
   buildCaveBrinks();
   buildCaveRockCut();

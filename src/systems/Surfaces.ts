@@ -26,7 +26,9 @@ import { kindleAround } from './Snuff';
  * - grease is difficult terrain — every body in it moves at half its pace — and slick: a body caught in it when it appears,
  *   or stepping into it, makes a Dexterity save or falls prone (`knockDown`): it neither moves nor acts until it is up, and
  *   blows against it have advantage. Fire takes it: grease touched by fire becomes a fire;
- * - fire burns: every round (6 s) whoever stands in it takes 1d4 fire, and a body stepping in saves or catches fire;
+ * - grease asks its save again every round (6 s) of everyone still standing in it;
+ * - fire burns: a body stepping in, and every round (6 s) everyone still standing in it, makes a Dexterity save or takes 1d4
+ *   fire and catches fire;
  * - a body on fire (`burning`) takes 1d4 fire a round until it burns out; standing in water puts it out;
  * - webs (the Web spell) fill a square: difficult terrain, and a body caught in them when they appear, or stepping in, makes a
  *   Dexterity save or is restrained there (systems/SpellHolds.ts) until a Strength check breaks it free. Fire burns them away
@@ -251,9 +253,22 @@ export function burn(body: Entity, by: number, dice: Dice, type: DamageType = 'f
   else hitMob(body, source, damage, true, type);
 }
 
-/** A round of fire on the floor: everyone standing in it burns. */
+/** A round of fire on the floor for a body standing in it: a Dexterity save, or it takes the fire and catches fire. */
+function scorch(surface: Surface, body: Entity): void {
+  if (dexSave(body, surface.surface.dc ?? DEFAULT_GREASE_DC)) return;
+  burn(body, surface.surface.owner, FIRE_DAMAGE);
+  setAlight(body, surface.surface.owner);
+}
+
+/** A round of grease for a body still on its feet in it: its save again, or it slips. */
+function slipAgain(surface: Surface, body: Entity): void {
+  if (!isDown(body)) slipOrNot(body, surface);
+}
+
+/** A round of fire or grease on the floor: everyone standing in it saves again (fire burns them, grease throws them down). */
 function blaze(surface: Surface): void {
-  forEachBodyIn(surface, (body) => burn(body, surface.surface.owner, FIRE_DAMAGE));
+  const fire = surface.surface.kind === 'fire';
+  forEachBodyIn(surface, (body) => (fire ? scorch(surface, body) : slipAgain(surface, body)));
 }
 
 /** Whether a body stands in water (a puddle, charged or not). */
@@ -290,7 +305,7 @@ function burnOn(body: Entity): void {
 const burningBodies = world.with('burning');
 const downHeroes = world.with('knockedDown');
 
-/** A patch's tick: its time runs down; fire burns every round; feet that step in are tested. */
+/** A patch's tick: its time runs down; fire and grease ask their save of everyone in them every round; feet that step in are tested. */
 function updateSurface(surface: Surface): void {
   const s = surface.surface;
   if (s.kind !== 'grease' && s.kind !== 'fire' && s.kind !== 'web') return;
@@ -299,7 +314,7 @@ function updateSurface(surface: Surface): void {
     return;
   }
   forEachBodyIn(surface, (body) => tread(surface, body));
-  if (s.kind !== 'fire' || --s.pulse > 0) return;
+  if (s.kind === 'web' || --s.pulse > 0) return;
   s.pulse = TURN_TICKS;
   blaze(surface);
 }

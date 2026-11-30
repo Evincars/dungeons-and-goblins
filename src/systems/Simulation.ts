@@ -1,3 +1,5 @@
+import { drawSpellFlashes, updateSpellFlashes } from './Counterspell';
+import { updateBackpacks } from './BackpackSystem';
 import type { Container } from 'pixi.js';
 import type { Level } from '../level/Level';
 import { beginPerception } from '../ai/perception/spatial';
@@ -62,6 +64,7 @@ import { hitMob } from './Hits';
 import { updateFeatureTimers, updateSurvivor } from './FeatureSystem';
 import { updateSchools } from './SchoolSystem';
 import { updateLastingSpells } from './LastingSpells';
+import { updatePotions } from './Potions';
 import { updateSurfaces } from './Surfaces';
 import { updateDancingLights } from './DancingLights';
 import { updateFogClouds } from './FogCloud';
@@ -136,6 +139,8 @@ export const SIMULATION: readonly System[] = [
   ({ level }) => updateDoors(level),
   () => updateExit(),
   () => updateShop(),
+  () => updateBackpacks(),
+  () => updateSpellFlashes(),
   ({ level }) => updateRest(level),
   ({ level }) => updateBuildLock(level),
   ({ level }) => updateSafeRooms(level),
@@ -148,6 +153,7 @@ export const SIMULATION: readonly System[] = [
   () => updateFeatureTimers(),
   () => updateSchools(),
   ({ level }) => updateLastingSpells(level),
+  () => updatePotions(),
   () => updateSpellHolds(),
   ({ level }) => updateInvisibility(level),
   () => updateGusts(),
@@ -175,6 +181,7 @@ export const PRESENTATION: readonly System[] = [
   ({ gameLayer }) => updateBars(gameLayer),
   ({ gameLayer }) => updateRollTexts(gameLayer),
   ({ gameLayer }) => updateConditionRings(gameLayer),
+  ({ gameLayer }) => drawSpellFlashes(gameLayer),
   ({ gameLayer }) => updateMarker(gameLayer),
   ({ overLayer, level }) => updateAimGuide(overLayer, level),
   ({ gameLayer, tick }) => updateMist(gameLayer, tick),

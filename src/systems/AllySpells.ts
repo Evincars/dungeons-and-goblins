@@ -58,6 +58,8 @@ export function castOnAlly(caster: Player, def: SpellDef, x: number, y: number):
   else if (def.buff === 'protection_from_evil_and_good') buffs.protection = def.durationTicks;
   else if (def.buff === 'invisibility') castInvisibility(caster, ally, def);
   else if (def.buff === 'magic_weapon') enchantWeapon(buffs, def);
+  else if (def.buff === 'haste') buffs.haste = def.durationTicks;
+  else if (def.buff === 'protection_from_energy') wardAgainst(buffs, def);
   const look = SPELL_VFX[def.id]?.aura;
   if (look) playVfx(look, ally.position.x, ally.position.y, BODY_MIDDLE);
   logLine(ally, allyLine(def), 'heal');
@@ -67,6 +69,7 @@ export function castOnAlly(caster: Player, def: SpellDef, x: number, y: number):
 /** What the companion is told over their head: warded, invisible, or the spell's name. */
 function allyLine(def: SpellDef): string {
   if (def.buff === 'protection_from_evil_and_good') return text('roll.warded');
+  if (def.buff === 'haste') return text('roll.hasted');
   return def.buff === 'invisibility' ? text('roll.invisible') : spellName(def.id);
 }
 
@@ -74,6 +77,12 @@ function allyLine(def: SpellDef): string {
 function enchantWeapon(buffs: NonNullable<Player['buffs']>, def: SpellDef): void {
   buffs.magicWeapon = def.durationTicks;
   buffs.weaponBonus = weaponBonus(def.level);
+}
+
+/** Protection from Energy: the companion resists the energy it was bound against (its `damageType`, chosen on binding). */
+function wardAgainst(buffs: NonNullable<Player['buffs']>, def: SpellDef): void {
+  buffs.energyWard = def.durationTicks;
+  buffs.energy = def.damageType;
 }
 
 /** How much faster a hero walks: Longstrider's 10 feet while it lasts. */

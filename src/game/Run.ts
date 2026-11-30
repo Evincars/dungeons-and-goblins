@@ -25,18 +25,21 @@ export const STARTING_FLASKS = 2;
 export const STARTING_POISONS = 1;
 /** The spell scrolls every hero sets out with, one of each (rules/Scrolls.ts): anyone can read them, once. */
 export const STARTING_SCROLLS: readonly SpellId[] = ['magic_missile', 'cure_wounds', 'burning_hands'];
+/** The healing potions every hero sets out with, one of each of the three lesser kinds (the Supreme the trader sells). */
+export const STARTING_POTIONS = ['potion_of_healing', 'potion_of_greater_healing', 'potion_of_superior_healing'] as const;
 
-/** The things to throw, drink and read at the top of a new hero's bag: the flasks, the poison and the scrolls. */
+/** The things to throw, drink and read at the top of a new hero's bag: the flasks, the poison, the potions and the scrolls. */
 function startingConsumables(): InventoryItem[] {
   return [
     ...Array.from({ length: STARTING_FLASKS }, () => consumable('alchemists_fire')),
     ...Array.from({ length: STARTING_POISONS }, () => consumable('basic_poison')),
+    ...STARTING_POTIONS.map(consumable),
     ...STARTING_SCROLLS.map(scroll),
   ];
 }
 
 /**
- * What a hero sets out with: two flasks of Alchemist's Fire, a vial of Basic Poison and three scrolls, then one of each kind
+ * What a hero sets out with: two flasks of Alchemist's Fire, a vial of Basic Poison, three healing potions and three scrolls, then one of each kind
  * of weapon, shield and armour they are trained in (a wizard's dagger, quarterstaff, light crossbow… and robe; a fighter's
  * martial arms and every armour), in that order, as long as the load stays light enough for their STR not to slow them
  * (rules/Encumbrance.ts); the rest the trader sells.

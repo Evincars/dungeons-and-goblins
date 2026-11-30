@@ -21,9 +21,9 @@ export function elixirOf(potion: PotionState): ThrowableDef | null {
   return potion && potion.elixir !== '' ? THROWABLES[potion.elixir] : null;
 }
 
-/** Whether a Potion of Speed's haste is on. */
-export function hasted(potion: PotionState): boolean {
-  return (potion?.haste ?? 0) > 0;
+/** Whether haste is on: a Potion of Speed's, or the Haste spell a companion holds on the hero (`buffs.haste`). */
+export function hasted(potion: PotionState, buffs?: Player['buffs']): boolean {
+  return (potion?.haste ?? 0) > 0 || (buffs?.haste ?? 0) > 0;
 }
 
 /** The STR score an elixir sets (0: none). */

@@ -14,7 +14,7 @@ const GLYPH_H = 8;
 export type SheetValue = { readonly view: Container; readonly hit: Rectangle; set(value: string): void };
 
 /**
- * A read-only field of the character sheet (hit points, damage): a black well with one even 1 px rim, its short name at the
+ * A read-only field of the character sheet (hit points, damage): a black well with no rim, its short name at the
  * top in the field's accent colour over a hairline of it, and its value underneath in the accent.
  */
 export class SheetField implements SheetValue {
@@ -25,7 +25,7 @@ export class SheetField implements SheetValue {
 
   constructor(caption: string, x: number, y: number, w: number, h: number, accent: number) {
     this.hit = new Rectangle(x, y, w, h);
-    const frame = drawOrnateWell(new Graphics(), 0, 0, w, h)
+    const frame = drawOrnateWell(new Graphics(), 0, 0, w, h, null)
       .rect(ACCENT_INSET, ACCENT_Y, w - 2 * ACCENT_INSET, 1).fill({ color: accent, alpha: ACCENT_ALPHA });
     const label = new PixelLabel(caption, { color: accent, align: 'center', shadow: true });
     label.position.set(Math.round(w / 2), CAPTION_Y);

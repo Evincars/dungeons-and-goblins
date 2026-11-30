@@ -13,6 +13,7 @@ export const CONDITION_ICONS = {
   deafened: 'absorb-elements-thunder-damage', enfeebled: 'feeble', poisoned: 'poisoned', incapacitated: 'incapacitated',
   invisible: 'invisible', burning: 'burning', bleeding: 'bleeding', dazed: 'dazed', maimed: 'crippled', off_balance: 'off-balance',
   weak_grip: 'weak-grip', chest_trauma: 'chest-trauma', gaping_wounds: 'open-wound', hamstrung: 'hamstrung', disarmed: 'disarmed',
+  slowed: 'encumbered', cursed: 'cursed-dread',
 } as const satisfies Record<ShownCondition, string>;
 
 /** The texture key of a condition's icon. */

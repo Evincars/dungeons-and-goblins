@@ -1,3 +1,4 @@
+import { slowedPace } from './SpellHolds';
 import { Rectangle } from 'pixi.js';
 import { fullyLaden, loadKg, loadPace } from '../rules/Encumbrance';
 import { world, q } from '../world';
@@ -255,8 +256,8 @@ function drivePlayer(walker: Walker): void {
   const kg = loadKg(walker.inventory, walker.equipped);
   const capacity = carryCapacity(walker);
   const pace = sprintFactor(walker, moving, fullyLaden(kg, capacity)) * loadPace(kg, capacity);
-  const haste = hasted(walker.potion) ? HASTE_SPEED_FACTOR : 1;
-  const spd = (walker.speed ?? 1.0) * pace * featSpeedFactor(walker) * athleteSpeedFactor(walker) * schoolSpeedFactor(walker) * longstriderFactor(walker) * haste;
+  const haste = hasted(walker.potion, walker.buffs) ? HASTE_SPEED_FACTOR : 1;
+  const spd = (walker.speed ?? 1.0) * pace * featSpeedFactor(walker) * athleteSpeedFactor(walker) * schoolSpeedFactor(walker) * longstriderFactor(walker) * haste * slowedPace(walker);
   const vel = walker.velocity;
   if (pi.up)    vel.y -= spd;
   if (pi.down)  vel.y += spd;

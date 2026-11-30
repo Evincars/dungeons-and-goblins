@@ -12,10 +12,12 @@ import { COMBAT_LOG_SIZES, saveSettings, settings } from '../game/Settings';
 import { THEME } from './Theme';
 
 /**
- * The sizes the log can be drawn at (its width and how many lines it shows), smallest first; the header's − and + step
- * through them, and the step chosen is kept in the settings (game/Settings.ts `combatLogSize`).
+ * The sizes the log can be drawn at (how many lines it shows; it only grows upwards, always this wide, so the quick bar
+ * keeps the middle of the screen), smallest first; the header's − and + step through them, and the step chosen is kept in
+ * the settings (game/Settings.ts `combatLogSize`).
  */
-const LOG_SIZES = [{ w: 152, lines: 5 }, { w: 168, lines: 8 }, { w: 184, lines: 12 }, { w: 200, lines: 16 }] as const;
+const LOG_W = 160;
+const LOG_SIZES = [{ w: LOG_W, lines: 5 }, { w: LOG_W, lines: 8 }, { w: LOG_W, lines: 12 }, { w: LOG_W, lines: 16 }] as const;
 const MAX_LINES = Math.max(...LOG_SIZES.map((size) => size.lines));
 const MAX_W = Math.max(...LOG_SIZES.map((size) => size.w));
 /** The padding inside, the header's height, and the distance from the screen's edges. */

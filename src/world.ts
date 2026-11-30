@@ -11,6 +11,7 @@ import type { WeaponBase } from './rules/WeaponTable';
 import type { AttackProfile } from './rules/Combat';
 import type { Dice, DieSides } from './rules/Dice';
 import type { SpellId } from './rules/Spells';
+import type { CurseKind } from './rules/SpellVariants';
 import type { QuickBinding } from './rules/Spellbook';
 import type { ThrowableId, ThrownKind } from './rules/Throwables';
 import type { DamageType } from './rules/DamageTypes';
@@ -243,7 +244,11 @@ export const PUDDLE_FRAMES = { water: 0, shock: 1, grease: 2, fire: 3, web: 4 } 
  * A spell holding a body in a condition (systems/SpellHolds.ts): the spell, the ticks it may still last, its caster's entity id,
  * the DC of the save that ends it and the ticks until that save comes round again (at the end of each of its turns).
  */
-export type SpellHold = { spell: SpellId; ticks: number; by: number; dc: number; pulse: number };
+/**
+ * A spell's hold on a body (systems/SpellHolds.ts): the spell, its ticks left, its caster, the DC, the ticks to its next save;
+ * Bestow Curse's `curse` as bound, and (its curse on turns) the ticks of a turn it is losing (`lost`).
+ */
+export type SpellHold = { spell: SpellId; ticks: number; by: number; dc: number; pulse: number; curse?: CurseKind; lost?: number };
 
 /** The kinds of damage that leave their mark on a body for a while after the blow (systems/Afflictions.ts). */
 export const AFFLICTION_KINDS = ['fire', 'poison', 'acid', 'cold', 'lightning'] as const;
@@ -497,6 +502,11 @@ export type Entity = {
     blur?: number; mirrorImage?: number; images?: number; shadowBlade?: number; bladeDice?: number;
     /** Magic Weapon: its ticks, and the bonus it gives the weapon in hand (+1, more cast higher). */
     magicWeapon?: number; weaponBonus?: number;
+    /**
+     * Haste (twice the pace, +2 AC, rules/Elixirs.ts `hasted`) and Protection from Energy (half damage of `energy`), cast by a
+     * companion and held by their concentration: the ticks each lasts.
+     */
+    haste?: number; energyWard?: number; energy?: DamageType;
   };
   /**
    * The conditions spells hold the body in (heroes and foes alike, systems/SpellHolds.ts): Hold Person's paralysis, Tasha's
@@ -900,6 +910,13 @@ export type Entity = {
    * a piece of gear buried with its dead.
    */
   stash?: { coins: number; gear?: boolean };
+  /**
+   * A fallen hero's backpack (game/Fallen.ts): everything they carried and wore, and their gold, left where they fell for
+   * the others to take (systems/BackpackSystem.ts); `owner` is the fallen hero's name.
+   */
+  backpack?: { owner: string; items: InventoryItem[]; gold: number };
+  /** A spell's icon rising over the head for a moment (Counterspell as it reacts, systems/Counterspell.ts). */
+  spellFlash?: { spell: SpellId; ticks: number };
   /** Mist breathes out of it (a portal; drawn by systems/MistSystem.ts, every screen for itself). */
   mist?: true;
   /**
@@ -965,6 +982,7 @@ export const q = {
   glowing:     world.with('position', 'glow'),
   removed:     world.with('removed'),
   summons:     world.with('position', 'velocity', 'radius', 'health', 'summon'),
+  backpacks:   world.with('position', 'backpack'),
   zones:       world.with('position', 'zone'),
   surfaces:    world.with('position', 'surface'),
 };

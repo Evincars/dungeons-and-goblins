@@ -1,4 +1,4 @@
-import { isPlayer } from '../world';
+import { isPlayer, world } from '../world';
 import type { Entity } from '../world';
 import { resolveAttack } from '../rules/Combat';
 import type { AttackOutcome, AttackProfile } from '../rules/Combat';
@@ -17,7 +17,8 @@ import { inDimLight, inFog } from '../ai/perception/obscured';
 import { holdsShadowBlade } from '../rules/SpellWeapons';
 import { isOtherworldly } from '../rules/Conditions';
 import { isAsleep } from './SleepSpell';
-import { heldIn } from './SpellHolds';
+import { cursedBy, heldIn, slowedArmorPenalty } from './SpellHolds';
+import { rollDice } from '../rules/Dice';
 import { seesInvisible } from './Invisibility';
 import { imageTakes } from './Illusions';
 import { dazedArmorPenalty, markedAttackMode } from './WeaponMarks';
@@ -33,12 +34,27 @@ import { actionBlow, afterActionBlow } from './WeaponActions';
  * undead's its own, anything else (the training dummy) 10.
  */
 export function armorClassOf(target: Entity): number {
+  // Slow takes 2 from anyone's Armor Class (systems/SpellHolds.ts).
+  return baseArmorClass(target) - slowedArmorPenalty(target);
+}
+
+function baseArmorClass(target: Entity): number {
   // Dazed by a weapon action, a foe's Dexterity no longer guards it (systems/WeaponMarks.ts).
   if (target.mobType) return MONSTERS[target.mobType].ac - dazedArmorPenalty(target);
   if (target.summon) return target.summon.ac;
   if (target.decoy) return target.decoy.ac;
   if (isPlayer(target)) return characterSheet(target).armorClass.total + evasiveBonus(target);
   return UNARMORED_AC;
+}
+
+/** Bestow Curse on damage: the curser's hits on the cursed deal this much necrotic more. */
+const CURSE_DICE = { count: 1, sides: 8, bonus: 0 } as const;
+
+/** A hit on a body the attacker cursed with Bestow Curse on damage deals 1d8 more. */
+function withCurseDamage(outcome: AttackOutcome, attacker: Entity | undefined, target: Entity): AttackOutcome {
+  const id = attacker ? world.id(attacker) : undefined;
+  if (!outcome.hit || id === undefined || !cursedBy(target, 'curse_damage', id)) return outcome;
+  return { ...outcome, damage: outcome.damage + rollDice(CURSE_DICE) };
 }
 
 /** True Strike (systems/LastingSpells.ts): the hero's next attack roll has advantage, and uses it up. */
@@ -120,7 +136,8 @@ function withHolds(attack: AttackProfile, attacker: Entity | undefined, target: 
   const near = close(attacker, target);
   if (heldIn(target, 'paralyzed') || heldIn(target, 'restrained') || heldIn(target, 'blinded')) mode = better(mode);
   if (heldIn(target, 'laughing')) mode = near ? better(mode) : worse(mode);
-  if (heldIn(attacker, 'restrained') || heldIn(attacker, 'blinded')) mode = worse(mode);
+  // Restrained, blinded, or cursed on its attacks (Bestow Curse): its own attacks at disadvantage.
+  if (heldIn(attacker, 'restrained') || heldIn(attacker, 'blinded') || cursedBy(attacker, 'curse_attacks')) mode = worse(mode);
   const crit = heldIn(target, 'paralyzed') && near;
   if (mode === attack.mode && !crit) return attack;
   return { ...attack, mode, ...(crit ? { critOnHit: true } : {}) };
@@ -172,7 +189,7 @@ export function strike(target: Entity, attack: AttackProfile, logOn: Entity | un
   if (image) return image;
   // A weapon blow carries the hero's readied weapon action and stance (systems/WeaponActions.ts).
   const prepared = spell ? attack : withShadowBlade(prepareBlow(actionBlow(attack, logOn), logOn, target), logOn, target);
-  const outcome = resolveAttack(withTrueStrike(withFirstStrike(withCircumstances(prepared, logOn, target), logOn), logOn), armorClassOf(target));
+  const outcome = withCurseDamage(resolveAttack(withTrueStrike(withFirstStrike(withCircumstances(prepared, logOn, target), logOn), logOn), armorClassOf(target)), logOn, target);
   if (!spell) afterBlow(logOn, target, outcome);
   if (!spell) afterActionBlow(logOn, target, outcome);
   if (outcome.critical && target.position) sound.playSound('critical', target.position.x, target.position.y);

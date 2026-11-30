@@ -129,8 +129,9 @@ function notes(spell: CatalogSpell, castLevel: number, heroLevel: number, learnt
 }
 
 /**
- * The tooltip of a spell cast at `castLevel` by a hero of `heroLevel`, kept short: its kind, what it rolls, the start of its
- * text and its chips; `more` (Alt) holds the whole text, its higher levels, and its attack, casting time and duration in full.
+ * The tooltip of a spell cast at `castLevel` by a hero of `heroLevel`, kept short: its kind, what it rolls, what it does in the
+ * game (src/data/spells.json `text`; the start of the tabletop text for one not in the game yet) and its chips; `more` (Alt)
+ * keeps the tabletop rules: the whole text, its higher levels, and its attack, casting time and duration in full.
  */
 export function spellTopic(spell: CatalogSpell, castLevel: number, heroLevel: number, learntAt?: number): TipTopic {
   const icon = spellIconKey(spell.id) ?? undefined;
@@ -142,7 +143,7 @@ export function spellTopic(spell: CatalogSpell, castLevel: number, heroLevel: nu
     text('spell.tip.duration', { duration: spell.duration }),
   ];
   const more: TipTopic = { ...shared, body: spell.description + higher, detail: [...full, ...notes(spell, castLevel, heroLevel, learntAt)] };
-  return { ...shared, body: shortText(spell.description), detail: notes(spell, castLevel, heroLevel, learntAt), more };
+  return { ...shared, body: spell.played || shortText(spell.description), detail: notes(spell, castLevel, heroLevel, learntAt), more };
 }
 
 /** "from -> to" when a number changes with the cast level, else null. */
@@ -178,6 +179,11 @@ export function castLevelTopic(spell: CatalogSpell, castLevel: number, heroLevel
  */
 export function damageChoiceTopic(spell: CatalogSpell, type: DamageType): TipTopic {
   const name = capitalised(damageTypeName(type));
+  // Protection from Energy picks the energy it wards against, not the damage it deals.
+  if (spell.id === 'protection_from_energy') {
+    const vars = { spell: spell.name, type: name.toLowerCase() };
+    return { title: name, subtitle: text('skills.damage_choice.ward_subtitle', vars), headline: { text: name, color: DAMAGE_COLORS[type] }, body: text('skills.damage_choice.ward', vars) };
+  }
   const follows = type === 'fire' ? text('skills.damage_choice.fire') : chargesWater(type) ? text('skills.damage_choice.water') : '';
   return {
     title: name,

@@ -553,8 +553,8 @@ function withSpellAC(ac: ArmorClass, buffs: Player['buffs']): ArmorClass {
 }
 
 /** Armor Class with what potions add: haste's +2, then an Elixir of Barkskin's floor (rules/Elixirs.ts). */
-function withPotionAC(ac: ArmorClass, potion: PotionState): ArmorClass {
-  const hasteBonus = hasted(potion) ? HASTE_ARMOR_CLASS : 0;
+function withPotionAC(ac: ArmorClass, potion: PotionState, buffs: Player['buffs']): ArmorClass {
+  const hasteBonus = hasted(potion, buffs) ? HASTE_ARMOR_CLASS : 0;
   const lift = Math.max(0, elixirArmorClass(potion) - (ac.total + hasteBonus));
   const bonus = hasteBonus + lift;
   return bonus ? { ...ac, potion: bonus, total: ac.total + bonus } : ac;
@@ -594,7 +594,7 @@ export function characterSheet(player: Pick<Player, 'equipped' | 'playerStats' |
   const feats = featEffects(cls, level, player.build, player.featsOn ?? NONE_OFF);
   const proficiency = proficiencyBonus(level);
   const school = schoolNow(player, equipped, proficiency);
-  const ac = withPotionAC(withSpellAC(withSchoolAC(armorClass(equipped, scores.modifiers, cls, styles, feats), school), player.buffs), player.potion);
+  const ac = withPotionAC(withSpellAC(withSchoolAC(armorClass(equipped, scores.modifiers, cls, styles, feats), school), player.buffs), player.potion, player.buffs);
   const surge = (player.actionSurge ?? 0) > 0 ? ACTION_SURGE_ATTACKS_FACTOR : 1;
   const offHand = offHandAttack(equipped, scores.modifiers, level, cls, ac.proficient, styles, feats);
   // Magic Weapon and Shadow Blade shape the weapon in hand (rules/SpellWeapons.ts).

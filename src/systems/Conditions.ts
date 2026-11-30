@@ -14,7 +14,7 @@ import type { WeaponCondition } from '../rules/WeaponActions';
  * body (systems/ConditionRingSystem.ts), told under the pointer (ui/ConditionTip.ts).
  */
 
-export type ShownCondition = Condition | Exclude<WeaponCondition, 'prone'> | 'burning' | 'laughing' | 'enfeebled' | 'maddened';
+export type ShownCondition = Condition | Exclude<WeaponCondition, 'prone'> | 'burning' | 'laughing' | 'enfeebled' | 'maddened' | 'slowed' | 'cursed';
 
 /** The weapon actions' conditions a foe may be in (systems/WeaponMarks.ts; prone is told with the rest). */
 const WEAPON_MARKS = ['bleeding', 'dazed', 'maimed', 'off_balance', 'weak_grip', 'chest_trauma', 'gaping_wounds', 'hamstrung', 'disarmed'] as const;
@@ -34,6 +34,8 @@ export function conditionsOn(body: Entity, out: ShownCondition[]): ShownConditio
   if (heldIn(body, 'blinded') || (body.position && inFog(body.position.x, body.position.y))) out.push('blinded');
   if (heldIn(body, 'deafened')) out.push('deafened');
   if (heldIn(body, 'enfeebled')) out.push('enfeebled');
+  if (heldIn(body, 'slowed')) out.push('slowed');
+  if (heldIn(body, 'cursed')) out.push('cursed');
   if (body.burning) out.push('burning');
   if (body.weaponMarks || body.mobWeapon === 'unarmed') pushWeaponMarks(body, out);
   return out;

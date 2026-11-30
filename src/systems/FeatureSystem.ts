@@ -26,7 +26,7 @@ import { isCatalogSpell, quickBinding } from '../rules/Spellbook';
 import { ARCANE_RECOVERY_TOP_LEVEL } from '../rules/Schools';
 import { shelteredBySculpt, useSchoolFeature } from './SchoolSystem';
 import { raiseUndead } from './SummonSystem';
-import { failsSave, saveMode } from './SpellHolds';
+import { failsSave, saveMode, slowedSavePenalty } from './SpellHolds';
 
 /**
  * The active class features (rules/ClassFeatures.ts), used from the quick bar with the cast key. Each does its work
@@ -237,7 +237,8 @@ export function heroSaveRoll(hero: Player, stat: StatName, dc: number, die: DieR
   // Paralysed (Hold Person), Strength and Dexterity saves fail outright.
   if (failsSave(hero, stat)) return { total: 0, success: false };
   const sheet = characterSheet(hero);
-  const bonus = sheet.saves[stat].bonus + shieldSave(hero, sheet.feats.shieldSaves, stat);
+  // Slowed (Slow): its Dexterity saves at -2.
+  const bonus = sheet.saves[stat].bonus + shieldSave(hero, sheet.feats.shieldSaves, stat) - slowedSavePenalty(hero, stat);
   const mode = withRestraint(mageSlayerMode(hero, sheet.feats.mageSlayer, spellBy), saveMode(hero, stat));
   const first = rollD20(mode, die) + bonus;
   if (first >= dc) return { total: first, success: true };

@@ -28,6 +28,8 @@ const RULE = 0x2a303a;
 const RULE_GAP = 4;
 /** The worked-out numbers under the description (how an AC or a damage roll adds up). */
 const DETAIL_COLOR = 0x8fd18f;
+/** A part of a table starts this far under the part before it. */
+const TABLE_HEADING_GAP = 5;
 /** A table's two columns: at least this far apart, and the space round the rule over its total. */
 const TABLE_COLUMN_GAP = 14;
 const TABLE_RULE_GAP = 2;
@@ -103,9 +105,10 @@ export type TipTopic = {
 
 /**
  * A row of a tooltip's table: a part's name and what it adds ("STR modifier", "+3"), in its colour; `total` is the sum,
- * set off by a rule above it and drawn in gold.
+ * set off by a rule above it and drawn in gold; a `heading` starts a part of the table (its label in gold, a gap above it
+ * unless it is the first row).
  */
-export type TipRow = { label: string; value: string; color?: number; total?: boolean };
+export type TipRow = { label: string; value: string; color?: number; total?: boolean; heading?: boolean };
 
 /** The figure that matters most, and the line under it. */
 export type TipHeadline = { text: string; color: number; under?: readonly TipRun[] };
@@ -378,7 +381,8 @@ function drawChips(into: Container, chips: readonly TipRun[], width: number, top
 function tableHeight(rows: readonly TipRow[]): number {
   if (!rows.length) return 0;
   const totals = rows.filter((row) => row.total).length;
-  return DETAIL_GAP + rows.length * LINE_H + totals * (2 * TABLE_RULE_GAP + 1);
+  const headings = rows.filter((row, i) => row.heading && i > 0).length;
+  return DETAIL_GAP + rows.length * LINE_H + totals * (2 * TABLE_RULE_GAP + 1) + headings * TABLE_HEADING_GAP;
 }
 
 /**
@@ -387,13 +391,14 @@ function tableHeight(rows: readonly TipRow[]): number {
  */
 function drawTable(into: Container, rows: readonly TipRow[], top: number): { y: number; w: number } {
   if (!rows.length) return { y: top, w: 0 };
-  const names = rows.map((row) => new PixelLabel(row.label, { color: row.total ? THEME.title : THEME.text, shadow: true }));
+  const names = rows.map((row) => new PixelLabel(row.label, { color: row.heading ? row.color ?? THEME.title : row.total ? THEME.title : THEME.text, shadow: true }));
   const values = rows.map((row) => new PixelLabel(row.value, { color: row.total ? THEME.title : row.color ?? DETAIL_COLOR, shadow: true, align: 'right' }));
   const w = Math.max(...names.map((n) => n.textWidth)) + TABLE_COLUMN_GAP + Math.max(...values.map((v) => v.textWidth));
   const rules = new Graphics();
   into.addChild(rules);
   let y = top + DETAIL_GAP;
   rows.forEach((row, i) => {
+    if (row.heading && i > 0) y += TABLE_HEADING_GAP;
     if (row.total) {
       rules.rect(PAD, y + TABLE_RULE_GAP, w, 1).fill({ color: RULE });
       y += 2 * TABLE_RULE_GAP + 1;

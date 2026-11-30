@@ -76,7 +76,7 @@ const TOLD_APART: ReadonlySet<string> = new Set(['arcane_ward', 'portent']);
 const BUFF_NAMES = [
   ['bladeWard', 'blade_ward'], ['shield', 'shield'], ['stoneskin', 'stoneskin'], ['trueStrike', 'true_strike'],
   ['longstrider', 'longstrider'], ['protection', 'protection_from_evil_and_good'], ['blur', 'blur'], ['shadowBlade', 'shadow_blade'],
-  ['magicWeapon', 'magic_weapon'],
+  ['magicWeapon', 'magic_weapon'], ['haste', 'haste'], ['energyWard', 'protection_from_energy'],
 ] as const;
 /** A spell holding the hero (an enemy's Hold Person, webs…) is shown in this colour. */
 const HELD_COLOR = 0xff6a5a;

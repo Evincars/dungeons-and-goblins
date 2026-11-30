@@ -36,7 +36,7 @@ import { bindingFeatId } from '../rules/Feats';
 import { damageTypeName, featName } from '../rules/Names';
 import { THEME } from './Theme';
 import { DAMAGE_COLORS } from './TipText';
-import { RING_COLOURS } from '../systems/ConditionRingSystem';
+import { VARIANT_COLOURS } from '../rules/SpellVariants';
 import { settings } from '../game/Settings';
 import { ORNATE_BAR_PAD, ORNATE_GLOW, drawOrnateWell, ornateBarTexture } from './OrnateFrame';
 
@@ -235,7 +235,7 @@ function boundTopic(binding: QuickBinding, heroLevel: number, castWith: Player['
 function withVariant(topic: TipTopic, binding: QuickBinding): TipTopic {
   const variant = binding.variant;
   if (!variant) return topic;
-  const line = { text: text('hud.slot.variant', { condition: text(`condition.${variant}.name`) }), color: RING_COLOURS[variant] };
+  const line = { text: text('hud.slot.variant', { condition: text(`condition.${variant}.name`) }), color: VARIANT_COLOURS[variant] };
   return { ...topic, detail: [line, ...(topic.detail ?? [])] };
 }
 
@@ -477,7 +477,7 @@ export class QuickBar {
     if (type) view.typeMark.poly([1, SLOT - 1 - TYPE_MARK, 1 + TYPE_MARK, SLOT - 1, 1, SLOT - 1]).fill({ color: DAMAGE_COLORS[type] });
     // What the spell was bound to do (Blindness or Deafness), a corner in its condition's colour.
     const variant = binding?.variant;
-    if (variant) view.typeMark.poly([1, SLOT - 1 - TYPE_MARK, 1 + TYPE_MARK, SLOT - 1, 1, SLOT - 1]).fill({ color: RING_COLOURS[variant] });
+    if (variant) view.typeMark.poly([1, SLOT - 1 - TYPE_MARK, 1 + TYPE_MARK, SLOT - 1, 1, SLOT - 1]).fill({ color: VARIANT_COLOURS[variant] });
   }
 
   /**

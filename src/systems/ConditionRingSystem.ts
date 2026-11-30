@@ -21,7 +21,7 @@ export const RING_COLOURS = {
   maddened: 0xe0303a, frightened: 0x9b4dff, blinded: 0xb4bcc8, deafened: 0x7f8aa0, enfeebled: 0x7a8a5a, poisoned: 0x7fc23a,
   incapacitated: 0xc0c0c0, invisible: 0xffffff, burning: 0xff5a1a,
   bleeding: 0xc8102e, dazed: 0xf0d050, maimed: 0xb070ff, off_balance: 0xffa040, weak_grip: 0x8fcf5a, chest_trauma: 0xff4a6a,
-  gaping_wounds: 0xa01818, hamstrung: 0x9a7aff, disarmed: 0x60b0ff,
+  gaping_wounds: 0xa01818, hamstrung: 0x9a7aff, disarmed: 0x60b0ff, slowed: 0x7fa8d8, cursed: 0x8a3ab0,
 } as const satisfies Record<ShownCondition, number>;
 
 /** The ring's art: a band of runes this wide (px of its radius) at scale 1. */

@@ -69,6 +69,8 @@ export type GuestCommand =
   | { kind: 'pause'; paused: boolean }
   /** Hand the item on a square of the inventory to another player. */
   | { kind: 'give'; from: ItemSquare; to: PlayerSlot }
+  /** Take the item at this index of the backpack within reach (-1: its gold and everything, game/PlayerActions.ts `TAKE_ALL`). */
+  | { kind: 'take'; index: number }
   /** Drop the item on a square of the inventory at the hero's feet. */
   | { kind: 'drop'; from: ItemSquare }
   /** Throw the item on a square of the inventory at a point of the world; drink the potion on one. */
@@ -275,6 +277,7 @@ export function validCommand(value: unknown): value is GuestCommand {
   if (value.kind === 'vote_answer') return typeof value.agree === 'boolean' && (value.dice === undefined || isDiceCount(value.dice));
   if (value.kind === 'pause') return typeof value.paused === 'boolean';
   if (value.kind === 'give') return isItemSquare(value.from) && isPlayerSlot(value.to);
+  if (value.kind === 'take') return Number.isInteger(value.index) && Number(value.index) >= -1 && Number(value.index) < MAX_ITEMS;
   if (value.kind === 'drop' || value.kind === 'drink' || value.kind === 'read') return isItemSquare(value.from);
   if (value.kind === 'coat') return isItemSquare(value.from) && isItemSquare(value.weapon);
   if (value.kind === 'throw') return isItemSquare(value.from) && isFiniteNumber(value.x) && isFiniteNumber(value.y) && Math.abs(value.x) <= MAX_AIM && Math.abs(value.y) <= MAX_AIM;

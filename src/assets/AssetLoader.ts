@@ -13,6 +13,7 @@ import {
   BRINK_BLOCK, BRINK_DARKEST_GROUND, CAVE_BRINKS, CAVE_ROCK_CUT, CAVE_SHEET, ROCK_BLACK, ROCK_CUT, SLANT_FACE, SLANT_RIM, SLANT_SHEAR,
   caveSlantKey, slantShift,
 } from '../level/CaveTerrain';
+import { buildBackpackArt } from '../entities/Backpack';
 import type { SlantLean } from '../level/CaveTerrain';
 import {
   genSpellBoltSheet, genPuddleSheet,
@@ -338,6 +339,7 @@ export async function loadAllAssets(onProgress?: (done: number, total: number) =
   buildCampfireStrip();
   buildCampfireFloor();
   buildHealCrosses();
+  buildBackpackArt();
   buildFlamePropsOut();
   buildCaveBrinks();
   buildCaveRockCut();

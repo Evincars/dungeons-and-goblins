@@ -416,7 +416,7 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   what it does (`ui/ItemSummary.ts`) and price, the inventory's tooltip under the pointer) asks before each trade; it buys for
   half the price, `SELL_SHARE`, and offers what it bought back once, `shopNpc.resale`. Heroes set out with 10 gold
   (`STARTING_GOLD`), two flasks of Alchemist's Fire (`STARTING_FLASKS`), a vial of Basic Poison (`STARTING_POISONS`), three
-  scrolls (`STARTING_SCROLLS`) and one of each weapon, shield and armour they are trained in, as long as it does not slow them
+  scrolls (`STARTING_SCROLLS`), the three lesser healing potions (`STARTING_POTIONS`) and one of each weapon, shield and armour they are trained in, as long as it does not slow them
   (`giveStartingKit`); a hero carries 15 pounds a point of STR (`carryCapacity`, `rules/CharacterSheet.ts`; an Elixir of Hill
   Giant Strength lifts it), past 80 % of it they slow, to a walk with no sprint at all of it, and past 115 % they take nothing more (`rules/Encumbrance.ts`).
   Blood splashes from a hero or a foe a blow
@@ -501,6 +501,19 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   `dropAlong`); walking back into it is at half pace. An enemy caster casts it only when it would blow a hero over a drop.
   Misty Step (`kind: teleport`, `systems/MistyStep.ts`) steps to the nearest free place in sight towards the aim within its
   range (`stepTarget`; none: refused before the cast, the aim guide shows where).
+- Third-level spells: Haste (`ally`, `buffs.haste`: twice the pace and +2 AC as a Potion of Speed, `hasted`, held by the
+  caster's concentration); Protection from Energy (`ally`, `buffs.energyWard`/`energy`: half the damage of the energy picked
+  when it is bound, the Chromatic Orb's row of boxes, `rules/DamageChoice.ts` `WARD_CHOICES`); Slow (`hex` with `count` 6 in a
+  cube, `slowed`, heroes and foes alike: `slowedPace` half pace, `slowedPeriod` attacks, volleys and casts twice as slow and one
+  blow a swing, -2 AC in `armorClassOf` and -2 DEX saves, `foeSaveModifier`/`heroSaveRoll`; a WIS save each round ends it; the
+  enemy wizard casts it on the heroes); Bestow Curse (`hex`, `cursed`, its curse picked when it is bound, `rules/SpellVariants.ts`
+  `CURSES`: attacks at disadvantage, the curser's hits 1d8 more, or a WIS save each round or the turn is lost, `lost`; no save
+  ends it); Counterspell (`kind: counter`, `systems/Counterspell.ts`: never cast by hand; recovered on a hero's quick bar it
+  stops a spell of its level or lower an enemy casts within reach, a higher one on a check, then recovers its long while; its
+  icon rises over the hero's head, `spellFlash`); Animate Dead (`kind: raise`: the corpse under the crosshair rises as the
+  caster's zombie in its own look, `raiseCorpse`). Blink, Feign Death, Fly, Gaseous Form, Glyph of Warding and Remove Curse are
+  kept but hidden. Every castable spell's tooltip says what it does in the game (`spells.json` `text`), the tabletop rules under
+  Alt; a hex held by concentration ends the caster's old concentration before it lays its holds.
 - Gust of Wind blows out the wall torches, campfires and open-flamed candles (`FLAME_PROPS`, their art without the flame
   `prop_<kind>_out` made at load) along its line (`systems/Snuff.ts`, `torch_out` / `campfire_out`; their light, sparks and flicker
   kept in `snuffed`; a guest snuffs its own on the wind's `vfx` signal); fire lights them again — wherever fire sets grease alight
@@ -578,7 +591,7 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   damage dealt, natural 20s and 1s on this level (`playerStats.damageDealt`, `critHits`, `critMisses`). The training dummy
   stands still until struck, then plays one of its three hit rows (a heavy blow spins it, `systems/DummySystem.ts`);
   Burning Hands is a cone of flame particles from the caster's hands towards the aim (`vfx/burning-hands.json`, played by
-  `playBurstArt` in `systems/SpellSystem.ts`). The combat log lies under the HUD, so tooltips and dialogs open over it; its header's − and + step it through `LOG_SIZES` (kept as `settings.combatLogSize`), and an entry too long for it wraps under itself, set in.
+  `playBurstArt` in `systems/SpellSystem.ts`). The combat log lies under the HUD, so tooltips and dialogs open over it; its header's − and + step it through `LOG_SIZES` (kept as `settings.combatLogSize`; it grows only upwards, always `LOG_W` wide, so the quick bar keeps the middle), and an entry too long for it wraps under itself, set in.
 - Enemies walk on steadily (no limp: `MOB_CONFIGS` speeds are their steady pace), and one whose place in the ring round its
   target lies further round walks round to it on a wider ring (`RING_WALK_ROUND`, `ai/execution/pursuit.ts`) rather than
   pressing into the target's body. An enemy knocked back hard by a blow may be driven over a pit's or chasm's edge, and falls (`MovementSystem.ts`
@@ -590,8 +603,11 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   `QuickBarProfile.ts`: for each hero class how many quick-bar squares show and three presets of the whole bar, loaded with
   `loadBindings` (the `load_bindings` command) in a safe room only, a square it cannot bind any more left empty), player actions (item gifts too), the party's votes
   (`Party.ts`: one synced `party` entity; rests and the lever ask through it, and act once everyone agrees), death
-  (`Fallen.ts`: a hero who dies or falls into a pit stays down until the party goes deeper, leaving their gear and gold
-  on the floor; the fallen get no share of experience or gold and no say in votes or loot rolls; the run is over when
+  (`Fallen.ts`: a hero who dies or falls into a pit stays down until the party goes deeper, no healing reaching them, leaving
+  their gear and gold in a backpack where they fell (`entities/Backpack.ts`, `backpack`, framed and used as anything else;
+  `systems/BackpackSystem.ts` opens the inventory with it in place of the character pages, `ui/LootPage.ts` over the
+  generic `ui/ItemGrid.ts` with the bag's filters: a double click, Ctrl and a click or the menu's Take takes an item, Take all
+  or Space everything and the gold, through the host, `PlayerActions.takeFromBackpack`, the `take` command; empty, it goes); the fallen get no share of experience or gold and no say in votes or loot rolls; the run is over when
   the whole party is down, and `Run.ts` `descend` brings the fallen back with their experience but nothing else (every hero
   keeps their quick-bar bindings and switched features and feats); in co-op
   the fallen watch their companions, `Spectate.ts`), resting (`Rest.ts`: short and long rests; in a short rest each hero
@@ -631,13 +647,15 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   `ui/ActionTopic.ts`, and a click binds it to the quick bar as `action:<id>`), warnings, who wears it and the spells on it (Magic Weapon, Shadow Blade), and at its foot its sort, properties
   (two-handed in yellow), range, weight and price. A weapon's damage of another kind is dealt on every hit of its blows and
   arrows (`systems/WeaponHits.ts`, `AttackProfile.elemental`), and fire sets the one struck, hero or foe, alight for two
-  rounds (`WEAPON_BURN_TICKS`). Its character sheet (`AbilityGrid`, `SheetField` — wells with one even 1 px rim; the damage left, the Armor Class on a shield in
-  the middle (`ShieldField`), the hit points right; the level as large as the rest, no Perception, the heal dice a row of their own;
-  gilt rules and the gilt divider beside the gear, `drawOrnateRule`/`drawOrnateDivider` —, `SheetInfoPanel`, `ProficiencyPanel`, tooltips in
-  `SheetTopics`; the column scrolls when it is too tall; beside each hand's square, as Baldur's Gate shows them, its to-hit ("+7")
-  and the damage of one hit ("5-15", the weapon's damage of another kind and its poison counted in), each with a tooltip whose
-  table of two columns, `TipTopic.table`, lays out what it is made of, `ui/WeaponFigures.ts`; bare figures, lit faintly under
-  the pointer; the gold and the weight over the bag follow a coin and a weight, on a plate of the bag panel's look); the bag's panel drawn in the ornate
+  rounds (`WEAPON_BURN_TICKS`). Its character sheet (`AbilityGrid` — the modifiers only, the scores in their tooltips —,
+  `SheetField` — black wells with no rim; the damage left (one hit's span, "5-15"), the Armor Class on a shield in the middle
+  (`ShieldField`), the hit points right, no rule between them and the abilities; no Perception, the heal dice a row of their
+  own; gilt rules and the gilt divider beside the gear, `drawOrnateRule`/`drawOrnateDivider` —, `SheetInfoPanel`,
+  `ProficiencyPanel`, tooltips in `SheetTopics`; the column scrolls when it is too tall; the damage field's tooltip is
+  Baldur's Gate's table of two columns, `TipTopic.table` with a `heading` for each hand, of what each hand's to-hit and one
+  hit's damage are made of, `ui/WeaponFigures.ts` `handTable`); the hero's level, class and a bar of the experience to the
+  next level stand beside their name over the bag (`ui/LevelBadge.ts`, the experience in its tooltip); the gold and the
+  weight over the bag follow a coin and a weight, on a plate of the bag panel's look; both panels' tops in line; the bag's panel drawn in the ornate
   look (`settings.inventoryLook`, a checkbox in Settings; `ui/OrnateFrame.ts`: a pixel-art frame of carved dark wood and gilt,
   black wells for cells, laid over the classic art) or the classic art; the gear panel in the same frame (no crest; its slots wells with an even 1 px rim, as the quick bar's squares); the quick bar
   in a frame of the same wood sized to the

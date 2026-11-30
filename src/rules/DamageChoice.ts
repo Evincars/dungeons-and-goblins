@@ -13,8 +13,14 @@ import type { SpellDef } from './Spells';
 
 const NONE: readonly DamageType[] = [];
 
-/** The kinds of damage a caster may pick for this spell (none when it deals one kind only). */
+/** Protection from Energy: the energy its ward turns aside, picked when it is bound. */
+const ENERGIES: readonly DamageType[] = ['acid', 'cold', 'fire', 'lightning', 'thunder'];
+const WARD_CHOICES: Readonly<Record<string, readonly DamageType[]>> = { protection_from_energy: ENERGIES };
+
+/** The kinds of damage a caster may pick for this spell (none when it deals one kind only), or the energy a ward turns aside. */
 export function damageChoices(spell: string): readonly DamageType[] {
+  const ward = WARD_CHOICES[spell];
+  if (ward) return ward;
   if (!isCatalogSpell(spell)) return NONE;
   const types = CATALOG[spell].effect?.damageTypes ?? NONE;
   return types.length > 1 ? types : NONE;

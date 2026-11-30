@@ -40,12 +40,12 @@ export function crosshairTarget(): CrosshairTarget {
 
 /**
  * Something a player can use: the shop keeper, the exit, an unopened chest, the lever before it is pulled, a prop
- * not yet searched, an item lying on the floor.
+ * not yet searched, an item lying on the floor, a fallen hero's backpack.
  */
 function isInteractable(e: Entity): boolean {
   if (e.removed) return false;
   const closed = (!!e.exitButton && !e.exitButton.activated) || (!!e.chest && !e.chest.opened) || (!!e.lever && !e.lever.pulled);
-  return closed || !!e.shopNpc || !!e.stash || !!e.item;
+  return closed || !!e.shopNpc || !!e.stash || !!e.item || !!e.backpack;
 }
 
 /**

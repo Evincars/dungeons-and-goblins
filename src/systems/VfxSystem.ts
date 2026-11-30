@@ -245,7 +245,7 @@ function followLasting(gameLayer: Container): void {
     spot.x = hero.position.x;
     spot.y = hero.position.y - BODY_MIDDLE;
     spot.z = hero.position.y + IN_FRONT;
-    follow(hero, 'haste', HASTE_AURA, hasted(hero.potion) && !hero.removed && !hiddenHere(hero), spot, gameLayer);
+    follow(hero, 'haste', HASTE_AURA, hasted(hero.potion, hero.buffs) && !hero.removed && !hiddenHere(hero), spot, gameLayer);
   }
   for (const zone of zones) {
     const look = SPELL_VFX[zone.zone.spell]?.zone;

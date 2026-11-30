@@ -50,17 +50,22 @@ export function createDecoy(x: number, y: number, owner: number): Entity {
   });
 }
 
+/** A fallen foe's body raised (Animate Dead the spell): its character art and the scale it was drawn at. */
+export type RaisedBody = { def: string; scale: number };
+
 /**
  * An undead of this kind for the hero `owner` (an entity id) at (x, y): `extraHealth` from Undead Thralls, `damageBonus`
  * (the necromancer's proficiency bonus) added to its blow.
  */
-export function createUndead(kind: SummonKind, x: number, y: number, owner: number, extraHealth: number, damageBonus: number): Entity {
+export function createUndead(kind: SummonKind, x: number, y: number, owner: number, extraHealth: number, damageBonus: number, body?: RaisedBody): Entity {
   const stats = UNDEAD_STATS[kind];
-  const look = UNDEAD_LOOKS[kind];
-  const def = characterDef(ORC.id);
+  const grave = UNDEAD_LOOKS[kind];
+  // A raised corpse (Animate Dead the spell) keeps its own art and size; the necromancer's own raising wears the orc's.
+  const look = body ? { scale: body.scale, tint: grave.tint } : grave;
+  const def = characterDef(body?.def ?? ORC.id);
   const health = stats.health + extraHealth;
-  const parts = characterComponents(ORC.id, look.scale);
-  const yOffset = groundOffset(ORC, look.scale);
+  const parts = characterComponents(def.id, look.scale);
+  const yOffset = groundOffset(def, look.scale);
   return world.add({
     position: { x, y },
     velocity: { x: 0, y: 0 },

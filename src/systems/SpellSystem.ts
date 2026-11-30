@@ -1,3 +1,4 @@
+import { corpseAt, raiseCorpse } from './SummonSystem';
 import { world, q, isActivePlayer, isPlayer, isTarget, QUICK_SLOTS, Team } from '../world';
 import { bindingActionId } from '../rules/WeaponActions';
 import type { WeaponActionId } from '../rules/WeaponActions';
@@ -60,11 +61,12 @@ import { castSleep, lull, lulls } from './SleepSpell';
 import { allyAt, allyInReach, castOnAlly } from './AllySpells';
 import { castFogCloud } from './FogCloud';
 import { elementalHit } from './WeaponHits';
-import { castHex, foeAt, foeInReach, heroHeld, holdOnHit } from './SpellHolds';
+import { castHex, foeAt, foeInReach, foeSaveModifier, heroHeld, holdOnHit, slowedPeriod } from './SpellHolds';
 import { revealOnAct } from './Invisibility';
 import { castGust } from './GustOfWind';
 import { castMistyStep, stepTarget } from './MistyStep';
-import { boundVariant } from '../rules/SpellVariants';
+import { boundVariant, isCurse } from '../rules/SpellVariants';
+import type { CurseKind } from '../rules/SpellVariants';
 import type { SpellVariant } from '../rules/SpellVariants';
 import type { HoldKind } from '../rules/Conditions';
 
@@ -239,6 +241,15 @@ function castTarget(caster: Player, def: SpellDef, level: Level): { x: number; y
     refuse(caster, text('roll.no_target'));
     return null;
   }
+  // Counterspell is never cast by hand: ready on the quick bar, it reacts by itself (systems/Counterspell.ts).
+  if (def.kind === 'counter') {
+    refuse(caster, text('roll.counter_auto'));
+    return null;
+  }
+  if (def.kind === 'raise' && !corpseAt(caster, target.x, target.y, def.range)) {
+    refuse(caster, text('roll.no_corpse'));
+    return null;
+  }
   if (def.kind !== 'teleport') return target;
   const step = stepTarget(level, caster, def, target.x, target.y);
   if (!step) refuse(caster, text('roll.no_place'));
@@ -360,14 +371,27 @@ function startCast(caster: Player, level: Level): void {
     ticks: 0, dirX: aim.x, dirY: aim.y, released: false, spell: def.id, level: binding.level, targetX: target.x, targetY: target.y,
     ...(binding.damageType ? { damageType: binding.damageType } : {}), ...(variant ? { variant } : {}),
   });
-  book.recovery[slot] = def.recoveryTicks;
-  caster.castCooldown = SPELL_STATS.cooldown;
+  // Slowed (Slow): a spell recovers twice as slowly.
+  book.recovery[slot] = def.recoveryTicks * slowedPeriod(caster);
+  caster.castCooldown = SPELL_STATS.cooldown * slowedPeriod(caster);
 }
 
-/** The condition a hex holds its target in: the one bound (Blindness or Deafness), else the spell's own. */
+/** The condition a hex holds its target in: the one bound (Blindness or Deafness), else the spell's own (a curse is `cursed`). */
 function holdFor(def: SpellDef, variant: SpellVariant | undefined): HoldKind | 'charmed' {
-  if (variant) return variant;
+  if (variant && !isCurse(variant)) return variant;
   return def.condition ?? 'charmed';
+}
+
+/** Animate Dead: the fallen foe aimed at rises as the caster's undead (it may have been cleared away since the cast began). */
+function castRaise(caster: Player, def: SpellDef, x: number, y: number): void {
+  const corpse = corpseAt(caster, x, y, def.range);
+  if (corpse) raiseCorpse(caster, corpse);
+}
+
+/** Bestow Curse's curse as bound (its first, curse on attacks, when none was). */
+function curseOf(def: SpellDef, variant: SpellVariant | undefined): CurseKind | undefined {
+  if (def.condition !== 'cursed') return undefined;
+  return variant && isCurse(variant) ? variant : 'curse_attacks';
 }
 
 export const impactOf = (def: SpellDef): SpellEffect => ({ shape: def.effect.shape, colour: def.effect.colour, scale: def.effect.scale });
@@ -415,7 +439,7 @@ function castMissiles(caster: Player, def: SpellDef, dirX: number, dirY: number)
  */
 function burstHits(caster: Player, def: SpellDef, foe: Entity, dc: number): void {
   // A burst always has a save (Dexterity unless its spell names another).
-  const modifier = foe.mobType ? MONSTERS[foe.mobType].modifiers[def.save ?? 'dexterity'] : 0;
+  const modifier = foeSaveModifier(foe, def.save ?? 'dexterity');
   const save = foreseenSave(foe, caster, modifier, dc);
   const rolled = Math.max(MIN_HIT_DAMAGE, rollDice(def.damage, false, rollDie, 0, lowestFace(characterSheet(caster), def.damageType)) + spellDamageBonus(caster, def.id));
   const damage = save.success ? savedDamage(caster, def.level, rolled) : rolled;
@@ -585,9 +609,10 @@ function release(caster: Player, cast: NonNullable<Entity['casting']>): void {
   else if (def.kind === 'sleep') castSleep(caster, def, cast.dirX, cast.dirY);
   else if (def.kind === 'ally') castOnAlly(caster, def, targetX, targetY);
   else if (def.kind === 'fog') castFogCloud(caster, def, targetX, targetY);
-  else if (def.kind === 'hex') castHex(caster, def, targetX, targetY, holdFor(def, cast.variant));
+  else if (def.kind === 'hex') castHex(caster, def, targetX, targetY, holdFor(def, cast.variant), curseOf(def, cast.variant));
   else if (def.kind === 'gust') castGust(caster, def, cast.dirX, cast.dirY);
   else if (def.kind === 'teleport') castMistyStep(caster, targetX, targetY);
+  else if (def.kind === 'raise') castRaise(caster, def, targetX, targetY);
   else if (def.kind === 'missiles') castMissiles(caster, def, cast.dirX, cast.dirY);
   else if (def.kind === 'burst') castBurst(caster, def, targetX, targetY, cast.dirX, cast.dirY);
   else if (def.kind === 'zone') castZone(caster, def, cast.level ?? base.level, targetX, targetY);

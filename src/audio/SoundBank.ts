@@ -352,6 +352,12 @@ export const SPELL_SOUNDS = {
   gust_of_wind: 'cast_thunderwave',
   misty_step: 'cast_healing_word',
   web: 'cast_chill_touch',
+  haste: 'cast_healing_word',
+  protection_from_energy: 'cast_healing_word',
+  slow: 'cast_chill_touch',
+  bestow_curse: 'cast_chill_touch',
+  counterspell: 'cast_guiding_bolt',
+  animate_dead: 'cast_chill_touch',
 } as const satisfies Record<SpellId, SfxName>;
 
 export const SPELL_IMPACTS = {

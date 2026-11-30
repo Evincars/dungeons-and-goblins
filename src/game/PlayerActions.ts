@@ -1,4 +1,5 @@
-import { q, isActivePlayer, isPlayer } from '../world';
+import { q, isActivePlayer, isPlayer, world } from '../world';
+import { pay } from './Purse';
 import { THROWABLES, bindingItemId, coats, drinkable, isThrowableId, itemBinding } from '../rules/Throwables';
 import type { ThrowableId } from '../rules/Throwables';
 import { bindingScrollId, isScrollSpell, scrollBinding } from '../rules/Scrolls';
@@ -62,6 +63,11 @@ export type Loadout = { inventory: BagSquare[]; equipped: Partial<Record<EquipSl
 
 /** A square of the inventory screen: one in the bag's grid, or an equipment slot. */
 export type ItemPlace = ItemSquare;
+
+/** The backpack's Take all: its gold and every item, in order. */
+export const TAKE_ALL = -1;
+/** A backpack is within reach a little further than other things (the panel stays open that far, systems/BackpackSystem.ts). */
+const BACKPACK_REACH_SHARE = 1.5;
 
 /** A hero can strain under up to this share of what their STR lets them carry (rules/Encumbrance.ts); anything more and they are overloaded. */
 const OVERLOAD_SHARE = 1.15;
@@ -551,6 +557,49 @@ export function giveItem(giver: Player, from: ItemPlace, to: PlayerSlot): boolea
   return true;
 }
 
+/** The backpack within the hero's reach (a fallen companion's, game/Fallen.ts), if there is one. */
+function backpackNear(player: Player): Entity | undefined {
+  const { x, y } = player.position;
+  return nearby(x, y, REACH * BACKPACK_REACH_SHARE, Sense.usable, keepers).find((e) => !!e.backpack && !e.removed);
+}
+
+/** Takes the gold out of a backpack into the hero's purse. */
+function takeGold(player: Player, bag: NonNullable<Entity['backpack']>): void {
+  if (bag.gold <= 0) return;
+  pay(player, bag.gold);
+  bag.gold = 0;
+}
+
+/**
+ * Host: the hero takes the item at `index` of the backpack within their reach into their bag (as anything found is taken,
+ * refused when the bag is full or too heavy), or with TAKE_ALL its gold and then every item, in order, until one is refused.
+ * The backpack goes once it is empty. Returns how many items were taken.
+ */
+export function takeFromBackpack(player: Player, index: number): number {
+  const entity = backpackNear(player);
+  const bag = entity?.backpack;
+  if (!entity || !bag || player.health.current <= 0) return 0;
+  let taken = 0;
+  if (index === TAKE_ALL) {
+    takeGold(player, bag);
+    while (bag.items.length > 0 && receiveItem(player, bag.items[0])) {
+      bag.items.shift();
+      taken++;
+    }
+  } else if (index >= 0 && index < bag.items.length && receiveItem(player, bag.items[index])) {
+    bag.items.splice(index, 1);
+    taken++;
+  }
+  if (bag.items.length === 0 && bag.gold <= 0) world.addComponent(entity, 'removed', true);
+  return taken;
+}
+
+/** The backpack's Take (an item's index) or Take all (TAKE_ALL): at once here, or asked of the host for a guest. */
+export function requestTake(player: Player, index: number): void {
+  if (coop.role === 'guest') coop.sendCommand({ kind: 'take', index });
+  else takeFromBackpack(player, index);
+}
+
 /** The inventory's "Send to": at once here, or asked of the host for a guest. */
 export function requestGive(player: Player, from: ItemPlace, to: PlayerSlot): void {
   if (coop.role === 'guest') coop.sendCommand({ kind: 'give', from, to });
@@ -738,6 +787,10 @@ export function handleGuestCommand(slot: PlayerSlot, command: GuestCommand): voi
   }
   if (command.kind === 'give') {
     giveItem(player, command.from, command.to);
+    return;
+  }
+  if (command.kind === 'take') {
+    takeFromBackpack(player, command.index);
     return;
   }
   const current: Loadout = { inventory: player.inventory ?? [], equipped: player.equipped ?? {} };

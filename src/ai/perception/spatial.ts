@@ -32,7 +32,7 @@ function kindOf(e: Entity): number {
   if (e.spawner) return Sense.nest;
   if (e.loot) return Sense.loot;
   if (e.item) return Sense.item;
-  if (e.shopNpc || e.exitButton || e.chest || e.lever || e.stash) return Sense.usable;
+  if (e.shopNpc || e.exitButton || e.chest || e.lever || e.stash || e.backpack) return Sense.usable;
   if (e.torch) return Sense.torch;
   return 0;
 }
@@ -101,7 +101,7 @@ const moving = new KindIndex(Sense.player | Sense.mob | Sense.loot);
 const still = new KindIndex(STILL_KINDS);
 
 /** The components that make something still (whatever order a co-op guest's copy gains them in). */
-const STILL_PARTS = ['spawner', 'item', 'shopNpc', 'exitButton', 'chest', 'lever', 'stash', 'torch'] as const;
+const STILL_PARTS = ['spawner', 'item', 'shopNpc', 'exitButton', 'chest', 'lever', 'stash', 'backpack', 'torch'] as const;
 /** A still thing placed, taken away or used up: its index is rebuilt at the next question. */
 const stir = () => {
   still.stale = true;

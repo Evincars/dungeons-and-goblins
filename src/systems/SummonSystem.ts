@@ -117,6 +117,43 @@ export function raiseUndead(hero: Player, kind: SummonKind, canStand: (x: number
   return count;
 }
 
+const corpses = world.with('corpse', 'position');
+/** Animate Dead finds the fallen foe whose body lies this near the point aimed at (px). */
+const CORPSE_PICK = 28;
+
+/** The corpse nearest (x, y) within the pick, that also lies within `range` of the caster, if any. */
+export function corpseAt(caster: Player, x: number, y: number, range: number): Entity | undefined {
+  let best: Entity | undefined;
+  let bestD = CORPSE_PICK;
+  for (const corpse of corpses) {
+    if (corpse.removed || distance(corpse.position, caster.position) > range) continue;
+    const d = Math.hypot(corpse.position.x - x, corpse.position.y - y);
+    if (d > bestD) continue;
+    best = corpse;
+    bestD = d;
+  }
+  return best;
+}
+
+/**
+ * Animate Dead, the spell: the fallen foe lying there rises as the hero's undead (a zombie, with the foe's own look, in the
+ * grave's tint) and its corpse is gone; with as many standing as the hero may keep, the oldest crumbles. Returns whether one rose.
+ */
+export function raiseCorpse(hero: Player, corpse: Entity): boolean {
+  const owner = world.id(hero);
+  const body = corpse.corpse;
+  if (owner === undefined || !body || !corpse.position || corpse.removed) return false;
+  if (undeadOf(hero) >= undeadCap(hero)) crumbleOldest(owner);
+  const { x, y } = corpse.position;
+  createUndead(RAISED_KIND, x, y, owner, 0, 0, { def: body.def, scale: body.scale });
+  playEffect(RAISE_EFFECT.shape, RAISE_EFFECT.colour, x, y, AIM_HEIGHT, RAISE_EFFECT.scale);
+  world.addComponent(corpse, 'removed', true);
+  return true;
+}
+
+/** What a corpse raised by the spell rises as. */
+const RAISED_KIND = 'zombie';
+
 /** How many undead the hero has raised that still stand. */
 export function undeadOf(hero: Player): number {
   const owner = world.id(hero);

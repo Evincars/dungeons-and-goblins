@@ -268,8 +268,9 @@ export function drawOrnateCell(g: Graphics, x: number, y: number, w: number, h: 
  */
 export const ORNATE_RIM = 0x5a4838;
 
-export function drawOrnateWell(g: Graphics, x: number, y: number, w: number, h: number, rim = ORNATE_RIM, alpha = CELL_WELL_ALPHA): Graphics {
-  return g.rect(x, y, w, h).fill({ color: CELL_WELL, alpha }).stroke({ color: rim, width: 1, alignment: 1 });
+export function drawOrnateWell(g: Graphics, x: number, y: number, w: number, h: number, rim: number | null = ORNATE_RIM, alpha = CELL_WELL_ALPHA): Graphics {
+  g.rect(x, y, w, h).fill({ color: CELL_WELL, alpha });
+  return rim === null ? g : g.stroke({ color: rim, width: 1, alignment: 1 });
 }
 
 /**

@@ -11,18 +11,23 @@ import type { TooltipContext } from './ItemTooltip';
 import { InfoTooltip } from './InfoTooltip';
 import type { TipTopic } from './InfoTooltip';
 import { SheetField, ShieldField } from './SheetField';
+import { LevelBadge } from './LevelBadge';
+import { BAG_FILTERS } from './ItemGrid';
+import { LootPage } from './LootPage';
+import { activeBackpack } from '../systems/BackpackSystem';
+import { damageFigure } from './WeaponFigures';
 import type { SheetValue } from './SheetField';
-import { armorClassTopic, armorTrainingTopic, damageTopic, hitPointsTopic, statTopic, weaponTrainingTopic } from './SheetTopics';
+import { armorClassTopic, armorTrainingTopic, damageTopic, experienceTopic, hitPointsTopic, statTopic, weaponTrainingTopic } from './SheetTopics';
 import { ProficiencyPanel } from './ProficiencyPanel';
 import { SpellsPanel } from './SpellsPanel';
 import { HudDialog } from './HudDialog';
-import { claimPointer, isAltHeld } from '../systems/InputSystem';
+import { claimPointer, isAltHeld, isKeyDown } from '../systems/InputSystem';
 import { ABILITY_CELL_H, AbilityGrid } from './AbilityGrid';
 import { SheetInfoPanel } from './SheetInfoPanel';
 import { text } from '../core/texts';
 import { PixelLabel } from './PixelText';
 import { THEME } from './Theme';
-import { INVENTORY_COLS, MAX_INVENTORY, bindingOfItem, carriedWeight, freeSquare, moveWorn, requestCoat, requestDrink, requestDrop, requestBind, requestGive, requestLoadout, requestRead } from '../game/PlayerActions';
+import { INVENTORY_COLS, MAX_INVENTORY, TAKE_ALL, requestTake, bindingOfItem, carriedWeight, freeSquare, moveWorn, requestCoat, requestDrink, requestDrop, requestBind, requestGive, requestLoadout, requestRead } from '../game/PlayerActions';
 import { readyThrow } from '../game/ThrowAim';
 import { closeInventory } from '../systems/InventorySystem';
 import { coats, drinkable, isThrowableId, throwableIconKey } from '../rules/Throwables';
@@ -37,8 +42,6 @@ import type { ItemPlace } from '../game/PlayerActions';
 import { fitsSlot, itemIcon, slotFor, slotLabel } from '../entities/Items';
 import { carryCapacity, characterSheet } from '../rules/CharacterSheet';
 import type { CharacterSheet, WeaponAttack } from '../rules/CharacterSheet';
-import { damageFigure, damageTopic as figureDamageTopic, hitFigure, hitTopic } from './WeaponFigures';
-import { formatDamage } from '../rules/Dice';
 import { heroName, spellName } from '../rules/Names';
 import { sound } from '../audio/SoundPlayer';
 import { context2d, createCanvas, imageOf } from '../render/canvas';
@@ -64,7 +67,7 @@ import { coatSecondsLeft } from '../systems/Potions';
 /** inventory.png, measured in its own pixels: the leather bag panel, the cloth gear panel, and its two tabs. */
 const ART = { w: 2752, h: 1536 };
 const BAG_AREA = { x: 78, y: 284, w: 1108, h: 1174 };
-const GEAR_AREA = { x: 1404, y: 320, w: 1264, h: 1138 };
+const GEAR_AREA = { x: 1376, y: 296, w: 1304, h: 1170 };
 /** Where the tabs stand over the gear panel (art pixels; the art's own tabs are not used, see tabFrameTexture). */
 const TABS = [{ x: 1332, y: 6, w: 376, h: 217 }, { x: 1766, y: 6, w: 376, h: 217 }, { x: 2200, y: 6, w: 376, h: 217 }];
 const TAB_TITLES = [text('inventory.tab_gear'), text('inventory.tab_stats'), text('inventory.tab_bar')];
@@ -79,7 +82,7 @@ const BAG_FRAME = { left: 19, right: 1250 };
 /** The whole of the bag panel's art, the iron's corner caps included (art pixels): what the ornate frame lies over. */
 const BAG_ART = { left: 7, top: 212, right: 1261, bottom: 1536 };
 /** The whole of the gear panel's art (its wooden posts included), which the ornate frame covers too. */
-const GEAR_ART = { left: 1295, top: PANEL_TOP, right: 2752, bottom: 1536 };
+const GEAR_ART = { left: 1295, top: BAG_ART.top, right: 2752, bottom: 1536 };
 const IRON = 0x1f222b;
 const IRON_EDGE = 0x4a5563;
 const IRON_OUTLINE = 0x04050a;
@@ -219,6 +222,8 @@ const FIELD_H = 32;
 /** The Armor Class's shield, this wide and tall; the fields beside it stand centred on its height. */
 const SHIELD_W = 36;
 const SHIELD_H = 42;
+/** The fields stand this far under the abilities. */
+const FIELDS_GAP = 5;
 /** Space round each rule, and between the fields. */
 const RULE_GAP = 4;
 const FIELD_GAP = 4;
@@ -281,27 +286,6 @@ type Rect = { x: number; y: number; w: number; h: number };
 /** A weapon coated in poison shows the poison's own picture this big (a share of the cell) in the cell's top right corner. */
 const COAT_BADGE_SHARE = 0.42;
 
-/**
- * Beside each hand's square on the Character tab, under its name, as Baldur's Gate shows them: what the weapon adds to hit
- * ("+7") and the damage one hit deals ("5-15"), each with its tooltip. The lines stand this far apart; the column keeps at
- * least FIGURE_W for them. Under the pointer a figure lies on a faint light (FIGURE_HOVER), its box this far round it.
- */
-const FIGURE_LINE = 11;
-const FIGURE_W = 46;
-const FIGURE_HIT_COLOR = 0xe8c66a;
-/** An off-hand that makes no blow shows what it would make, faintly. */
-const BLOCKED_FIGURE_ALPHA = 0.45;
-const FIGURE_DAMAGE_COLOR = 0xffffff;
-const FIGURE_HOVER = { color: 0xe8c66a, alpha: 0.16, edge: 0.35, padX: 3, padY: 2, radius: 2 };
-
-/** A hand's figures: its slot, its name (moved up over the figures while they show), the two figures and where they lie. */
-type HandFigures = {
-  slot: EquipSlot; name: PixelLabel; nameY: { alone: number; over: number };
-  hit: PixelLabel; damage: PixelLabel; hitBox: Rectangle; damageBox: Rectangle;
-  /** What the figures tell now (null: no weapon in that hand), and whether the hand makes no blow. */
-  attack: WeaponAttack | null; blocked: boolean;
-};
-
 /** The seconds a coat of poison has left, in the cell's bottom left corner, in the poison's green. */
 const COAT_TIME_COLOR = 0x9be36a;
 
@@ -317,14 +301,6 @@ type Square = {
 };
 
 /** A filter over the bag: the kinds of item it shows (null: everything, empty squares too). */
-type BagFilter = { label: string; types: readonly ItemType[] | null };
-const BAG_FILTERS: readonly BagFilter[] = [
-  { label: text('inventory.filter.all'), types: null },
-  { label: text('inventory.filter.weapons'), types: ['weapon'] },
-  { label: text('inventory.filter.armour'), types: ['helmet', 'armor', 'boots'] },
-  { label: text('inventory.filter.shields'), types: ['shield'] },
-  { label: text('inventory.filter.other'), types: ['ring', 'medal', 'consumable', 'scroll'] },
-];
 
 /** What the "Equip" menu calls the hands, when a weapon may go in either. */
 const HAND_CHOICES: Partial<Record<EquipSlot, string>> = {
@@ -347,7 +323,7 @@ type Field = { field: SheetValue; def: FieldDef };
 
 /** Under the stats, side by side: the weapon's damage roll, the Armor Class on its shield in the middle, and hit points (left of the most). */
 const FIELDS: readonly FieldDef[] = [
-  { caption: text('sheet.dmg.short'), accent: THEME.damage, value: (s) => formatDamage(s.attack.damage, s.attack.extra, true), topic: damageTopic },
+  { caption: text('sheet.dmg.short'), accent: THEME.damage, value: (s) => damageFigure(s.attack), topic: damageTopic },
   { caption: text('sheet.ac.short'), accent: THEME.armorClass, value: (s) => String(s.armorClass.total), topic: armorClassTopic, shield: true },
   { caption: text('sheet.hp.short'), accent: THEME.hitPoints, value: (s) => text('sheet.hp.value', { current: s.hitPoints.current, max: s.hitPoints.max }), topic: hitPointsTopic },
 ];
@@ -358,7 +334,7 @@ const FIELDS: readonly FieldDef[] = [
  */
 type Tab = {
   stand: Container; frame: Sprite; glow: Sprite; flare: Sprite; label: PixelLabel; page: Container; hovered: boolean; rect: Rect;
-  lift: number; openedAt: number;
+  lift: number; openedAt: number; hit: Container;
 };
 
 
@@ -781,10 +757,6 @@ export class InventoryOverlay {
   private readonly ornatePanel = new Sprite();
   private readonly ornateGear = new Sprite();
   /** Each hand's to-hit and damage beside its square (the Character tab). */
-  private readonly figures: HandFigures[] = [];
-  /** The light under the figure the pointer is on, and that figure's box. */
-  private readonly figureHover = new Graphics();
-  private figureLit: Rectangle | null = null;
   /** The item whose tooltip is up and where it was asked for, so a coat of poison counting down shows in it as it goes. */
   private tipAt: { place: ItemPlace; x: number; y: number; coated: boolean } | null = null;
   private readonly stopListening: () => void;
@@ -792,6 +764,14 @@ export class InventoryOverlay {
   private shown: { inventory: unknown; equipped: unknown; contents: number; gold: number; hp: number; maxHp: number; progress: string } | null = null;
   /** The title: the hero's name. */
   private readonly title = new PixelLabel('', { color: THEME.title, scale: 2, shadow: true });
+  /** A fallen companion's backpack, shown in place of the character pages while it is open (systems/BackpackSystem.ts). */
+  private lootPage: LootPage | null = null;
+  private lootShown = false;
+  /** The last press on the backpack (which item, when), for a double click; and whether Space was down last update. */
+  private lootPress: { index: number; at: number } | null = null;
+  private spaceHeld = false;
+  /** The hero's level, class and how far to the next level, beside their name. */
+  private readonly levelBadge = new LevelBadge();
   private readonly weight = new PixelLabel('', { color: THEME.buttonText, align: 'right', shadow: true });
 
   /** Over the whole inventory while a spell waits for its quick-bar square (clicks pass through: another spell may be picked). */
@@ -830,7 +810,6 @@ export class InventoryOverlay {
       this.infoTip.hide();
       this.itemMenu.hide();
       this.spells?.closeChoice();
-      this.lightFigure(null);
     }
   }
 
@@ -871,6 +850,7 @@ export class InventoryOverlay {
     this.infoTip.refresh();
     if (!isAltHeld()) this.releaseActions();
     this.updateCoats(player);
+    this.updateLoot();
     const inventory = player.inventory ?? [];
     const equipped = player.equipped ?? {};
     const contents = contentsMark(inventory, equipped);
@@ -887,6 +867,7 @@ export class InventoryOverlay {
 
   destroy(): void {
     setItemDragged(false);
+    this.lootPage?.destroy();
     this.stopListening();
     this.search?.destroy();
     claimPointer(this, false);
@@ -906,7 +887,7 @@ export class InventoryOverlay {
     const title = this.title;
     title.position.set(TITLE.x * K, TITLE.y);
     this.weightIcon.tint = THEME.muted;
-    this.root.addChild(title, this.purse, this.purseArt, this.coin, this.weightIcon, this.gold, this.weight);
+    this.root.addChild(title, this.levelBadge.view, this.purse, this.purseArt, this.coin, this.weightIcon, this.gold, this.weight);
     this.buildBag(designRect(BAG_AREA));
     const gearPage = new Container();
     const skillsPage = new Container();
@@ -918,6 +899,10 @@ export class InventoryOverlay {
     this.quickBarPage = new QuickBarPage(designRect(GEAR_AREA));
     barPage.addChild(this.quickBarPage.view);
     [gearPage, skillsPage, barPage].forEach((page, i) => this.addTab(designRect(TABS[i]), TAB_TITLES[i], page));
+    const gear = designRect(GEAR_AREA);
+    this.lootPage = new LootPage(new Rectangle(gear.x + PAD, gear.y + PAD, gear.w - 2 * PAD, gear.h - 2 * PAD));
+    this.lootPage.onTakeAll = () => this.takeAll();
+    this.root.addChild(this.lootPage.view);
     this.showTab(CHARACTER_TAB, true);
     this.ghost.anchor.set(0.5);
     this.ghost.alpha = GHOST_ALPHA;
@@ -971,7 +956,7 @@ export class InventoryOverlay {
     hit.eventMode = 'static';
     hit.cursor = 'pointer';
     hit.hitArea = new Rectangle(tab.x, tab.y, tab.w, tab.h);
-    const entry: Tab = { stand, frame, glow, flare, label, page, hovered: false, rect: tab, lift: 0, openedAt: -Infinity };
+    const entry: Tab = { stand, frame, glow, flare, label, page, hovered: false, rect: tab, lift: 0, openedAt: -Infinity, hit };
     const index = this.tabs.length;
     hit.on('pointerover', () => this.hoverTab(entry, true));
     hit.on('pointerout', () => this.hoverTab(entry, false));
@@ -1239,7 +1224,7 @@ export class InventoryOverlay {
     const squareX = area.x + PAD;
     const labelX = squareX + size + LABEL_GAP;
     const labels = EQUIP_SLOTS.map((slot) => new PixelLabel(slotLabel(slot), { color: THEME.text, shadow: true }));
-    const dividerX = Math.round(labelX + Math.max(FIGURE_W, ...labels.map((l) => l.textWidth)) + COLUMN_GAP);
+    const dividerX = Math.round(labelX + Math.max(...labels.map((l) => l.textWidth)) + COLUMN_GAP);
     EQUIP_SLOTS.forEach((slot, i) => {
       const y = area.y + PAD + i * rowH;
       const zone = new Rectangle(area.x, y, dividerX - area.x, rowH);
@@ -1247,7 +1232,6 @@ export class InventoryOverlay {
       this.addSquare({ slot }, Math.round(squareX), squareY, size, page, zone);
       labels[i].position.set(Math.round(labelX), Math.round(y + (rowH - GLYPH_H) / 2));
       page.addChild(labels[i]);
-      if (slot === 'primary' || slot === 'secondary') this.addFigures(slot, labels[i], Math.round(labelX), squareY, size, page);
     });
     page.addChild(drawOrnateDivider(new Graphics(), dividerX, Math.round(area.y + PAD), Math.round(area.y + area.h - PAD)));
     const statsX = Math.round(dividerX + COLUMN_GAP);
@@ -1266,93 +1250,6 @@ export class InventoryOverlay {
     sheet.mask = mask;
     this.sheetScrollbar = new ScrollBar(new Rectangle(right - BAG_SCROLLBAR_W, top, BAG_SCROLLBAR_W, window.height));
     page.addChild(sheet, mask, this.sheetScrollbar.view);
-  }
-
-  /**
-   * A hand's to-hit and damage under its name: the name moves up over them while they show (centred beside the square
-   * while they do not). The light under a figure the pointer is on lies behind them all (`figureHover`).
-   */
-  private addFigures(slot: EquipSlot, name: PixelLabel, x: number, squareY: number, size: number, page: Container): void {
-    const top = squareY + Math.max(0, Math.round((size - GLYPH_H - 2 * FIGURE_LINE) / 2));
-    const hit = new PixelLabel('', { color: FIGURE_HIT_COLOR, shadow: true });
-    const damage = new PixelLabel('', { color: FIGURE_DAMAGE_COLOR, shadow: true });
-    hit.position.set(x, top + FIGURE_LINE);
-    damage.position.set(x, top + 2 * FIGURE_LINE);
-    if (!this.figureHover.parent) page.addChild(this.figureHover);
-    page.addChild(hit, damage);
-    const box = (label: PixelLabel) => new Rectangle(label.x - FIGURE_HOVER.padX, label.y - FIGURE_HOVER.padY, FIGURE_W, GLYPH_H + 2 * FIGURE_HOVER.padY);
-    this.figures.push({
-      slot, name, nameY: { alone: name.y, over: top }, hit, damage, hitBox: box(hit), damageBox: box(damage),
-      attack: null, blocked: false,
-    });
-  }
-
-  /**
-   * What each hand's figures tell: the main hand its weapon's blow (bare hands with no weapon in either); the off-hand its
-   * blow of two-weapon fighting, or (greyed) the one it would make, or the only weapon held when the main hand is empty.
-   */
-  private setFigures(player: Player, sheet: CharacterSheet): void {
-    const worn = player.equipped ?? {};
-    const mainWeapon = worn.primary?.type === 'weapon';
-    const offWeapon = worn.secondary?.type === 'weapon';
-    for (const figure of this.figures) {
-      const main = figure.slot === 'primary';
-      const lone = !main && !mainWeapon && offWeapon ? sheet.attack : null;
-      figure.attack = main ? (mainWeapon || !offWeapon ? sheet.attack : null) : sheet.offHand ?? lone ?? sheet.offHandBlocked;
-      figure.blocked = !main && !sheet.offHand && !lone && !!sheet.offHandBlocked;
-      this.showFigures(figure);
-    }
-  }
-
-  private showFigures(figure: HandFigures): void {
-    const attack = figure.attack;
-    const shown = !!attack;
-    figure.hit.visible = figure.damage.visible = shown;
-    figure.name.y = shown ? figure.nameY.over : figure.nameY.alone;
-    // The light under a figure is drawn afresh to its new width.
-    this.figureLit = null;
-    this.figureHover.clear();
-    if (!attack) return;
-    figure.hit.text = hitFigure(attack);
-    figure.damage.text = damageFigure(attack);
-    figure.hitBox.width = figure.hit.textWidth + 2 * FIGURE_HOVER.padX;
-    figure.damageBox.width = figure.damage.textWidth + 2 * FIGURE_HOVER.padX;
-    const alpha = figure.blocked ? BLOCKED_FIGURE_ALPHA : 1;
-    figure.hit.alpha = figure.damage.alpha = alpha;
-  }
-
-  /** The box of the figure under a point of the Character tab, if any. */
-  private figureBoxAt(x: number, y: number): Rectangle | null {
-    if (this.activeTab !== CHARACTER_TAB) return null;
-    for (const figure of this.figures) {
-      if (!figure.attack) continue;
-      if (figure.hitBox.contains(x, y)) return figure.hitBox;
-      if (figure.damageBox.contains(x, y)) return figure.damageBox;
-    }
-    return null;
-  }
-
-  /** A faint light under the figure the pointer is on (null: under none), drawn only when it moves to another. */
-  private lightFigure(box: Rectangle | null): void {
-    if (box === this.figureLit) return;
-    this.figureLit = box;
-    const g = this.figureHover.clear();
-    if (!box) return;
-    const { color, alpha, edge, radius } = FIGURE_HOVER;
-    g.roundRect(box.x, box.y, box.width, box.height, radius).fill({ color, alpha }).stroke({ color, alpha: edge, width: 1, alignment: 1 });
-  }
-
-  /** The tooltip of the figure under a point of the Character tab: what it is made of, in two columns. */
-  private figureTopicAt(x: number, y: number): TipTopic | null {
-    const sheet = this.sheet;
-    for (const figure of this.figures) {
-      const attack = figure.attack;
-      if (!attack || !sheet) continue;
-      const hand = text(figure.slot === 'primary' ? 'sheet.figure.main_hand' : figure.blocked ? 'sheet.figure.off_hand_blocked' : 'sheet.figure.off_hand');
-      if (figure.hitBox.contains(x, y)) return hitTopic(attack, hand);
-      if (figure.damageBox.contains(x, y)) return figureDamageTopic(attack, hand, figure.slot === 'primary' ? sheet.attacks : 1);
-    }
-    return null;
   }
 
   /** How tall the character sheet's column is, from its top. */
@@ -1387,7 +1284,8 @@ export class InventoryOverlay {
 
   /** Under the abilities: the sheet's fields side by side, the rest of the sheet, then the proficiencies, ruled apart. */
   private buildSheet(x: number, y: number, w: number, page: Container): void {
-    const top = this.addRule(x, y, w, page);
+    // No rule between the abilities and the fields: they read as one block.
+    const top = Math.round(y + FIELDS_GAP);
     const shields = FIELDS.filter((def) => def.shield).length;
     const fieldW = Math.floor((w - shields * SHIELD_W - FIELD_GAP * (FIELDS.length - 1)) / (FIELDS.length - shields));
     let fx = x;
@@ -1564,8 +1462,9 @@ export class InventoryOverlay {
       square.aura.visible = !!item && !this.trained(item);
     }
     this.title.text = player.playerName || heroName(sheet.heroClass.id);
+    this.levelBadge.set(sheet);
+    this.levelBadge.place(this.title.x, this.title.y, this.title.textWidth, this.title.textHeight);
     this.abilities?.set(sheet);
-    this.setFigures(player, sheet);
     for (const { field, def } of this.fields) field.set(def.value(sheet));
     this.info?.set(sheet);
     this.proficiencies?.set(sheet);
@@ -1633,6 +1532,11 @@ export class InventoryOverlay {
   private wheel(e: FederatedWheelEvent): void {
     const p = this.root.toLocal(e.global);
     const bag = designRect(BAG_AREA);
+    const gear = designRect(GEAR_AREA);
+    if (this.lootShown && p.x >= gear.x && p.x <= gear.x + gear.w && p.y >= gear.y && p.y <= gear.y + gear.h) {
+      this.lootPage?.grid.scroll(Math.sign(e.deltaY));
+      return;
+    }
     if (p.x >= bag.x && p.x <= bag.x + bag.w && p.y >= bag.y && p.y <= bag.y + bag.h) {
       this.scrollBag(Math.sign(e.deltaY));
       return;
@@ -1643,6 +1547,74 @@ export class InventoryOverlay {
     }
     if (this.activeTab !== SKILLS_TAB) return;
     this.spells?.scroll(e.deltaY);
+  }
+
+  // ── A fallen companion's backpack ───────────────────────────────────────────
+
+  /** The backpack open beside the bag (in place of the character pages), or the pages again once it shuts. */
+  private updateLoot(): void {
+    const page = this.lootPage;
+    const bag = activeBackpack();
+    if (!page) return;
+    const shown = !!bag;
+    if (shown !== this.lootShown) this.showLoot(shown);
+    if (!bag) return;
+    page.set(bag, this.look);
+    this.takeAllOnSpace();
+  }
+
+  private showLoot(shown: boolean): void {
+    this.lootShown = shown;
+    if (this.lootPage) this.lootPage.view.visible = shown;
+    this.tabs.forEach((tab, i) => {
+      tab.stand.visible = tab.hit.visible = !shown;
+      tab.page.visible = !shown && i === this.activeTab;
+    });
+    this.infoTip.hide();
+    this.hideItemTips();
+    // Space held as the backpack opens (an attack, put away) takes nothing until it is pressed again.
+    this.spaceHeld = isKeyDown('Space');
+  }
+
+  /** Space takes everything (not while the search is being typed in). */
+  private takeAllOnSpace(): void {
+    const space = isKeyDown('Space');
+    const typing = !!this.search && document.activeElement === this.search.element;
+    if (space && !this.spaceHeld && !typing) this.takeAll();
+    this.spaceHeld = space;
+  }
+
+  private takeAll(): void {
+    const player = localPlayer();
+    if (player && activeBackpack()) requestTake(player, TAKE_ALL);
+  }
+
+  /** The backpack's item under a point, if the backpack is open. */
+  private lootUnder(x: number, y: number): { item: InventoryItem; index: number } | null {
+    const bag = activeBackpack();
+    return this.lootShown && bag && this.lootPage ? this.lootPage.itemAt(bag, x, y) : null;
+  }
+
+  /**
+   * A press on an item of the backpack: a right click offers Take, Ctrl and a click or a double click take it. Returns whether
+   * the press was the backpack's.
+   */
+  private pressLoot(player: Player, e: FederatedPointerEvent, x: number, y: number): boolean {
+    const loot = this.lootUnder(x, y);
+    if (!loot) return false;
+    const take = (): void => requestTake(player, loot.index);
+    if (e.button === RIGHT_BUTTON) {
+      this.hideItemTips();
+      this.itemMenu.show([{ label: text('loot.take'), action: take }], x, y, { w: DESIGN_W, h: DESIGN_H });
+      return true;
+    }
+    const native = e.nativeEvent;
+    const now = 'timeStamp' in native ? native.timeStamp : performance.now();
+    const last = this.lootPress;
+    const double = !!last && last.index === loot.index && now - last.at <= DOUBLE_CLICK_MS;
+    this.lootPress = double ? null : { index: loot.index, at: now };
+    if (double || e.ctrlKey || e.metaKey) take();
+    return true;
   }
 
   /** The square under the pointer; `forDrop` also counts a gear slot's whole row. */
@@ -1902,6 +1874,7 @@ export class InventoryOverlay {
     this.itemMenu.hide();
     this.endCompare();
     const p = this.root.toLocal(e.global);
+    if (player && this.pressLoot(player, e, p.x, p.y)) return;
     if (this.bagScrollbar?.grips(p.x, p.y)) {
       this.bagScrollbar.hold(true);
       this.scrollBagTo(p.y);
@@ -1967,7 +1940,9 @@ export class InventoryOverlay {
     // The square under the pointer is edged; while an item is dragged, the square it would land in (a quick-bar square too).
     this.highlight(this.dragging ? this.squareAt(e, true) : item ? square : undefined, !!this.dragging);
     if (this.dragging) hintQuickSquare(this.barSlotFor(player, this.dragging, e));
-    if (player && square && item) this.showItem(player, square.place, item, p.x, p.y);
+    const loot = !this.dragging && !this.itemMenu.open ? this.lootUnder(p.x, p.y) : null;
+    if (loot) this.tooltip.show(loot.item, p.x, p.y, { w: DESIGN_W, h: DESIGN_H }, this.tipContext(loot.item));
+    else if (player && square && item) this.showItem(player, square.place, item, p.x, p.y);
     else this.hideItemTips();
     this.updateInfoTip(p.x, p.y);
   }
@@ -2077,8 +2052,8 @@ export class InventoryOverlay {
       this.infoTip.showAt(level.topic, level.clear, bounds, 'clear');
       return;
     }
-    this.lightFigure(this.dragging ? null : this.figureBoxAt(x, y));
-    const topic = this.dragging ? null : skills ? this.spells?.topicAt(x, y) ?? null : this.pageTopicAt(x, y);
+    const badge = this.sheet && !this.dragging && this.levelBadge.hit.contains(x, y) ? experienceTopic(this.sheet) : null;
+    const topic = badge ?? (this.dragging ? null : skills ? this.spells?.topicAt(x, y) ?? null : this.pageTopicAt(x, y));
     if (topic) this.infoTip.show(topic, x, y, bounds);
     else this.infoTip.hide();
   }
@@ -2086,7 +2061,7 @@ export class InventoryOverlay {
   /** What the open page (the character sheet, or the quick bar's) tells at a point, if anything. */
   private pageTopicAt(x: number, y: number): TipTopic | null {
     if (this.activeTab === QUICK_BAR_TAB) return this.quickBarPage?.topicAt(x, y) ?? null;
-    return this.figureTopicAt(x, y) ?? this.topicAt(x, y);
+    return this.topicAt(x, y);
   }
 
   /** The tooltip topic under a point of the character sheet's column (scrolled as it is), if any. */

@@ -10,17 +10,16 @@ import { THEME } from './Theme';
 import { drawOrnateWell } from './OrnateFrame';
 
 /**
- * Each cell: this tall, this far from the next; its name band (the name this far down it), the small score under it, the
- * modifier large below, with room above and below each so a key ability's gold rim never crowds them.
+ * Each cell: this tall, this far from the next; its name band (the name this far down it) and the modifier large below
+ * (11 px: a pixel smaller than the shield's Armor Class), with room round it so a key ability's gold rim never crowds it.
+ * The score itself is told in the cell's tooltip.
  */
-export const ABILITY_CELL_H = 46;
+export const ABILITY_CELL_H = 32;
 const CELL_GAP = 3;
 const NAME_H = 13;
 const NAME_Y = 3;
-const SCORE_SCALE = 0.75;
-const SCORE_Y = 16;
-const MODIFIER_SCALE = 1.5;
-const MODIFIER_Y = 28;
+const MODIFIER_SCALE = 1.375;
+const MODIFIER_Y = 17;
 /** The name band's dark and the hairline of dark gilt under it, inset this far from the sides. */
 const BAND = 0x1a1511;
 const BAND_LINE = 0x6e5530;
@@ -28,11 +27,11 @@ const BAND_LINE_INSET = 3;
 /** The class's key abilities (rules/CharacterSheet.ts keyAbilities) are rimmed in gold (1 px, as every cell), their name band lit. */
 const KEY_BAND = 0x4a3a18;
 
-type Cell = { stat: StatName; hit: Rectangle; score: PixelLabel; modifier: PixelLabel; centre: number; key: Graphics };
+type Cell = { stat: StatName; hit: Rectangle; modifier: PixelLabel; centre: number; key: Graphics };
 
 /**
- * The six abilities side by side, as on a character sheet: in each cell the ability's short name on top, its
- * score small under it, and its modifier — what every roll adds, the number that matters — large below. The
+ * The six abilities side by side, as on a character sheet: in each cell the ability's short name on top and its
+ * modifier — what every roll adds, the number that matters — large below (the score in its tooltip). The
  * abilities the hero's class leans on (its primary ability, and the one it casts spells with) are framed in gold.
  */
 export class AbilityGrid {
@@ -57,19 +56,16 @@ export class AbilityGrid {
     const centre = Math.round(x + w / 2);
     const name = new PixelLabel(statShort(stat), { color: THEME.title, align: 'center', shadow: true });
     name.position.set(centre, y + NAME_Y);
-    const score = new PixelLabel('', { color: THEME.muted, scale: SCORE_SCALE, align: 'center', shadow: true });
-    score.position.set(centre, y + SCORE_Y);
     const modifier = new PixelLabel('', { color: THEME.text, scale: MODIFIER_SCALE, align: 'center', shadow: true });
     modifier.position.set(centre, y + MODIFIER_Y);
-    this.view.addChild(frame, key, name, score, modifier);
-    this.cells.push({ stat, hit: new Rectangle(x, y, w, ABILITY_CELL_H), score, modifier, centre, key });
+    this.view.addChild(frame, key, name, modifier);
+    this.cells.push({ stat, hit: new Rectangle(x, y, w, ABILITY_CELL_H), modifier, centre, key });
   }
 
   set(sheet: CharacterSheet): void {
     const keys = keyAbilities(sheet);
     for (const cell of this.cells) {
       cell.key.visible = keys.has(cell.stat);
-      cell.score.text = String(sheet.scores[cell.stat]);
       cell.modifier.text = formatModifier(sheet.modifiers[cell.stat]);
     }
   }

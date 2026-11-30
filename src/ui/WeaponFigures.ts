@@ -6,14 +6,14 @@ import type { Dice } from '../rules/Dice';
 import { damageTypeName, featName, fightingStyleName, weaponName } from '../rules/Names';
 import { THROWABLES } from '../rules/Throwables';
 import { coatSecondsLeft } from '../systems/Potions';
-import type { TipDetail, TipRow, TipTopic } from './InfoTooltip';
+import type { TipDetail, TipRow } from './InfoTooltip';
 import { DAMAGE_COLORS } from './TipText';
 
 /**
- * The two figures Baldur's Gate shows under a weapon on the character sheet (ui/InventoryOverlay.ts, beside the hand that
- * holds it): what is added to the d20 to hit ("+7") and the damage one hit deals ("5-15"), each with a tooltip laying out,
- * in two columns, what it is made of — the ability, proficiency, the fighting style, the weapon's magic, a power attack's
- * feat; the weapon's dice, its damage of another kind and the poison it is coated in.
+ * What each hand's weapon adds to hit ("+7") and the damage one hit deals ("5-15"), as Baldur's Gate lays them out, for the
+ * character sheet's damage field (ui/SheetTopics.ts): a table of two columns of what each is made of — the ability,
+ * proficiency, the fighting style, the weapon's magic, a power attack's feat; the weapon's dice, its damage of another kind
+ * and the poison it is coated in.
  */
 
 /** A part of the damage: its name, the dice it rolls (a flat bonus is dice of none), and the colour of its kind. */
@@ -126,23 +126,30 @@ function partValue(part: DamagePart): string {
   return text('sheet.figure.span', { min, max });
 }
 
-/** The to-hit's tooltip: what it is, the table of what it is made of, and how the d20 is rolled. */
-export function hitTopic(attack: WeaponAttack, hand: string): TipTopic {
+/** A hand's heading in the table: "Main hand · Longsword" (greyed while it makes no blow). */
+function handHeading(attack: WeaponAttack, hand: string, blocked: boolean): TipRow {
   const weapon = attack.item?.name ?? weaponName(attack.base);
-  const detail: TipDetail[] = [];
-  if (attack.mode === 'disadvantage') detail.push({ text: text('sheet.dmg.disadvantage'), color: WORSE_COLOR });
-  if (attack.critFrom < NATURAL_CRIT) detail.push(text('sheet.dmg.crit', { from: attack.critFrom }));
-  return { title: text('sheet.figure.hit_title'), subtitle: hand, body: text('sheet.figure.hit_body', { weapon }), table: hitRows(attack), detail };
+  return { label: text('sheet.figure.heading', { hand, weapon }), value: '', heading: true, color: blocked ? WORSE_COLOR : undefined };
 }
 
-/** The damage's tooltip: what one hit deals, the table of its parts (each kind in its colour) and the total. */
-export function damageTopic(attack: WeaponAttack, hand: string, attacks: number): TipTopic {
-  const weapon = attack.item?.name ?? weaponName(attack.base);
-  const table: TipRow[] = damageParts(attack).map((part) => ({ label: part.label, value: partValue(part), color: part.color }));
-  table.push({ label: text('sheet.figure.total'), value: damageFigure(attack), total: true });
-  const detail: TipDetail[] = [];
-  if (attacks > 1) detail.push(text('sheet.dmg.attacks', { count: attacks }));
-  if (attack.rerollBelow) detail.push(text('sheet.dmg.reroll', { below: attack.rerollBelow }));
-  if (attack.savage) detail.push(text('sheet.dmg.savage'));
-  return { title: text('sheet.figure.damage_title'), subtitle: hand, body: text('sheet.figure.damage_body', { weapon }), table, detail };
+/**
+ * One hand's rows of the damage tooltip's table, as Baldur's Gate lays them out: its heading, what its to-hit is made of
+ * and that total, then what one hit's damage is made of (each kind in its colour) and that total.
+ */
+export function handTable(attack: WeaponAttack, hand: string, blocked = false): TipRow[] {
+  const hit = hitRows(attack);
+  hit[hit.length - 1] = { label: text('sheet.figure.to_hit'), value: formatModifier(attack.attackBonus), total: true };
+  const damage: TipRow[] = damageParts(attack).map((part) => ({ label: part.label, value: partValue(part), color: part.color }));
+  damage.push({ label: text('sheet.figure.damage'), value: damageFigure(attack), total: true });
+  return [handHeading(attack, hand, blocked), ...hit, ...damage];
+}
+
+/** Notes under a hand's table: rolled at disadvantage, its critical range, rerolled or savage damage. */
+export function handNotes(attack: WeaponAttack): TipDetail[] {
+  const notes: TipDetail[] = [];
+  if (attack.mode === 'disadvantage') notes.push({ text: text('sheet.dmg.disadvantage'), color: WORSE_COLOR });
+  if (attack.critFrom < NATURAL_CRIT) notes.push(text('sheet.dmg.crit', { from: attack.critFrom }));
+  if (attack.rerollBelow) notes.push(text('sheet.dmg.reroll', { below: attack.rerollBelow }));
+  if (attack.savage) notes.push(text('sheet.dmg.savage'));
+  return notes;
 }

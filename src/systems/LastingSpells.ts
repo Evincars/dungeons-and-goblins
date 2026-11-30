@@ -28,7 +28,7 @@ import { hurtUndead } from './SummonSystem';
 import { logLine, logSaveDamage } from './RollLogSystem';
 import { recordSpell } from './CombatLogSystem';
 import { igniteGrease, spreadSurface } from './Surfaces';
-import { endHoldsOf, holdsAnyone } from './SpellHolds';
+import { endHoldsOf, foeSaveModifier, holdsAnyone } from './SpellHolds';
 import { castSeeInvisibility, endInvisibility } from './Invisibility';
 import { bladeDice } from '../rules/SpellWeapons';
 import { feetToPx } from '../rules/Scale';
@@ -44,6 +44,8 @@ import type { Level } from '../level/Level';
  */
 
 type Buffs = NonNullable<Entity['buffs']>;
+/** The buffs that are counts of ticks (not Protection from Energy's kind of energy). */
+type TimedBuff = { [K in keyof Buffs]-?: NonNullable<Buffs[K]> extends number ? K : never }[keyof Buffs];
 
 /** A round of the tabletop game (6 seconds): a zone or charged water strikes once a round. */
 const TURN_TICKS = 360;
@@ -161,6 +163,8 @@ function runDownBuffs(hero: Player): void {
   if (buffs.mirrorImage) buffs.mirrorImage = tick(buffs.mirrorImage);
   if (buffs.shadowBlade) buffs.shadowBlade = tick(buffs.shadowBlade);
   if (buffs.magicWeapon) buffs.magicWeapon = tick(buffs.magicWeapon);
+  if (buffs.haste) buffs.haste = tick(buffs.haste);
+  if (buffs.energyWard) buffs.energyWard = tick(buffs.energyWard);
 }
 
 // ── Concentration ─────────────────────────────────────────────────────────────
@@ -169,9 +173,9 @@ function runDownBuffs(hero: Player): void {
  * The buff each spell held by concentration keeps going, on whoever it holds (the caster, or the hero it was cast on): it
  * ends with the concentration, and the concentration ends once it is gone (True Strike spent on a blow, Stoneskin run out).
  */
-const HELD_BUFFS: Readonly<Partial<Record<SpellId, keyof Buffs>>> = {
+const HELD_BUFFS: Readonly<Partial<Record<SpellId, TimedBuff>>> = {
   stoneskin: 'stoneskin', true_strike: 'trueStrike', protection_from_evil_and_good: 'protection', blur: 'blur', shadow_blade: 'shadowBlade',
-  magic_weapon: 'magicWeapon',
+  magic_weapon: 'magicWeapon', haste: 'haste', protection_from_energy: 'energyWard',
 };
 
 /**
@@ -288,7 +292,7 @@ function zoneStrikes(caster: Player, def: SpellDef, foe: Entity, dc: number): vo
   const rolled = Math.max(MIN_HIT_DAMAGE, rollDice(def.damage, false, rollDie, 0, lowestFace(characterSheet(caster), def.damageType)) + spellDamageBonus(caster, def.id));
   let damage = rolled;
   if (def.save) {
-    const modifier = foe.mobType ? MONSTERS[foe.mobType].modifiers[def.save] : 0;
+    const modifier = foeSaveModifier(foe, def.save);
     const save = foreseenSave(foe, caster, modifier, dc);
     if (save.success) damage = savedDamage(caster, def.level, rolled);
     logSaveDamage(foe, save.total, save.success);

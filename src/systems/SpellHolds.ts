@@ -25,6 +25,7 @@ import { charm } from './ManeuverSystem';
 import { concentrate, endConcentration } from './LastingSpells';
 import { inWeb } from './Surfaces';
 import { markedSaveMode } from './WeaponMarks';
+import type { CurseKind } from '../rules/SpellVariants';
 
 /**
  * Spells that hold a body in a condition (`kind: hex` in src/data/spells.json, and a bolt with a `condition`), heroes and foes
@@ -75,9 +76,56 @@ export function heldIn(body: Entity | undefined, kind: HoldKind): boolean {
   return holdOf(body, kind) !== undefined;
 }
 
-/** Paralysed or in fits of laughter: it neither moves nor acts. */
+/** Paralysed, in fits of laughter, or losing a turn to Bestow Curse: it neither moves nor acts. */
 export function incapacitated(body: Entity | undefined): boolean {
-  return heldIn(body, 'paralyzed') || heldIn(body, 'laughing');
+  return heldIn(body, 'paralyzed') || heldIn(body, 'laughing') || losingTurn(body);
+}
+
+/** Bestow Curse's curse on turns has taken this round from the body. */
+function losingTurn(body: Entity | undefined): boolean {
+  return (holdOf(body, 'cursed')?.lost ?? 0) > 0;
+}
+
+/** The body is cursed by this caster in this way (Bestow Curse). */
+export function cursedBy(body: Entity | undefined, curse: CurseKind, casterId?: number): boolean {
+  const hold = holdOf(body, 'cursed');
+  return !!hold && hold.curse === curse && (casterId === undefined || hold.by === casterId);
+}
+
+// ── Slow ──────────────────────────────────────────────────────────────────────
+
+/** Slow: a slowed body walks at this share of its pace, attacks and casts this many times more slowly, -2 to AC and DEX saves. */
+export const SLOWED_PACE = 0.5;
+export const SLOWED_PERIOD = 2;
+const SLOWED_PENALTY = 2;
+
+export function slowed(body: Entity | undefined): boolean {
+  return heldIn(body, 'slowed');
+}
+
+/** How much slower a body moves: half as fast while slowed. */
+export function slowedPace(body: Entity | undefined): number {
+  return slowed(body) ? SLOWED_PACE : 1;
+}
+
+/** How many times longer a body's attacks and casts take to come again: twice while slowed. */
+export function slowedPeriod(body: Entity | undefined): number {
+  return slowed(body) ? SLOWED_PERIOD : 1;
+}
+
+/** What a slowed body loses from its Armor Class. */
+export function slowedArmorPenalty(body: Entity | undefined): number {
+  return slowed(body) ? SLOWED_PENALTY : 0;
+}
+
+/** What a slowed body loses from its Dexterity saving throws. */
+export function slowedSavePenalty(body: Entity | undefined, stat: StatName): number {
+  return stat === 'dexterity' && slowed(body) ? SLOWED_PENALTY : 0;
+}
+
+/** A foe's saving throw modifier: its monster block's, less what Slow takes from it. */
+export function foeSaveModifier(foe: Entity, stat: StatName): number {
+  return (foe.mobType ? MONSTERS[foe.mobType].modifiers[stat] : 0) - slowedSavePenalty(foe, stat);
 }
 
 /** Held where it stands: incapacitated, or restrained by webs. */
@@ -102,10 +150,10 @@ export function saveMode(body: Entity | undefined, stat: StatName): D20Mode {
 }
 
 /** The body is held in a condition by a spell for `ticks`, saving against `dc` at the end of each of its turns. */
-export function holdBody(body: Entity, kind: HoldKind, spell: SpellId, by: number, dc: number, ticks: number): void {
+export function holdBody(body: Entity, kind: HoldKind, spell: SpellId, by: number, dc: number, ticks: number, curse?: CurseKind): void {
   const holds = body.spellHolds ?? {};
   if (!body.spellHolds) world.addComponent(body, 'spellHolds', holds);
-  holds[kind] = { spell, ticks: ticks > 0 ? ticks : FALLBACK_TICKS, by, dc, pulse: TURN_TICKS };
+  holds[kind] = { spell, ticks: ticks > 0 ? ticks : FALLBACK_TICKS, by, dc, pulse: TURN_TICKS, ...(curse ? { curse } : {}) };
   if (rooted(body) && body.velocity) body.velocity.x = body.velocity.y = 0;
 }
 
@@ -200,12 +248,28 @@ function pickNearer(foe: Entity, x: number, y: number, most: number): void {
 export function hexTargets(def: SpellDef, first: Entity): readonly Entity[] {
   picked.length = 0;
   picked.push(first);
+  if (def.most > 0) return areaTargets(def, first);
   const more = def.targetsPerLevel * Math.max(0, def.level - SPELLS[def.id].level);
   if (more <= 0 || !first.position) return picked;
   const { x, y } = first.position;
   for (const foe of nearby(x, y, feetToPx(CLUSTER_FEET), Sense.mob, scratch)) {
     if (foe === first || !isMob(foe) || foe.health.current <= 0 || foe.invisible) continue;
     pickNearer(foe, x, y, more + 1);
+  }
+  return picked;
+}
+
+/**
+ * A hex with an area (Slow): the foe aimed at and the foes nearest it within the area round it (a cube: `radius` each way),
+ * no more than `most` in all.
+ */
+function areaTargets(def: SpellDef, first: Entity): readonly Entity[] {
+  if (!first.position) return picked;
+  const { x, y } = first.position;
+  for (const foe of nearby(x, y, def.radius * Math.SQRT2, Sense.mob, scratch)) {
+    if (foe === first || !isMob(foe) || foe.health.current <= 0 || foe.invisible) continue;
+    if (Math.abs(foe.position.x - x) > def.radius || Math.abs(foe.position.y - y) > def.radius) continue;
+    pickNearer(foe, x, y, def.most);
   }
   return picked;
 }
@@ -217,34 +281,36 @@ const fighting = (foe: Entity): boolean => foe.ai?.state === 'engage' || foe.ai?
  * A hex the hero casts at the foe under the crosshair (and, cast higher, the foes nearest it): each it can take saves against
  * the caster's spell DC or is held. Returns whether anyone was held (a spell held by concentration holds them from now on).
  */
-export function castHex(caster: Player, def: SpellDef, x: number, y: number, kind: HoldKind | 'charmed'): boolean {
+export function castHex(caster: Player, def: SpellDef, x: number, y: number, kind: HoldKind | 'charmed', curse?: CurseKind): boolean {
   // The foe may have stepped a little since the cast began: it is looked for a little wider.
   const first = foeAt(x, y, FOE_PICK * RELEASE_PICK);
   if (!first || !foeInReach(caster, first, def)) return false;
   const dc = spellcastingFor(characterSheet(caster), def.id).dc;
   const by = world.id(caster) ?? -1;
+  // The spell held before ends first, so the holds this cast lays are not let go with it (the same spell cast again).
+  if (def.concentration) endConcentration(caster);
   let held: Entity | undefined;
   for (const foe of hexTargets(def, first)) {
-    if (hexFoe(caster, def, foe, kind, dc, by)) held ??= foe;
+    if (hexFoe(caster, def, foe, kind, dc, by, curse)) held ??= foe;
   }
   if (def.concentration && held) concentrate(caster, def.id, world.id(held) ?? -1, def.durationTicks);
   return held !== undefined;
 }
 
 /** One foe a hex reaches: its particles on it, then a save, else the hold. Returns whether it was held. */
-function hexFoe(caster: Player, def: SpellDef, foe: Entity, kind: HoldKind | 'charmed', dc: number, by: number): boolean {
+function hexFoe(caster: Player, def: SpellDef, foe: Entity, kind: HoldKind | 'charmed', dc: number, by: number, curse?: CurseKind): boolean {
   showHex(def, foe);
   if (!takes(def, kind, foe)) {
     logLine(foe, text('roll.unaffected'), 'miss');
     return false;
   }
   const stat = def.save ?? 'wisdom';
-  const modifier = foe.mobType ? MONSTERS[foe.mobType].modifiers[stat] : 0;
+  const modifier = foeSaveModifier(foe, stat);
   const save = kind === 'charmed' && fighting(foe) ? advantageSave(foe, caster, modifier, dc) : foreseenSave(foe, caster, modifier, dc);
   logAbilitySave(foe, stat, save.total, save.success);
   recordSpell(caster, def.id, save.success ? 'saved' : 'auto', 0, save.total);
   if (save.success) return false;
-  layHold(foe, def, kind, by, dc);
+  layHold(foe, def, kind, by, dc, curse);
   return true;
 }
 
@@ -256,10 +322,10 @@ function advantageSave(foe: Entity, caster: Player, modifier: number, dc: number
 }
 
 /** The hold takes the body, and it is said over its head; a hero it incapacitates loses the spell they concentrate on. */
-function layHold(body: Entity, def: SpellDef, kind: HoldKind | 'charmed', by: number, dc: number): void {
+function layHold(body: Entity, def: SpellDef, kind: HoldKind | 'charmed', by: number, dc: number, curse?: CurseKind): void {
   if (kind === 'charmed') charm(body, by, def.durationTicks);
-  else holdBody(body, kind, def.id, by, dc, def.durationTicks);
-  logLine(body, text(`condition.${kind}.name`), 'hit');
+  else holdBody(body, kind, def.id, by, dc, def.durationTicks, curse);
+  logLine(body, curse ? text(`condition.${curse}.name`) : text(`condition.${kind}.name`), 'hit');
   if (isPlayer(body) && incapacitated(body)) endConcentration(body);
 }
 
@@ -292,7 +358,7 @@ export function hexHero(mob: Entity, def: SpellDef, hero: Player, dc: number): b
   const save = heroSaveRoll(hero, stat, dc, rollDie, mob);
   logAbilitySave(hero, stat, save.total, save.success);
   if (save.success) return false;
-  layHold(hero, def, def.condition, world.id(mob) ?? -1, dc);
+  layHold(hero, def, def.condition, world.id(mob) ?? -1, dc, def.condition === 'cursed' ? 'curse_attacks' : undefined);
   return true;
 }
 
@@ -313,7 +379,7 @@ function heroSave(hero: Player, stat: StatName, dc: number, advantage: boolean):
 
 function foeSave(foe: Entity, stat: StatName, dc: number, advantage: boolean): { total: number; success: boolean } {
   if (failsSave(foe, stat)) return { total: 0, success: false };
-  const modifier = foe.mobType ? MONSTERS[foe.mobType].modifiers[stat] : 0;
+  const modifier = foeSaveModifier(foe, stat);
   return rollCheck(modifier, dc, advantage ? 'advantage' : saveMode(foe, stat));
 }
 
@@ -331,9 +397,22 @@ function tickHold(body: Entity, kind: HoldKind, hold: SpellHold): void {
     releaseHold(body, kind);
     return;
   }
+  if (hold.lost) hold.lost--;
   if (--hold.pulse > 0) return;
   hold.pulse = TURN_TICKS;
+  // A curse lasts its time (no save ends it); a curse on turns asks a save each round, failed, the round is lost.
+  if (kind === 'cursed') {
+    if (hold.curse === 'curse_turn' && !savesOut(body, kind, hold, false)) loseTurn(body, hold);
+    return;
+  }
   if (savesOut(body, kind, hold, false)) releaseHold(body, kind);
+}
+
+/** Bestow Curse takes this round from the body: it stands still and does nothing until the round is out. */
+function loseTurn(body: Entity, hold: SpellHold): void {
+  hold.lost = TURN_TICKS;
+  if (body.velocity) body.velocity.x = body.velocity.y = 0;
+  logLine(body, text('roll.turn_lost'), 'hit');
 }
 
 /** Each hold on a body a tick on. */

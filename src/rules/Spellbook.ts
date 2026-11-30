@@ -66,6 +66,8 @@ export type CatalogSpell = {
   concentration: boolean;
   /** The spell's text as the site gives it, and its "At Higher Levels" paragraph. */
   description: string;
+  /** What the spell does in the game, said simply (src/data/spells.json `text`; '' for one not in the game yet). */
+  played: string;
   higherLevels: string | null;
   /** What the spell rolls, if it damages or heals. */
   effect: {
@@ -172,6 +174,7 @@ function readSpell(id: string, entry: unknown): CatalogSpell {
     duration: str(rules?.duration),
     concentration: raw.concentration === true,
     description: str(rules?.description) || str(raw.text),
+    played: isSpellId(id) ? SPELLS[id].text : '',
     higherLevels: typeof rules?.higherLevels === 'string' ? rules.higherLevels : null,
     effect: rules ? readEffect(id, rules.effect) : null,
     classes: learners(raw.classes, level),

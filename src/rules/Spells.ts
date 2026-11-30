@@ -123,6 +123,12 @@ export type SpellDef = {
   rolls: boolean;
   push: number;
   surface: SpellSurface;
+  /**
+   * A bolt's own pace (px a tick; 0: every bolt's, SPELL_STATS.boltSpeed), flying as far as any other; and whether it flies
+   * over what stands on the floor (statues, gates, columns), stopped only by walls (Chromatic Orb).
+   */
+  speed: number;
+  overObstacles: boolean;
   effect: { shape: EffectShape; colour: EffectColour; scale: number };
 };
 
@@ -175,6 +181,8 @@ function readSpell(id: SpellId, raw: unknown): SpellDef {
     rolls: raw.rolls === true,
     push: feetToPx(num(raw.push, 0)),
     surface: isSpellSurface(raw.surface) ? raw.surface : 'grease',
+    speed: num(raw.speed, 0),
+    overObstacles: raw.overObstacles === true,
     effect: { shape: isShape(effect[0]) ? effect[0] : 'star_burst', colour: isColour(effect[1]) ? effect[1] : 'white', scale: num(raw.effectScale, 1) },
   };
 }

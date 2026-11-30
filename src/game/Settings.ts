@@ -60,6 +60,8 @@ export type Settings = {
   combatLogSize: number;
   /** How the inventory is drawn. */
   inventoryLook: InventoryLook;
+  /** Whether the quick bar stands in the ornate frame (ui/OrnateFrame.ts) or its squares stand bare. */
+  quickBarFrame: boolean;
 };
 
 export const NAME_MAX = 12;
@@ -78,7 +80,7 @@ export function cleanName(text: unknown): string {
 const STORAGE_KEY = 'dungeons-and-goblins-settings';
 
 function defaults(): Settings {
-  return { bindings: { ...DEFAULT_BINDINGS }, heroClass: DEFAULT_CLASS, sfxVolume: DEFAULT_SFX_VOLUME, musicVolume: DEFAULT_MUSIC_VOLUME, fullscreen: false, playerName: '', combatLogSize: DEFAULT_COMBAT_LOG_SIZE, inventoryLook: 'ornate' };
+  return { bindings: { ...DEFAULT_BINDINGS }, heroClass: DEFAULT_CLASS, sfxVolume: DEFAULT_SFX_VOLUME, musicVolume: DEFAULT_MUSIC_VOLUME, fullscreen: false, playerName: '', combatLogSize: DEFAULT_COMBAT_LOG_SIZE, inventoryLook: 'ornate', quickBarFrame: true };
 }
 
 function isActionName(key: string): key is ActionName {
@@ -132,6 +134,7 @@ function parseSettings(value: unknown, base: Settings): Settings {
     combatLogSize: Number.isInteger(value.combatLogSize) && isFiniteNumber(value.combatLogSize)
       ? MathUtils.clamp(value.combatLogSize, 0, COMBAT_LOG_SIZES - 1) : base.combatLogSize,
     inventoryLook: isInventoryLook(value.inventoryLook) ? value.inventoryLook : base.inventoryLook,
+    quickBarFrame: typeof value.quickBarFrame === 'boolean' ? value.quickBarFrame : base.quickBarFrame,
   };
 }
 

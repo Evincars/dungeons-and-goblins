@@ -707,7 +707,8 @@ function flyBolt(level: Level, bolt: Bolt): void {
   // A lightning bolt (or a thunderous one) charges the water it flies over.
   const spell = bolt.projectile.spell;
   if (spell && chargesWater(SPELLS[spell].damageType)) electrify(pos.x, pos.y, 0);
-  if (--bolt.projectile.life <= 0 || level.blocksPoint(pos.x, pos.y)) {
+  const blocked = spell && SPELLS[spell].overObstacles ? level.blocksWallPoint(pos.x, pos.y) : level.blocksPoint(pos.x, pos.y);
+  if (--bolt.projectile.life <= 0 || blocked) {
     burst(bolt, false);
     return;
   }

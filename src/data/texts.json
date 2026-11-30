@@ -1164,6 +1164,7 @@
   "settings.key_bindings": "Key Bindings",
   "settings.fullscreen": "Fullscreen",
   "settings.ornate_inventory": "Ornate inventory",
+  "settings.quick_bar_frame": "Ornate quick bar",
   "settings.sound": "Sound",
   "settings.music": "Music",
   "settings.back": "Back",

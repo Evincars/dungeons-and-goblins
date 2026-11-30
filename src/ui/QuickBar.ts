@@ -37,6 +37,8 @@ import { damageTypeName, featName } from '../rules/Names';
 import { THEME } from './Theme';
 import { DAMAGE_COLORS } from './TipText';
 import { RING_COLOURS } from '../systems/ConditionRingSystem';
+import { settings } from '../game/Settings';
+import { ORNATE_BAR_PAD, ORNATE_GLOW, drawOrnateWell, ornateBarTexture } from './OrnateFrame';
 
 /** The squares: this big, this far apart, this far up from the bottom edge (the bar shrinks when the screen is too narrow). */
 const SLOT = 22;
@@ -47,6 +49,13 @@ export const QUICK_BAR_HEIGHT = SLOT + 2 * MARGIN;
 const SLOT_FILL_ALPHA = 0.55;
 const SLOT_EDGE = 0xb4a488;
 const SLOT_EDGE_ALPHA = 0.6;
+/**
+ * In the ornate frame (settings.quickBarFrame) the inner edge round the squares glows in gold while the bar waits for a
+ * square — breathing with the squares while a spell from the inventory waits, steady while an item dragged from it is over
+ * a square — this bright at most, this far in from the frame's edge.
+ */
+const GLOW_ALPHA = 0.7;
+const GLOW_INSET = 4;
 /** Effect frames are 64 px with room round the flash: drawn this much bigger than the square, clipped to it. */
 const EFFECT_FRAME = 64;
 const ICON_ZOOM = 1.7;
@@ -272,6 +281,10 @@ export class QuickBar {
   private breath = 0;
   /** The slot an item dragged from the inventory would be bound to, edged in gold (-1: none). */
   private dropSlot = -1;
+  /** The ornate frame round the squares shown and the glow of its inner edge; whether it is drawn (the settings' choice). */
+  private readonly frame = new Sprite();
+  private readonly glow = new Graphics();
+  private framed = false;
   /** The squares as the inventory asks for them, to drop a flask, potion or scroll on (game/SpellBinding.ts). */
   private readonly drops: QuickSquares = { slotAt: (x, y) => this.slotUnder(x, y), hint: (slot) => this.hintDrop(slot) };
 
@@ -287,6 +300,9 @@ export class QuickBar {
     // Scaled for the whole row, so the squares keep one size however many are shown.
     this.scale = Math.min(1, (freeRight - freeLeft) / this.rowWidth(QUICK_ROW));
     this.row.scale.set(this.scale);
+    this.glow.visible = false;
+    this.row.addChild(this.frame, this.glow);
+    this.framed = settings.quickBarFrame;
     for (let i = 0; i < QUICK_ROW; i++) this.addSlot(i);
     this.prompt.visible = false;
     this.placeRow(QUICK_ROW);
@@ -330,6 +346,36 @@ export class QuickBar {
     this.slots.forEach((view, i) => { view.square.visible = i < count; });
     if (this.hovered >= count) this.hovered = -1;
     setQuickSquaresShown(count);
+    this.drawBarFrame();
+  }
+
+  /** The ornate frame sized to the squares shown (none while the settings leave it off), and the glow along its inner edge. */
+  private drawBarFrame(): void {
+    this.frame.visible = this.framed;
+    this.glow.clear();
+    if (!this.framed) return;
+    const pad = ORNATE_BAR_PAD;
+    const w = this.rowWidth(this.shownCount) + 2 * pad;
+    const h = SLOT + 2 * pad;
+    this.frame.texture = ornateBarTexture(w, h);
+    this.frame.position.set(-pad, -pad);
+    const inset = GLOW_INSET;
+    this.glow.rect(-pad + inset, -pad + inset, w - 2 * inset, h - 2 * inset).stroke({ color: ORNATE_GLOW, width: 1, alignment: 1 });
+  }
+
+  /** The settings switched the frame on or off: the frame and every square drawn the new way. */
+  private followSettings(): void {
+    if (settings.quickBarFrame === this.framed) return;
+    this.framed = settings.quickBarFrame;
+    this.drawBarFrame();
+    for (const view of this.slots) this.drawFrame(view);
+  }
+
+  /** The frame's inner edge glows while the bar waits for a square: breathing (`phase`) for a spell, steady under a dragged item. */
+  private glowFrame(phase: number): void {
+    const waiting = this.framed && (phase > 0 || this.dropSlot >= 0);
+    this.glow.visible = waiting;
+    if (waiting) this.glow.alpha = GLOW_ALPHA * (this.dropSlot >= 0 ? 1 : phase);
   }
 
   /** A square's left edge within the row. */
@@ -400,11 +446,17 @@ export class QuickBar {
     requestUnbind(this.player, this.slotAt(i));
   }
 
-  /** A dark well; the picked one, and the one a dragged item would land in, edged in gold. */
+  /**
+   * A dark well (in the ornate frame, a black well with one even 1 px rim of warm brown); the picked one, and the one a
+   * dragged item would land in, edged in gold.
+   */
   private drawFrame(view: SlotView): void {
     const lit = view.active || (this.dropSlot >= 0 && this.slotAt(this.slots.indexOf(view)) === this.dropSlot);
-    view.frame.clear().rect(0, 0, SLOT, SLOT).fill({ color: 0x000000, alpha: SLOT_FILL_ALPHA })
-      .stroke({ color: lit ? THEME.title : SLOT_EDGE, alpha: lit ? 1 : SLOT_EDGE_ALPHA, width: lit ? 2 : 1, alignment: 1 });
+    const g = view.frame.clear();
+    if (this.framed) drawOrnateWell(g, 0, 0, SLOT, SLOT);
+    else g.rect(0, 0, SLOT, SLOT).fill({ color: 0x000000, alpha: SLOT_FILL_ALPHA });
+    if (lit) g.rect(0, 0, SLOT, SLOT).stroke({ color: THEME.title, width: 2, alignment: 1 });
+    else if (!this.framed) g.rect(0, 0, SLOT, SLOT).stroke({ color: SLOT_EDGE, alpha: SLOT_EDGE_ALPHA, width: 1, alignment: 1 });
   }
 
   /** A square shows a new spell: its picture (or initials, for a spell with none) and the level it is cast at. */
@@ -528,6 +580,7 @@ export class QuickBar {
   update(player: Player | undefined): void {
     this.player = player;
     if (!player) return;
+    this.followSettings();
     const count = shownSquares(player.heroClass);
     if (count !== this.shownCount) this.placeRow(count);
     this.updateRow();
@@ -571,6 +624,7 @@ export class QuickBar {
     if (!waiting) {
       this.breath = 0;
       for (const view of this.slots) view.square.scale.set(1);
+      this.glowFrame(0);
       return;
     }
     const spell = CATALOG[waiting.spell] ?? { name: this.player ? bindingName(waiting, this.player.heroClass) : waiting.spell, level: 0 };
@@ -579,12 +633,14 @@ export class QuickBar {
     this.prompt.text = full ? text('skills.bind_replace', { what: full }) : text('skills.bind_prompt', { spell: spell.name, level });
     const phase = (Math.sin((this.breath++ / BREATH_PERIOD) * 2 * Math.PI) + 1) / 2;
     for (const view of this.slots) view.square.scale.set(1 + BREATH_SWELL * phase);
+    this.glowFrame(Math.max(phase, Number.EPSILON));
   }
 
   /** The tooltip of the square under the pointer, just over it (asked for every update, so holding Alt shows its whole story). */
   private updateTip(player: Player): void {
     const view = this.slots[this.hovered];
-    if (!view || pendingBinding()) {
+    // Nor while an item dragged from the inventory is over a square: the gold edge says enough.
+    if (!view || pendingBinding() || this.dropSlot >= 0) {
       this.tip.hide();
       return;
     }

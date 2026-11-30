@@ -224,23 +224,24 @@ function drawCrest(ctx: Ctx, w: number): void {
 const panels = new Map<string, Texture>();
 
 /**
- * The bag panel's ornate face and frame, `w` by `h` design pixels; the crest reaches CREST_RISE above its top, which is
- * why the texture is that much taller than the panel (draw it that much higher).
+ * A panel's ornate face and frame, `w` by `h` design pixels; with its `crest` (the bag's), the crest reaches CREST_RISE above
+ * its top, which is why the texture is then that much taller than the panel (draw it that much higher).
  */
-export function ornatePanelTexture(w: number, h: number): Texture {
-  const key = `${w}x${h}`;
+export function ornatePanelTexture(w: number, h: number, crest = true): Texture {
+  const key = `${w}x${h}${crest ? '' : ':plain'}`;
   const made = panels.get(key);
   if (made) return made;
-  const canvas = createCanvas(w, h + CREST_RISE);
+  const rise = crest ? CREST_RISE : 0;
+  const canvas = createCanvas(w, h + rise);
   const ctx = context2d(canvas);
-  ctx.translate(0, CREST_RISE);
+  ctx.translate(0, rise);
   drawFace(ctx, w, h);
   drawBand(ctx, w, h);
   drawInnerLine(ctx, w, h);
   drawCorners(ctx, w, h);
   for (const [x, y] of [[Math.floor(w / 2), h - 4], [3, Math.floor(h / 2)], [w - 4, Math.floor(h / 2)]]) drawStud(ctx, x, y);
-  ctx.translate(0, -CREST_RISE);
-  drawCrest(ctx, w);
+  ctx.translate(0, -rise);
+  if (crest) drawCrest(ctx, w);
   const texture = Texture.from(canvas);
   texture.source.scaleMode = 'nearest';
   panels.set(key, texture);
@@ -259,6 +260,16 @@ export function drawOrnateCell(g: Graphics, x: number, y: number, w: number, h: 
     .rect(x + w - 1, y, 1, h).fill({ color: CELL_RIM_DARK })
     .rect(x + 1, y + 1, w - 2, 1).fill({ color: CELL_INNER })
     .rect(x + 1, y + 1, 1, h - 2).fill({ color: CELL_INNER });
+}
+
+/**
+ * A well with one even rim of 1 px all round, no light or shade to either side: the quick bar's squares, the character
+ * sheet's cells and fields in the ornate manner. `rim` defaults to the cells' warm brown.
+ */
+export const ORNATE_RIM = 0x5a4838;
+
+export function drawOrnateWell(g: Graphics, x: number, y: number, w: number, h: number, rim = ORNATE_RIM, alpha = CELL_WELL_ALPHA): Graphics {
+  return g.rect(x, y, w, h).fill({ color: CELL_WELL, alpha }).stroke({ color: rim, width: 1, alignment: 1 });
 }
 
 /**
@@ -315,6 +326,92 @@ export function ornatePlateTexture(w: number, h: number): Texture {
 
 /** How far in from the plate's edge its contents keep. */
 export const ORNATE_PLATE_INSET = PLATE_BAND + 3;
+
+/**
+ * The quick bar's frame (ui/QuickBar.ts, settings.quickBarFrame): the plate's grainy face and slim carved band round the row
+ * of squares, a larger gilded corner piece with a gem on each corner, and a clasp — a gilt plate with a gem — on the middle
+ * of its top and bottom. Made for each width the bar is asked in (it follows how many squares show) and kept.
+ */
+const BAR_CORNER = 9;
+const CLASP_HALF = 6;
+const CLASP_H = 5;
+
+function drawBarCorner(ctx: Ctx, x: number, y: number): void {
+  const s = BAR_CORNER;
+  dot(ctx, x, y, OUTLINE, s, s);
+  dot(ctx, x + 1, y + 1, GILT, s - 2, s - 2);
+  dot(ctx, x + 1, y + 1, GILT_LIGHT, s - 2, 1);
+  dot(ctx, x + 1, y + 1, GILT_LIGHT, 1, s - 2);
+  dot(ctx, x + 1, y + s - 2, GILT_DARK, s - 2, 1);
+  dot(ctx, x + s - 2, y + 1, GILT_DARK, 1, s - 2);
+  drawGem(ctx, x + Math.floor(s / 2), y + Math.floor(s / 2), 2);
+}
+
+function drawClasp(ctx: Ctx, cx: number, y: number): void {
+  dot(ctx, cx - CLASP_HALF, y, OUTLINE, 2 * CLASP_HALF + 1, CLASP_H);
+  dot(ctx, cx - CLASP_HALF + 1, y + 1, GILT, 2 * CLASP_HALF - 1, CLASP_H - 2);
+  dot(ctx, cx - CLASP_HALF + 1, y + 1, GILT_LIGHT, 2 * CLASP_HALF - 1, 1);
+  drawGem(ctx, cx, y + Math.floor(CLASP_H / 2), 1);
+}
+
+/** The quick bar's frame, `w` by `h` (the squares and ORNATE_BAR_PAD round them). */
+export function ornateBarTexture(w: number, h: number): Texture {
+  const key = `bar:${w}x${h}`;
+  const made = panels.get(key);
+  if (made) return made;
+  const canvas = createCanvas(w, h);
+  const ctx = context2d(canvas);
+  drawFace(ctx, w, h);
+  drawPlateBand(ctx, w, h);
+  const s = BAR_CORNER;
+  for (const [x, y] of [[0, 0], [w - s, 0], [0, h - s], [w - s, h - s]]) drawBarCorner(ctx, x, y);
+  const cx = Math.floor(w / 2);
+  drawClasp(ctx, cx, 0);
+  drawClasp(ctx, cx, h - CLASP_H);
+  const texture = Texture.from(canvas);
+  texture.source.scaleMode = 'nearest';
+  panels.set(key, texture);
+  return texture;
+}
+
+/** How far the quick bar's frame reaches round its squares; and the gold its inner edge glows in while the bar waits for a square. */
+export const ORNATE_BAR_PAD = PLATE_BAND + 3;
+export const ORNATE_GLOW = GILT_LIGHT;
+
+/**
+ * Dividers in the frame's gilt: a hairline of dark gilt with a groove of shade beside it, a small gilt diamond at each end
+ * and a larger one with a gem in the middle; DIVIDER_END keeps the line clear of the ends' diamonds.
+ */
+const DIVIDER_END = 3;
+const DIVIDER_KNOT = 4;
+
+/** A gilt diamond reaching `r` from its middle at (cx, cy), outlined, lit on its upper half; a gem in it when `gem`. */
+function gildedDiamond(g: Graphics, cx: number, cy: number, r: number, gem: boolean): void {
+  g.poly([cx, cy - r - 1, cx + r + 1, cy, cx, cy + r + 1, cx - r - 1, cy]).fill({ color: OUTLINE });
+  g.poly([cx, cy - r, cx + r, cy, cx - r, cy]).fill({ color: GILT_LIGHT });
+  g.poly([cx - r, cy, cx + r, cy, cx, cy + r]).fill({ color: GILT_DARK });
+  if (gem) g.poly([cx, cy - r + 2, cx + r - 2, cy, cx, cy + r - 2, cx - r + 2, cy]).fill({ color: GEM });
+}
+
+/** An upright divider at x from `top` to `bottom`. */
+export function drawOrnateDivider(g: Graphics, x: number, top: number, bottom: number): Graphics {
+  g.rect(x, top + DIVIDER_END, 1, bottom - top - 2 * DIVIDER_END).fill({ color: GILT_DARK })
+    .rect(x + 1, top + DIVIDER_END, 1, bottom - top - 2 * DIVIDER_END).fill({ color: OUTLINE, alpha: 0.6 });
+  gildedDiamond(g, x, top + DIVIDER_END - 1, 2, false);
+  gildedDiamond(g, x, bottom - DIVIDER_END + 1, 2, false);
+  gildedDiamond(g, x, Math.round((top + bottom) / 2), DIVIDER_KNOT, true);
+  return g;
+}
+
+/** A level rule across from x, `w` long, at y: the same hairline and groove, a small diamond at each end and in the middle. */
+export function drawOrnateRule(g: Graphics, x: number, y: number, w: number): Graphics {
+  g.rect(x + DIVIDER_END, y, w - 2 * DIVIDER_END, 1).fill({ color: GILT_DARK })
+    .rect(x + DIVIDER_END, y + 1, w - 2 * DIVIDER_END, 1).fill({ color: OUTLINE, alpha: 0.6 });
+  gildedDiamond(g, x + DIVIDER_END - 1, y, 1, false);
+  gildedDiamond(g, x + w - DIVIDER_END, y, 1, false);
+  gildedDiamond(g, Math.round(x + w / 2), y, 2, false);
+  return g;
+}
 
 /** The search box in the ornate look: a black well in the frame's wood. */
 export const ORNATE_INPUT = { face: 0x0f0d0c, rim: WOOD_LIGHT };

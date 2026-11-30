@@ -7,10 +7,11 @@ import type { CharacterSheet } from '../rules/CharacterSheet';
 import { formatModifier } from '../rules/Dice';
 import { PixelLabel } from './PixelText';
 import { THEME } from './Theme';
+import { drawOrnateWell } from './OrnateFrame';
 
 /**
  * Each cell: this tall, this far from the next; its name band (the name this far down it), the small score under it, the
- * modifier large below, with room above and below each so a key ability's gold frame never crowds them.
+ * modifier large below, with room above and below each so a key ability's gold rim never crowds them.
  */
 export const ABILITY_CELL_H = 46;
 const CELL_GAP = 3;
@@ -20,10 +21,12 @@ const SCORE_SCALE = 0.75;
 const SCORE_Y = 16;
 const MODIFIER_SCALE = 1.5;
 const MODIFIER_Y = 28;
-const WELL_ALPHA = 0.85;
-/** The class's key abilities (rules/CharacterSheet.ts keyAbilities) are framed in gold this thick, their name band lit. */
-const KEY_EDGE = 2;
-const KEY_BAND = 0x6a5220;
+/** The name band's dark and the hairline of dark gilt under it, inset this far from the sides. */
+const BAND = 0x1a1511;
+const BAND_LINE = 0x6e5530;
+const BAND_LINE_INSET = 3;
+/** The class's key abilities (rules/CharacterSheet.ts keyAbilities) are rimmed in gold (1 px, as every cell), their name band lit. */
+const KEY_BAND = 0x4a3a18;
 
 type Cell = { stat: StatName; hit: Rectangle; score: PixelLabel; modifier: PixelLabel; centre: number; key: Graphics };
 
@@ -42,13 +45,14 @@ export class AbilityGrid {
   }
 
   private addCell(stat: StatName, x: number, y: number, w: number): void {
-    // Plain colours, no grey edges: the well, and the name band over it.
-    const frame = new Graphics()
-      .rect(x, y, w, ABILITY_CELL_H).fill({ color: THEME.well, alpha: WELL_ALPHA })
-      .rect(x, y, w, NAME_H).fill({ color: THEME.row });
+    // A black well with one even 1 px rim, the name band over it with a hairline of gilt under it.
+    const frame = drawOrnateWell(new Graphics(), x, y, w, ABILITY_CELL_H)
+      .rect(x + 1, y + 1, w - 2, NAME_H - 1).fill({ color: BAND })
+      .rect(x + BAND_LINE_INSET, y + NAME_H, w - 2 * BAND_LINE_INSET, 1).fill({ color: BAND_LINE });
     const key = new Graphics()
-      .rect(x, y, w, NAME_H).fill({ color: KEY_BAND })
-      .rect(x, y, w, ABILITY_CELL_H).stroke({ color: THEME.title, width: KEY_EDGE, alignment: 1 });
+      .rect(x + 1, y + 1, w - 2, NAME_H - 1).fill({ color: KEY_BAND })
+      .rect(x + BAND_LINE_INSET, y + NAME_H, w - 2 * BAND_LINE_INSET, 1).fill({ color: THEME.title })
+      .rect(x, y, w, ABILITY_CELL_H).stroke({ color: THEME.title, width: 1, alignment: 1 });
     key.visible = false;
     const centre = Math.round(x + w / 2);
     const name = new PixelLabel(statShort(stat), { color: THEME.title, align: 'center', shadow: true });

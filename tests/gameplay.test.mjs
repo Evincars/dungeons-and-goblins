@@ -7986,6 +7986,11 @@ test('the quick bar offers its squares for drops from the inventory, and only th
   assert.deepEqual(hinted, [3]);
   releaseQuickSquares(bar);
   assert.equal(quickSquareAt(5, 0), -1, 'no bar, no square');
+  const { isItemDragged, setItemDragged } = await load('game/SpellBinding');
+  setItemDragged(true);
+  assert.ok(isItemDragged(), 'an item dragged out of the inventory: the bar stands back under it');
+  setItemDragged(false);
+  assert.ok(!isItemDragged());
 });
 
 test('every healing spell raises a column of blue light round the hero it mends, and casts with the healing miracle', async () => {
@@ -8083,4 +8088,57 @@ test('the protocol takes potion and scroll bindings, Coat weapon and Read, and a
   const sword = { ...HAND_WEAPONS[0], coating: { kind: 'basic_poison', ticks: 100 } };
   assert.ok(isInventoryItem(sword));
   assert.equal(isInventoryItem({ ...sword, coating: { kind: 'dragon_venom', ticks: 100 } }), false);
+});
+
+test('Chromatic Orb flies fast and as far as any bolt, over what stands on the floor, and bursts only on a wall', () => {
+  const level = arena(14, 5);
+  assert.equal(SPELLS.chromatic_orb.speed, 8);
+  assert.equal(SPELLS.chromatic_orb.overObstacles, true);
+  level.setTile(6, 2, createTile(TileType.Obstacle));
+  level.blockBoxes.set(level.tileIndex(6, 2), { x0: 0, y0: 0, x1: 32, y1: 32 });
+  assert.equal(level.blocksPoint(centre(6), centre(2)), true, 'the prop stops other bolts');
+  assert.equal(level.blocksWallPoint(centre(6), centre(2)), false, 'but not one that flies over obstacles');
+  assert.equal(level.blocksWallPoint(centre(13), centre(2)), true, 'a wall stops it');
+  const orb = createSpellBolt(centre(2), centre(2), 1, 0, {}, undefined, undefined, { spell: 'chromatic_orb' });
+  assert.equal(orb.velocity.x, 8);
+  assert.equal(orb.projectile.life * 8, Math.round(SPELL_STATS.boltLife * SPELL_STATS.boltSpeed / 8) * 8, 'its life shortened for its pace');
+  for (let t = 0; t < 120 && !orb.removed; t++) updateSpells(level);
+  assert.ok(orb.removed);
+  assert.ok(orb.position.x > 7 * TILE_WIDTH, `it flew past the prop (burst at ${orb.position.x})`);
+  const plain = createSpellBolt(centre(2), centre(2), 1, 0, {}, undefined, undefined, { spell: 'fire_bolt' });
+  for (let t = 0; t < 120 && !plain.removed; t++) updateSpells(level);
+  assert.ok(plain.position.x < 7 * TILE_WIDTH, 'a fire bolt bursts on the prop');
+});
+
+test('Dancing Lights draw no foe that is in the fight already, and one drawn shakes them off as it joins it', () => {
+  const level = arena(20, 10);
+  const wizard = playerAt(3, 5, 'wizard');
+  const fighting = mobAt(level, 'goblin_grunt', 12, 5);
+  const idle = mobAt(level, 'goblin_grunt', 12, 6);
+  beginPerception();
+  fighting.ai.state = 'engage';
+  useDieRoller(SURE_FAIL);
+  Lights.castDancingLights(wizard, SPELLS.dancing_lights, centre(11), centre(5));
+  Lights.updateDancingLights(1);
+  assert.equal(fighting.entranced, undefined, 'a foe fighting the heroes pays the lights no heed');
+  assert.ok(idle.entranced !== undefined, 'one that has not noticed them is drawn');
+  idle.ai.state = 'alert';
+  assert.equal(Lights.followLights(idle), false, 'noticing the heroes, it shakes the lights off');
+  assert.equal(idle.entranced, undefined);
+});
+
+test('Animate Dead\'s undead step apart rather than into one another', () => {
+  const level = arena(14, 8);
+  const necromancer = wizardOf('necromancy', 6);
+  assert.equal(usedFeature(necromancer, 'animate_dead_zombie', 11, level), 'ok');
+  const [a, b] = [...world.with('summon')].filter((u) => !u.removed);
+  a.position.x = b.position.x = necromancer.position.x + 100;
+  a.position.y = b.position.y = necromancer.position.y;
+  for (let t = 0; t < 60; t++) {
+    beginPerception();
+    SummonSystem.updateSummons(level);
+    updateMovement(level);
+  }
+  const apart = Math.hypot(a.position.x - b.position.x, a.position.y - b.position.y);
+  assert.ok(apart >= a.radius.x + b.radius.x, `the two undead stepped apart (${apart.toFixed(1)} px)`);
 });

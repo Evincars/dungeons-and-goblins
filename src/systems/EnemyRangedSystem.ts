@@ -14,7 +14,7 @@ import { feetToPx } from '../rules/Scale';
 import { areaCentre, areaReach, inArea } from '../rules/SpellArea';
 import type { Point } from '../rules/SpellArea';
 import { MIN_HIT_DAMAGE } from '../rules/Combat';
-import { createArrow, createSpellBolt } from '../entities/ProjectileFactory';
+import { createArrow, createSpellBolt, spellBoltSpeed } from '../entities/ProjectileFactory';
 import { ARROW_STATS, ATTACK_PERIOD, SPELL_STATS } from '../entities/WeaponStats';
 import { sound } from '../audio/SoundPlayer';
 import { MOB_CRIES, SPELL_SOUNDS } from '../audio/SoundBank';
@@ -263,7 +263,7 @@ function cast(level: Level, mob: Shooter): boolean {
   if (!hero) return false;
   const pick = bestSpell(level, mob, caster, hero);
   if (!pick) return false;
-  const dir = aimAt(mob, hero, SPELL_STATS.boltSpeed);
+  const dir = aimAt(mob, hero, spellBoltSpeed(pick.def.id));
   standAndAim(mob, dir);
   if ((mob.attackCooldown ?? 0) > 0) return true;
   const { def, index } = pick;

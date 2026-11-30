@@ -1,5 +1,6 @@
 import { world, Team } from '../world';
 import type { Entity, ProjectileBurst, SpellEffect } from '../world';
+import { SPELLS } from '../rules/Spells';
 import type { SpellId } from '../rules/Spells';
 import { characterDef, clipSheetKey } from '../characters/Characters';
 import type { BoltDef, CharacterDef } from '../characters/CharacterDef';
@@ -25,15 +26,22 @@ export function createSpellBolt(
   const bolt = character && !particles ? characterDef(character).bolt : undefined;
   const def = character ? characterDef(character) : undefined;
   const flight: Partial<Entity> = particles ? {} : bolt && def ? boltArt(def, bolt, dx, dy) : { visual: { sheet: 'spell_bolt' } };
+  // A faster bolt flies as far as any other: its life is shorter for its pace.
+  const speed = spellBoltSpeed(carries.spell);
   return world.add({
     position: { x: x + dx * SPELL_STATS.boltSpawnOffset, y: y + dy * SPELL_STATS.boltSpawnOffset },
-    velocity: { x: dx * SPELL_STATS.boltSpeed, y: dy * SPELL_STATS.boltSpeed },
-    projectile: { life: SPELL_STATS.boltLife, attack, owner, burst: bolt && def ? boltBurst(def, bolt) : undefined, ...carries, team: carries.team ?? Team.Player },
+    velocity: { x: dx * speed, y: dy * speed },
+    projectile: { life: Math.round((SPELL_STATS.boltLife * SPELL_STATS.boltSpeed) / speed), attack, owner, burst: bolt && def ? boltBurst(def, bolt) : undefined, ...carries, team: carries.team ?? Team.Player },
     ...flight,
     // Bolts travel at hand height above the ground they're tracked on.
     yOffset: AIM_HEIGHT,
     glow: { radius: SPELL_STATS.boltGlow },
   });
+}
+
+/** How fast a spell's bolt flies (px a tick): its own pace (spells.json `speed`), else every bolt's. */
+export function spellBoltSpeed(spell: SpellId | undefined): number {
+  return (spell ? SPELLS[spell].speed : 0) || SPELL_STATS.boltSpeed;
 }
 
 /** Whether a spell flies as particles (its flight effect loaded); otherwise its caster's bolt art, or the plain bolt, flies. */

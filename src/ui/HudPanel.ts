@@ -10,7 +10,7 @@ import { HudDialog } from './HudDialog';
 import { isInventoryOpen, setInventoryOpen } from '../systems/InventorySystem';
 import { MinimapView } from './MinimapView';
 import { QuickBar } from './QuickBar';
-import { pendingBinding } from '../game/SpellBinding';
+import { pendingBinding, isItemDragged } from '../game/SpellBinding';
 import { COMBAT_LOG_SPAN } from './CombatLogPanel';
 import { RestMenu } from './RestMenu';
 import { PartyBanner } from './PartyBanner';
@@ -377,10 +377,14 @@ export class HudPanel {
     this.restMenu.hide();
   }
 
-  /** While a spell waits for its square, the quick bar stands in `front`, over the inventory; else back in its place, under the HUD's other parts. */
+  /**
+   * While the inventory is open the quick bar stands in `front`, over it, so its squares' tooltips show over the inventory
+   * too — except while an item is dragged out of it, which goes over the bar —; else back in its place, under the HUD's
+   * other parts.
+   */
   private raiseQuickBar(): void {
     const view = this.quickBar.view;
-    const raised = !!pendingBinding();
+    const raised = !!pendingBinding() || (isInventoryOpen() && !isItemDragged());
     if (raised === (view.parent === this.front)) return;
     if (raised) this.front.addChild(view);
     else this.container.addChildAt(view, 0);

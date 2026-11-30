@@ -25,7 +25,7 @@
     "effect": ["sun_spiral", "amber"], "effectScale": 0.9
   },
   "chromatic_orb": {
-    "kind": "bolt", "level": 1, "damage": "3d8", "damageType": "acid", "recovery": 5,
+    "kind": "bolt", "level": 1, "damage": "3d8", "damageType": "acid", "recovery": 5, "speed": 8, "overObstacles": true,
     "effect": ["orb_bloom", "green"], "effectScale": 1
   },
   "magic_missile": {

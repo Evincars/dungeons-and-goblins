@@ -10,7 +10,8 @@ import { ItemTooltip } from './ItemTooltip';
 import type { TooltipContext } from './ItemTooltip';
 import { InfoTooltip } from './InfoTooltip';
 import type { TipTopic } from './InfoTooltip';
-import { SheetField } from './SheetField';
+import { SheetField, ShieldField } from './SheetField';
+import type { SheetValue } from './SheetField';
 import { armorClassTopic, armorTrainingTopic, damageTopic, hitPointsTopic, statTopic, weaponTrainingTopic } from './SheetTopics';
 import { ProficiencyPanel } from './ProficiencyPanel';
 import { SpellsPanel } from './SpellsPanel';
@@ -47,7 +48,7 @@ import { fuzzyMatch } from '../core/fuzzy';
 import { BAG_SORTS, bagView } from '../game/BagView';
 import type { BagSort } from '../game/BagView';
 import { itemTrained } from '../rules/Classes';
-import { beginBinding, hintQuickSquare, pendingBinding, quickSquareAt } from '../game/SpellBinding';
+import { beginBinding, hintQuickSquare, pendingBinding, quickSquareAt, setItemDragged } from '../game/SpellBinding';
 import { actionBinding, weaponAction } from '../rules/WeaponActions';
 import type { WeaponActionId } from '../rules/WeaponActions';
 import { actionTopic } from './ActionTopic';
@@ -55,7 +56,7 @@ import { QuickBarPage } from './QuickBarPage';
 import { wornCounterpart } from '../game/ItemCompare';
 import { settings } from '../game/Settings';
 import type { InventoryLook } from '../game/Settings';
-import { ORNATE_CREST_RISE, ORNATE_INPUT, ORNATE_PLATE_INSET, drawOrnateCell, ornatePanelTexture, ornatePlateTexture } from './OrnateFrame';
+import { ORNATE_CREST_RISE, ORNATE_INPUT, ORNATE_PLATE_INSET, drawOrnateCell, drawOrnateDivider, drawOrnateWell, drawOrnateRule, ornatePanelTexture, ornatePlateTexture } from './OrnateFrame';
 import { glyphTexture } from './ItemIcons';
 import { frameTexture } from '../render/Sheets';
 import { coatSecondsLeft } from '../systems/Potions';
@@ -77,6 +78,8 @@ const PANEL_TOP = 223;
 const BAG_FRAME = { left: 19, right: 1250 };
 /** The whole of the bag panel's art, the iron's corner caps included (art pixels): what the ornate frame lies over. */
 const BAG_ART = { left: 7, top: 212, right: 1261, bottom: 1536 };
+/** The whole of the gear panel's art (its wooden posts included), which the ornate frame covers too. */
+const GEAR_ART = { left: 1295, top: PANEL_TOP, right: 2752, bottom: 1536 };
 const IRON = 0x1f222b;
 const IRON_EDGE = 0x4a5563;
 const IRON_OUTLINE = 0x04050a;
@@ -213,6 +216,9 @@ const COLUMN_GAP = 10;
  * damage fields (this tall), a rule, the rest of the character sheet, a rule, and the hero's proficiencies.
  */
 const FIELD_H = 32;
+/** The Armor Class's shield, this wide and tall; the fields beside it stand centred on its height. */
+const SHIELD_W = 36;
+const SHIELD_H = 42;
 /** Space round each rule, and between the fields. */
 const RULE_GAP = 4;
 const FIELD_GAP = 4;
@@ -335,15 +341,15 @@ function copyPlace(place: ItemPlace): ItemPlace {
 function placeKey(place: ItemPlace): string {
   return 'bag' in place ? `bag:${place.bag}` : `slot:${place.slot}`;
 }
-/** A read-only field of the character sheet: what it shows, and its tooltip. */
-type FieldDef = { caption: string; accent: number; value: (sheet: CharacterSheet) => string; topic: (sheet: CharacterSheet) => TipTopic };
-type Field = { field: SheetField; def: FieldDef };
+/** A read-only field of the character sheet: what it shows, its tooltip, and whether it stands on a shield (the Armor Class). */
+type FieldDef = { caption: string; accent: number; value: (sheet: CharacterSheet) => string; topic: (sheet: CharacterSheet) => TipTopic; shield?: true };
+type Field = { field: SheetValue; def: FieldDef };
 
-/** Under the stats, side by side: Armor Class, hit points (left of the most) and the weapon's damage roll. */
+/** Under the stats, side by side: the weapon's damage roll, the Armor Class on its shield in the middle, and hit points (left of the most). */
 const FIELDS: readonly FieldDef[] = [
-  { caption: text('sheet.ac.short'), accent: THEME.armorClass, value: (s) => String(s.armorClass.total), topic: armorClassTopic },
-  { caption: text('sheet.hp.short'), accent: THEME.hitPoints, value: (s) => text('sheet.hp.value', { current: s.hitPoints.current, max: s.hitPoints.max }), topic: hitPointsTopic },
   { caption: text('sheet.dmg.short'), accent: THEME.damage, value: (s) => formatDamage(s.attack.damage, s.attack.extra, true), topic: damageTopic },
+  { caption: text('sheet.ac.short'), accent: THEME.armorClass, value: (s) => String(s.armorClass.total), topic: armorClassTopic, shield: true },
+  { caption: text('sheet.hp.short'), accent: THEME.hitPoints, value: (s) => text('sheet.hp.value', { current: s.hitPoints.current, max: s.hitPoints.max }), topic: hitPointsTopic },
 ];
 /** A tab: what stands out of the panels and slides (its frame, glow and title), its page, and where it stands open. */
 /**
@@ -773,6 +779,7 @@ export class InventoryOverlay {
   /** How the bag's panel is drawn now, and the ornate frame laid over the classic art's leather. */
   private look: InventoryLook = 'classic';
   private readonly ornatePanel = new Sprite();
+  private readonly ornateGear = new Sprite();
   /** Each hand's to-hit and damage beside its square (the Character tab). */
   private readonly figures: HandFigures[] = [];
   /** The light under the figure the pointer is on, and that figure's box. */
@@ -879,6 +886,7 @@ export class InventoryOverlay {
   }
 
   destroy(): void {
+    setItemDragged(false);
     this.stopListening();
     this.search?.destroy();
     claimPointer(this, false);
@@ -894,7 +902,7 @@ export class InventoryOverlay {
     const art = new Sprite(new Texture({ source: whole.source, frame: new Rectangle(whole.frame.x, whole.frame.y + PANEL_TOP, whole.frame.width, whole.frame.height - PANEL_TOP) }));
     art.scale.set(K);
     art.y = PANEL_TOP * K;
-    this.root.addChild(art, this.buildOrnatePanel());
+    this.root.addChild(art, this.buildOrnatePanel(this.ornatePanel, BAG_ART, true), this.buildOrnatePanel(this.ornateGear, GEAR_ART, false));
     const title = this.title;
     title.position.set(TITLE.x * K, TITLE.y);
     this.weightIcon.tint = THEME.muted;
@@ -918,15 +926,17 @@ export class InventoryOverlay {
     this.container.addChild(this.top);
   }
 
-  /** The ornate frame over the bag's panel, covering the classic art's leather and iron exactly (shown in the ornate look). */
-  private buildOrnatePanel(): Sprite {
-    const left = Math.floor(BAG_ART.left * K);
-    const top = Math.floor(BAG_ART.top * K);
-    const w = Math.ceil(BAG_ART.right * K) - left;
-    const h = Math.ceil(BAG_ART.bottom * K) - top;
-    const panel = this.ornatePanel;
-    panel.texture = ornatePanelTexture(w, h);
-    panel.position.set(left, top - ORNATE_CREST_RISE);
+  /**
+   * An ornate frame over a panel's art, covering the classic art exactly (shown in the ornate look): the bag's with its crest
+   * on top; the gear panel's without (the tabs stand over its top).
+   */
+  private buildOrnatePanel(panel: Sprite, at: typeof BAG_ART, crest: boolean): Sprite {
+    const left = Math.floor(at.left * K);
+    const top = Math.floor(at.top * K);
+    const w = Math.ceil(at.right * K) - left;
+    const h = Math.ceil(at.bottom * K) - top;
+    panel.texture = ornatePanelTexture(w, h, crest);
+    panel.position.set(left, top - (crest ? ORNATE_CREST_RISE : 0));
     panel.visible = false;
     return panel;
   }
@@ -1239,8 +1249,7 @@ export class InventoryOverlay {
       page.addChild(labels[i]);
       if (slot === 'primary' || slot === 'secondary') this.addFigures(slot, labels[i], Math.round(labelX), squareY, size, page);
     });
-    page.addChild(new Graphics()
-      .rect(dividerX, area.y + PAD, 1, area.h - 2 * PAD).fill({ color: SQUARE_EDGE, alpha: SQUARE_EDGE_ALPHA }));
+    page.addChild(drawOrnateDivider(new Graphics(), dividerX, Math.round(area.y + PAD), Math.round(area.y + area.h - PAD)));
     const statsX = Math.round(dividerX + COLUMN_GAP);
     const right = Math.round(area.x + area.w - PAD);
     // Room kept at the column's right for its scrollbar.
@@ -1379,13 +1388,18 @@ export class InventoryOverlay {
   /** Under the abilities: the sheet's fields side by side, the rest of the sheet, then the proficiencies, ruled apart. */
   private buildSheet(x: number, y: number, w: number, page: Container): void {
     const top = this.addRule(x, y, w, page);
-    const fieldW = Math.floor((w - FIELD_GAP * (FIELDS.length - 1)) / FIELDS.length);
-    FIELDS.forEach((def, i) => {
-      const field = new SheetField(def.caption, Math.round(x + i * (fieldW + FIELD_GAP)), top, fieldW, FIELD_H, def.accent);
+    const shields = FIELDS.filter((def) => def.shield).length;
+    const fieldW = Math.floor((w - shields * SHIELD_W - FIELD_GAP * (FIELDS.length - 1)) / (FIELDS.length - shields));
+    let fx = x;
+    for (const def of FIELDS) {
+      const field = def.shield
+        ? new ShieldField(def.caption, Math.round(fx), top, SHIELD_W, SHIELD_H, def.accent)
+        : new SheetField(def.caption, Math.round(fx), top + Math.round((SHIELD_H - FIELD_H) / 2), fieldW, FIELD_H, def.accent);
+      fx += (def.shield ? SHIELD_W : fieldW) + FIELD_GAP;
       this.fields.push({ field, def });
       page.addChild(field.view);
-    });
-    const infoTop = this.addRule(x, top + FIELD_H, w, page);
+    }
+    const infoTop = this.addRule(x, top + SHIELD_H, w, page);
     this.info = new SheetInfoPanel(x, infoTop, w, this.abilities?.columnCentres() ?? []);
     page.addChild(this.info.view);
     const below = this.addRule(x, infoTop + this.info.height, w, page);
@@ -1393,10 +1407,10 @@ export class InventoryOverlay {
     page.addChild(this.proficiencies.view);
   }
 
-  /** A thin rule across the column just under `y`; returns where what follows it starts. */
+  /** A thin gilt rule across the column just under `y`; returns where what follows it starts. */
   private addRule(x: number, y: number, w: number, page: Container): number {
     const ruleY = Math.round(y + RULE_GAP);
-    page.addChild(new Graphics().rect(Math.round(x), ruleY, Math.round(w), 1).fill({ color: SQUARE_EDGE, alpha: SQUARE_EDGE_ALPHA }));
+    page.addChild(drawOrnateRule(new Graphics(), Math.round(x), ruleY, Math.round(w)));
     return ruleY + 1 + RULE_GAP;
   }
 
@@ -1447,8 +1461,10 @@ export class InventoryOverlay {
     const { x, y, width, height } = square.box;
     const g = square.frame.clear();
     const bag = square.look === 'bag';
-    if (bag && this.look === 'ornate') {
-      drawOrnateCell(g, x, y, width, height);
+    // The ornate look: the bag's cells bevelled wells, the gear slots wells with one even 1 px rim.
+    if (this.look === 'ornate') {
+      if (bag) drawOrnateCell(g, x, y, width, height);
+      else drawOrnateWell(g, x, y, width, height);
       return;
     }
     g.rect(x, y, width, height).fill({ color: bag ? BAG_CELL_FILL : SQUARE_FILL, alpha: bag ? BAG_CELL_FILL_ALPHA : SQUARE_FILL_ALPHA })
@@ -1462,8 +1478,8 @@ export class InventoryOverlay {
   private applyLook(look: InventoryLook): void {
     if (look === this.look) return;
     this.look = look;
-    this.ornatePanel.visible = look === 'ornate';
-    for (const square of this.bagSquares) this.drawCell(square);
+    this.ornatePanel.visible = this.ornateGear.visible = look === 'ornate';
+    for (const square of this.squares) this.drawCell(square);
     this.drawPurse();
     this.styleSearch();
   }
@@ -1918,6 +1934,7 @@ export class InventoryOverlay {
       return;
     }
     this.dragging = place;
+    setItemDragged(true);
     this.showIcon(this.ghost, this.itemIn(player, square.place));
     square.icon.alpha = 0.3;
     this.moveDrag(e);
@@ -2147,6 +2164,7 @@ export class InventoryOverlay {
     this.bagScrollbar?.hold(false);
     this.sheetScrollbar?.hold(false);
     this.dragging = null;
+    setItemDragged(false);
     this.ghost.visible = false;
     for (const square of this.squares) square.icon.alpha = 1;
     this.shown = null;

@@ -124,3 +124,14 @@ export function quickSquareAt(x: number, y: number): number {
 export function hintQuickSquare(slot: number): void {
   squares?.hint(slot);
 }
+
+/** Whether an item is being dragged out of the inventory (the quick bar then stands back under it, below the item dragged). */
+let itemDragged = false;
+
+export function setItemDragged(dragged: boolean): void {
+  itemDragged = dragged;
+}
+
+export function isItemDragged(): boolean {
+  return itemDragged;
+}

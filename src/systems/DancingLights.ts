@@ -78,9 +78,18 @@ function placeWisp(wisp: Entity, x: number, y: number, tick: number): void {
   wisp.yOffset = HOVER + Math.sin(((tick + index * BOB_TICKS / WISPS) / BOB_TICKS) * Math.PI * 2) * BOB;
 }
 
-/** Whether a foe is already busy: lured by an illusion, drawn already, or close to a hero. */
+/**
+ * Whether a foe is already in the fight: it has noticed the heroes (alert) or is fighting them (engage). The lights mean
+ * nothing to it then: it is not drawn, and one drawn before shakes them off as it notices the heroes.
+ */
+function inFight(foe: Mob): boolean {
+  const state = foe.ai?.state;
+  return state === 'alert' || state === 'engage';
+}
+
+/** Whether a foe is already busy: in the fight, lured by an illusion, drawn already, or close to a hero. */
 function busy(foe: Mob): boolean {
-  return foe.lured !== undefined || foe.entranced !== undefined || heroClose(foe);
+  return inFight(foe) || foe.lured !== undefined || foe.entranced !== undefined || heroClose(foe);
 }
 
 /** Foes near the lights sent somewhere make a Wisdom save, or are drawn to them. */
@@ -134,7 +143,7 @@ function updateWisp(wisp: Entity, tick: number): void {
 export function followLights(mob: Mob): boolean {
   if (mob.entranced === undefined) return false;
   const anchor = world.entity(mob.entranced);
-  const shaken = (mob.hurtTime ?? 0) > 0 || heroClose(mob);
+  const shaken = (mob.hurtTime ?? 0) > 0 || heroClose(mob) || inFight(mob);
   if (!anchor?.dancingLights || anchor.removed || !anchor.position || shaken) {
     world.removeComponent(mob, 'entranced');
     return false;

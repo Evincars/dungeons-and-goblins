@@ -199,7 +199,8 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
 - `src/systems/` — gameplay and presentation systems; `Simulation.ts` orders them. Using things goes through
   `playerUsing` (`TargetSystem.ts`): each press of "use" goes to one thing, the one the corner brackets frame
   (`MarkerSystem.ts`; `resolveUses` decides it each tick), items on the floor included. Spells and arrows stop on the
-  boxes bodies bump into (`Level.blocksPoint`), not on whole wall tiles. The heroes come into a level by the stairs
+  boxes bodies bump into (`Level.blocksPoint`), not on whole wall tiles; a spell with `overObstacles` (Chromatic Orb, which also
+  flies at its own `speed`, as far as any bolt) stops only on walls (`Level.blocksWallPoint`). The heroes come into a level by the stairs
   of a portal in the safe room's north wall (`portal_stairs`, they start before it) and leave by the dark portal in the exit
   room's (`portal_dark`; the castle tileset's great arches, a candelabra either side, mist breathing out of the doorway, the fog's drifting
   cloud in two thin rising sheets fading out on every side (rising out of the steps from nowhere), `systems/MistSystem.ts`; the campfires smoke, `entities/Smoke.ts`). Leaving a level goes through the exit room
@@ -392,7 +393,8 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   concentration and resistance; a turn is 6 s and a rest's charge a cooldown), Improved Minor Illusion's dummy in
   `systems/DecoySystem.ts` (`decoy`; the foes it `lured` go for it and strike nothing else until it is gone) and Animate Dead's
   undead in `systems/SummonSystem.ts` (`entities/SummonFactory.ts`, `q.summons`: one for every three wizard levels, the oldest
-  crumbling for a new one; they follow their master and fight; foes touching one strike it). A feature with no
+  crumbling for a new one; they follow their master and fight, each on a steady green ring (`ConditionRingSystem.ts`), no aura over
+  them, keeping apart from one another and their master (`keepApart`); foes touching one strike it). A feature with no
   counterpart in the game yet is an info entry, `worked: false`.
   Experience follows the SRD
   (`game/Progress.ts`, monster `xp`; heroes stop at `LEVEL_CAP`, 12 for now, while the tables keep all 20 levels); hit points (SRD, unscaled: hit die + CON at level 1) and hit dice are in `rules/HitPoints.ts`.
@@ -453,7 +455,8 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   with glints (`grease-sheen`, `water-glint`).
 - Dancing Lights (`kind: lights`, `systems/DancingLights.ts`), for lighting the dark or drawing foes away, are four glowing
   `wisp`s round an anchor held by concentration, circling the caster when cast at them, else hovering where sent, where foes
-  failing a WIS save are drawn to them (`entranced`) until hurt or a hero comes close. True Strike is a buff held by
+  failing a WIS save are drawn to them (`entranced`) until hurt, a hero comes close or they join the fight (a foe alert or
+  engaged is never drawn). True Strike is a buff held by
   concentration (`buffs.trueStrike`) spent on the next attack roll for advantage (`systems/Strike.ts`). Friends, Light, Mage
   Hand, Minor Illusion, Bursting Sinew, Disguise Self, Enhance Leap (`jump`), Expeditious Retreat, Feather Fall, Find
   Familiar, Arcane Lock, Darkvision, Detect Thoughts, Enlarge/Reduce, Knock and Phantasmal Force are kept in `spell-list.json`
@@ -628,13 +631,19 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   `ui/ActionTopic.ts`, and a click binds it to the quick bar as `action:<id>`), warnings, who wears it and the spells on it (Magic Weapon, Shadow Blade), and at its foot its sort, properties
   (two-handed in yellow), range, weight and price. A weapon's damage of another kind is dealt on every hit of its blows and
   arrows (`systems/WeaponHits.ts`, `AttackProfile.elemental`), and fire sets the one struck, hero or foe, alight for two
-  rounds (`WEAPON_BURN_TICKS`). Its character sheet (`AbilityGrid`, `SheetField`, `SheetInfoPanel`, `ProficiencyPanel`, tooltips in
+  rounds (`WEAPON_BURN_TICKS`). Its character sheet (`AbilityGrid`, `SheetField` — wells with one even 1 px rim; the damage left, the Armor Class on a shield in
+  the middle (`ShieldField`), the hit points right; the level as large as the rest, no Perception, the heal dice a row of their own;
+  gilt rules and the gilt divider beside the gear, `drawOrnateRule`/`drawOrnateDivider` —, `SheetInfoPanel`, `ProficiencyPanel`, tooltips in
   `SheetTopics`; the column scrolls when it is too tall; beside each hand's square, as Baldur's Gate shows them, its to-hit ("+7")
   and the damage of one hit ("5-15", the weapon's damage of another kind and its poison counted in), each with a tooltip whose
   table of two columns, `TipTopic.table`, lays out what it is made of, `ui/WeaponFigures.ts`; bare figures, lit faintly under
   the pointer; the gold and the weight over the bag follow a coin and a weight, on a plate of the bag panel's look); the bag's panel drawn in the ornate
   look (`settings.inventoryLook`, a checkbox in Settings; `ui/OrnateFrame.ts`: a pixel-art frame of carved dark wood and gilt,
-  black wells for cells, laid over the classic art) or the classic art, the lists' scrollbars (`ScrollBar`), panels, pause menu. The game
+  black wells for cells, laid over the classic art) or the classic art; the gear panel in the same frame (no crest; its slots wells with an even 1 px rim, as the quick bar's squares); the quick bar
+  in a frame of the same wood sized to the
+  squares shown, its inner edge glowing gold while it waits for a square (`settings.quickBarFrame`, a checkbox too); while the
+  inventory is open the quick bar stands over it (`HudPanel.front`), its tooltips too, but under an item dragged out of it
+  (`setItemDragged`); the lists' scrollbars (`ScrollBar`), panels, pause menu. The game
   draws its own pointer over every scene (`ui/Pointer.ts`, from `public/ui/pointer.png`, made from `public/dng-pointer.png` by
   `scripts/pointer-sheet.py`, lifted and outlined to stand out on the dark; keep the hot spots in step): the hand over menus, the HUD and panels (pressing over anything
   clickable), the battle cross in the world, red over an enemy; the level tells it which (`setPointerAim`). On-screen controls

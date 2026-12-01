@@ -21,7 +21,7 @@ ICONS = ROOT / "public" / "class-features-icons"
 OUT = ROOT / "src" / "data" / "feature-icons.json"
 
 # The classes of features.json and their pages on bg3.wiki.
-CLASSES = {"fighter": "Fighter", "rogue": "Rogue", "cleric": "Cleric", "wizard": "Wizard", "warlock": "Warlock"}
+CLASSES = {"fighter": "Fighter", "rogue": "Rogue", "cleric": "Cleric", "wizard": "Wizard", "warlock": "Warlock", "bard": "Bard"}
 
 # features.json id -> the bg3.wiki feature (its name, as in the manifest) whose icon it shows.
 ALIASES = {
@@ -52,6 +52,20 @@ ALIASES = {
     "cleric": {
         "channel_divinity": "Preserve Life",
         "divine_strike": "Divine Strike: Radiant",
+        "divine_strike_war": "Divine Strike: Weapon",
+        "divine_strike_tempest": "Divine Strike: Thunder",
+        "improved_flare": "Improved Warding Flare",
+        "war_gods_blessing": "Channel Divinity: War God's Blessing",
+        "turn_undead": "Turn Undead",
+        "radiance_of_the_dawn": "Radiance of the Dawn",
+        "guided_strike": "Guided Strike",
+        "destructive_wrath": "Destructive Wrath",
+    },
+    "bard": {
+        "bardic_inspiration": "Bardic Inspiration (class action)",
+        "superior_inspiration": "Improved Bardic Inspiration (passive feature)",
+        "extra_attack_valour": "Extra Attack",
+        "extra_attack_swords": "Extra Attack",
     },
     "wizard": {
         "third_eye_darkvision": "Third Eye: Darkvision",
@@ -117,11 +131,20 @@ BORROWED = {
         "eldritch_master": "warlock-thief-of-five-fates",
     },
     "cleric": {
-        "spellcasting": "cleric-knowledge-domain-potent-spellcasting",
+        "spellcasting": "cleric-knowledge-domain-knowledge-of-the-ages",
+        "divine_domain": "cleric-nature-acolyte-of-nature",
         "supreme_healing": "cleric-divine-intervention-golden-generosity",
     },
+    "bard": {
+        "spellcasting": "bard-college-of-glamour-mantle-of-inspiration",
+        "bard_college": "bard-college-of-glamour-mantle-of-majesty-command",
+        "bard_expertise": "barbarian-wild-magic-bolstering-magic-level-2-spell-slot",
+        "blade_flourish": "barbarian-brutal-critical",
+        "additional_magical_secrets": "barbarian-wild-magic-bolstering-magic-level-1-spell-slot",
+        "magical_secrets": "barbarian-wild-magic-bolstering-magic-boon",
+    },
     "wizard": {
-        "spellcasting": "cleric-light-domain-potent-spellcasting",
+        "spellcasting": "cleric-knowledge-domain-potent-spellcasting",
         "arcane_tradition": "barbarian-wild-magic-magic-awareness",
         "arcane_recovery_charge_3": "sorcerer-create-sorcery-points",
         "arcane_recovery_charge_5": "sorcerer-metamagic-quickened-spell",

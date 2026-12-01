@@ -1,3 +1,4 @@
+import { bardicInspiration, countercharm, destructiveWrath, divineIntervention, guidedStrike, inspiredSave, radianceOfTheDawn, turnUndead, warPriest } from './Divinity';
 import { feyPresence, ownLuck } from './ClassReactions';
 import { sound } from '../audio/SoundPlayer';
 import { playVfx } from '../render/VfxPlayer';
@@ -164,6 +165,18 @@ function usedSchoolFeature(hero: Player, id: string, level: Level, aim: { x: num
   return useSchoolFeature(hero, id, level, aim, canStand);
 }
 
+/** The Bard's and the Cleric's actives (systems/Divinity.ts), each done at once. */
+const DIVINE_ACTS = {
+  bardic_inspiration: (hero: Player, aim: { x: number; y: number }) => bardicInspiration(hero, aim),
+  countercharm: (hero: Player) => countercharm(hero),
+  turn_undead: (hero: Player) => turnUndead(hero),
+  radiance_of_the_dawn: (hero: Player) => radianceOfTheDawn(hero),
+  guided_strike: (hero: Player) => guidedStrike(hero),
+  war_priest: (hero: Player) => warPriest(hero),
+  destructive_wrath: (hero: Player) => destructiveWrath(hero),
+  divine_intervention: (hero: Player) => divineIntervention(hero),
+} as const satisfies Record<string, (hero: Player, aim: { x: number; y: number }) => void>;
+
 /**
  * The hero uses a feature: its effect happens now. Returns why nothing happened for one the game does not play out
  * yet or a maneuver that can't be readied (nothing is spent then). `slot` is the quick-bar square it was used from, `aim`
@@ -194,6 +207,9 @@ export function usedFeature(hero: Player, id: string, slot: number, level: Level
   } else if (id === 'eldritch_master') {
     used();
     readyTheBar(hero, slot);
+  } else if (hasKey(DIVINE_ACTS, id)) {
+    used();
+    DIVINE_ACTS[id](hero, aim);
   } else if (id === 'fey_presence') {
     used();
     feyPresence(hero);
@@ -251,7 +267,7 @@ export function heroSaveRoll(hero: Player, stat: StatName, dc: number, die: DieR
   const mode = withRestraint(mageSlayerMode(hero, sheet.feats.mageSlayer, spellBy), saveMode(hero, stat));
   const rolled = rollD20(mode, die) + bonus;
   // The fiend's warlock's luck may lift a failed save, once between rests (Dark One's Own Luck).
-  const first = ownLuck(hero, rolled, dc);
+  const first = inspiredSave(hero, ownLuck(hero, rolled, dc), dc);
   if (first >= dc) return { total: first, success: true };
   if ((hero.indomitableCooldown ?? 0) > 0 || !featureOn(hero, 'indomitable')) return { total: first, success: false };
   hero.indomitableCooldown = INDOMITABLE_COOLDOWN_TICKS;

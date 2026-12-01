@@ -51,6 +51,7 @@
       "progression": {
         "1": [{ "spell": "vicious_mockery" }, { "spell": "healing_word" }, { "spell": "thunderwave" }, { "spell": "cure_wounds" }],
         "2": [{ "feature": "jack_of_all_trades" }],
+        "3": [{ "choice": "archetype" }],
         "4": [{ "asi": true }], "8": [{ "asi": true }], "12": [{ "asi": true }], "16": [{ "asi": true }], "19": [{ "asi": true }]
       }
     },
@@ -59,7 +60,7 @@
       "armor": ["light", "medium", "heavy", "shield"], "weapons": ["simple"], "weaponBases": [],
       "savingThrows": ["wisdom", "charisma"], "spellcasting": "wisdom",
       "progression": {
-        "1": [{ "feature": "disciple_of_life" }, { "spell": "sacred_flame" }, { "spell": "guiding_bolt" }, { "spell": "cure_wounds" }, { "spell": "healing_word" }],
+        "1": [{ "spell": "sacred_flame" }, { "spell": "guiding_bolt" }, { "spell": "cure_wounds" }, { "spell": "healing_word" }, { "choice": "archetype" }],
         "4": [{ "asi": true }], "8": [{ "asi": true }], "12": [{ "asi": true }], "16": [{ "asi": true }], "19": [{ "asi": true }]
       }
     }

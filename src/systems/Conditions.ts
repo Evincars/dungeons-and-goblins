@@ -14,7 +14,7 @@ import type { WeaponCondition } from '../rules/WeaponActions';
  * body (systems/ConditionRingSystem.ts), told under the pointer (ui/ConditionTip.ts).
  */
 
-export type ShownCondition = Condition | Exclude<WeaponCondition, 'prone'> | 'burning' | 'laughing' | 'enfeebled' | 'maddened' | 'slowed' | 'cursed' | 'hypnotized' | 'nauseated';
+export type ShownCondition = Condition | Exclude<WeaponCondition, 'prone'> | 'burning' | 'laughing' | 'enfeebled' | 'maddened' | 'slowed' | 'cursed' | 'hypnotized' | 'nauseated' | 'hexed';
 
 /** The weapon actions' conditions a foe may be in (systems/WeaponMarks.ts; prone is told with the rest). */
 const WEAPON_MARKS = ['bleeding', 'dazed', 'maimed', 'off_balance', 'weak_grip', 'chest_trauma', 'gaping_wounds', 'hamstrung', 'disarmed'] as const;
@@ -33,6 +33,7 @@ export function conditionsOn(body: Entity, out: ShownCondition[]): ShownConditio
   if ((s?.frightened ?? 0) > 0 || heldIn(body, 'feared')) out.push('frightened');
   if (heldIn(body, 'hypnotized')) out.push('hypnotized');
   if (heldIn(body, 'nauseated')) out.push('nauseated');
+  if (heldIn(body, 'hexed')) out.push('hexed');
   if (heldIn(body, 'blinded') || (body.position && inFog(body.position.x, body.position.y))) out.push('blinded');
   if (heldIn(body, 'deafened')) out.push('deafened');
   if (heldIn(body, 'enfeebled')) out.push('enfeebled');

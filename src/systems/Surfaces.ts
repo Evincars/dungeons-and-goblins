@@ -1,3 +1,4 @@
+import { inTentacles } from './LastingSpells';
 import { world, q, isActivePlayer, isMob, isPlayer, PUDDLE_ART_RADIUS, PUDDLE_FRAMES } from '../world';
 import type { Entity, Player, SurfaceKind } from '../world';
 import { text } from '../core/texts';
@@ -224,7 +225,8 @@ export function terrainPace(x: number, y: number): number {
   for (const surface of q.surfaces) {
     if ((flammable(surface) || slick(surface)) && covers(surface, x, y)) return GREASE_PACE;
   }
-  return 1;
+  // Evard's Black Tentacles are difficult terrain too.
+  return inTentacles(x, y) ? GREASE_PACE : 1;
 }
 
 /** Whether the body stepped into this patch since last tick (it was in no patch, or another, a tick ago); notes it there now. */

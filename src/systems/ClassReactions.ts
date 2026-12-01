@@ -48,10 +48,13 @@ type Reactions = NonNullable<Player['classReactions']>;
 
 const scratch: Entity[] = [];
 
+/** Every reaction ready. */
+const freshReactions = (): Reactions => ({ dodge: 0, luck: false, ward: false, escape: false, cutting: 0, flourish: 0, flare: 0, wrath: 0, wrathful: 0, guided: false });
+
 /** The hero's once-between-rests reactions (made ready on first asking). */
-function reactionsOf(hero: Player): Reactions {
-  if (!hero.classReactions) world.addComponent(hero, 'classReactions', { dodge: 0, luck: false, ward: false, escape: false });
-  return hero.classReactions ?? { dodge: 0, luck: false, ward: false, escape: false };
+export function reactionsOf(hero: Player): Reactions {
+  if (!hero.classReactions) world.addComponent(hero, 'classReactions', freshReactions());
+  return hero.classReactions ?? freshReactions();
 }
 
 /** A rest makes every reaction ready again. */
@@ -63,7 +66,13 @@ export function restReactions(hero: Player): void {
 export function updateClassReactions(): void {
   for (const hero of q.players) {
     const r = hero.classReactions;
-    if (r && r.dodge > 0) r.dodge--;
+    if (!r) continue;
+    if (r.dodge > 0) r.dodge--;
+    if (r.cutting > 0) r.cutting--;
+    if (r.flourish > 0) r.flourish--;
+    if (r.flare > 0) r.flare--;
+    if (r.wrath > 0) r.wrath--;
+    if (r.wrathful > 0) r.wrathful--;
   }
 }
 

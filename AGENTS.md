@@ -389,6 +389,13 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   with Repelling Blast, Pact of the Blade (proficient with every weapon) and Devil's Sight (the fog lifts twice as far)
   (`systems/ClassReactions.ts`; what is spent once between rests in `classReactions`; their icons downloaded by
   `scripts/download-class-features-icons.py Warlock`). Arcane Recovery plays its own effect (`arcane-recovery`).
+  The Bard picks its College at level 3 (Lore: Cutting Words; Valour: Combat Inspiration, Extra Attack; Swords: Blade Flourish,
+  Extra Attack) and has Bardic Inspiration (`inspiration` on the companion picked: its die on their next attack roll or failed
+  save), Song of Rest and Countercharm; the Cleric its Divine Domain at level 1 (Life; Light: Warding Flare, Radiance of the
+  Dawn, Potent Spellcasting; War: War Priest, Guided Strike, Divine Strike; Tempest: Wrath of the Storm, Destructive Wrath,
+  Thunderbolt Strike, Divine Strike of thunder), each domain with its spells (`SUBCLASS_SPELLS`), and Turn Undead, Destroy
+  Undead and Divine Intervention (`systems/Divinity.ts`). The hero card of the character select shows the class's features as
+  icons with their tooltips.
   The Wizard follows Baldur's Gate 3 to level 12: it sees the whole wizard list (greyed above its level) but keeps only as many
   cantrips and spells of each level bound as its level allows (`rules/Schools.ts`, `roomToBind`; counted at the Skills tab's top
   right); Arcane Recovery readies the spells of 5th level and below, 60 s less 6 s a charge (`cuts` in `features.json`; `logOnly`
@@ -527,7 +534,12 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   incapacitated until hurt) and Slow are area hexes (`isAreaHex`: cast at a point, their area in the aim guide); Sleet Storm
   is a slick, fireproof `sleet` surface that puts fire out; Stinking Cloud is a fog of gas (`fogCloud.stench`: each round a
   CON save or the round lost, `nauseated`). Every castable spell's tooltip says what it does in the game (`spells.json` `text`), the tabletop rules under
-  Alt; a hex held by concentration ends the caster's old concentration before it lays its holds.
+  Alt; a hex held by concentration ends the caster's old concentration before it lays its holds. The Warlock's Hold Monster
+  (any creature but the undead), Hex (`hexed`, no save: the hexer's hits 1d6 more), Armour of Agathys (temporary hit points; a
+  foe striking in hand-to-hand takes their cold while they last, `agathysRetort`), Hellish Rebuke (`kind: rebuke`, ready on the
+  quick bar it burns a foe that hurts the hero), Dimension Door (a far Misty Step) and Evard's Black Tentacles (a zone that
+  `grips`: half pace, a failed save restrains). Temporary hit points show as a thin pale blue bar over the health bar and in the
+  sheet's HP field.
 - Gust of Wind blows out the wall torches, campfires and open-flamed candles (`FLAME_PROPS`, their art without the flame
   `prop_<kind>_out` made at load) along its line (`systems/Snuff.ts`, `torch_out` / `campfire_out`; their light, sparks and flicker
   kept in `snuffed`; a guest snuffs its own on the wind's `vfx` signal); fire lights them again — wherever fire sets grease alight
@@ -671,7 +683,8 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   Baldur's Gate's table of two columns, `TipTopic.table` with a `heading` for each hand, of what each hand's to-hit and one
   hit's damage are made of, `ui/WeaponFigures.ts` `handTable`); the hero's level, class and a bar of the experience to the
   next level stand beside their name over the bag (`ui/LevelBadge.ts`, the experience in its tooltip); an ability's tooltip shows its score → modifier; tooltips at the pointer
-  turn away from it rather than cover it (`InfoTooltip.show`); the sheet's fields light under the pointer; items compared
+  turn away from it rather than cover it (`InfoTooltip.show`); the text boxes (`ui/TextBox.ts`) draw their caret where the
+  input's is and place a click between the bitmap letters; the sheet's fields light under the pointer; items compared
   (Compare, Ctrl+click) open their weapon actions without Alt; the gold and the
   weight over the bag follow a coin and a weight, on a plate of the bag panel's look; both panels' tops in line; the bag's panel drawn in the ornate
   look (`settings.inventoryLook`, a checkbox in Settings; `ui/OrnateFrame.ts`: a pixel-art frame of carved dark wood and gilt,

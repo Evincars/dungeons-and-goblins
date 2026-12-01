@@ -1,3 +1,4 @@
+import { stormDamage } from './Divinity';
 import { darkOnesBlessing } from './ClassReactions';
 import { world } from '../world';
 import { logHurt } from './RollLogSystem';
@@ -38,7 +39,7 @@ export function hitMob(mob: Entity, attacker: Entity, damage: number, evenIfFlin
   // The hero who dealt it is credited with what it took (for the level's summary).
   const credited = mob.lastHitBy === undefined ? undefined : world.entity(mob.lastHitBy);
   // Gaping Wounds take 2 piercing damage more, and the hurt ends Off Balance (systems/WeaponMarks.ts).
-  const dealt = woundedFurther(mob, damage);
+  const dealt = woundedFurther(mob, stormDamage(credited, mob, damage, type));
   if (credited?.playerStats) credited.playerStats.damageDealt += Math.min(dealt, h.current);
   h.current = Math.max(0, h.current - dealt);
   // The fiend's warlock who brought it down gains temporary hit points (Dark One's Blessing).

@@ -1766,5 +1766,109 @@
     "feature": "Lifedrinker",
     "url": "https://bg3.wiki/w/images/7/79/Lifedrinker_Icon.webp",
     "file": "Warlock/Level 12/Lifedrinker.png"
+  },
+  {
+    "class": "Bard",
+    "level": 1,
+    "subclass": null,
+    "feature": "Bardic Inspiration (class action)",
+    "url": "https://bg3.wiki/w/images/0/0a/Bardic_Inspiration_Icon.webp",
+    "file": "Bard/Level 01/Bardic Inspiration (class action).png"
+  },
+  {
+    "class": "Bard",
+    "level": 2,
+    "subclass": null,
+    "feature": "Song of Rest",
+    "url": "https://bg3.wiki/w/images/b/b1/Song_of_Rest_Icon.webp",
+    "file": "Bard/Level 02/Song of Rest.png"
+  },
+  {
+    "class": "Bard",
+    "level": 2,
+    "subclass": null,
+    "feature": "Jack of All Trades",
+    "url": "https://bg3.wiki/w/images/1/19/Jack_of_All_Trades_Icon.webp",
+    "file": "Bard/Level 02/Jack of All Trades.png"
+  },
+  {
+    "class": "Bard",
+    "level": 3,
+    "subclass": "College of Glamour",
+    "feature": "Mantle of Inspiration",
+    "url": "https://bg3.wiki/w/images/7/7b/Mantle_of_Inspiration_Icon.webp",
+    "file": "Bard/Level 03/College of Glamour/Mantle of Inspiration.png"
+  },
+  {
+    "class": "Bard",
+    "level": 3,
+    "subclass": "College of Lore",
+    "feature": "Cutting Words",
+    "url": "https://bg3.wiki/w/images/5/5c/Cutting_Words_Icon.webp",
+    "file": "Bard/Level 03/College of Lore/Cutting Words.png"
+  },
+  {
+    "class": "Bard",
+    "level": 3,
+    "subclass": "College of Valour",
+    "feature": "Combat Inspiration",
+    "url": "https://bg3.wiki/w/images/0/0a/Bardic_Inspiration_Icon.webp",
+    "file": "Bard/Level 03/College of Valour/Combat Inspiration.png"
+  },
+  {
+    "class": "Bard",
+    "level": 5,
+    "subclass": null,
+    "feature": "Font of Inspiration",
+    "url": "https://bg3.wiki/w/images/a/a2/Font_of_Inspiration_Icon.webp",
+    "file": "Bard/Level 05/Font of Inspiration.png"
+  },
+  {
+    "class": "Bard",
+    "level": 5,
+    "subclass": null,
+    "feature": "Improved Bardic Inspiration (passive feature)",
+    "url": "https://bg3.wiki/w/images/0/0a/Bardic_Inspiration_Icon.webp",
+    "file": "Bard/Level 05/Improved Bardic Inspiration (passive feature).png"
+  },
+  {
+    "class": "Bard",
+    "level": 6,
+    "subclass": null,
+    "feature": "Countercharm",
+    "url": "https://bg3.wiki/w/images/4/48/Countercharm_Icon.webp",
+    "file": "Bard/Level 06/Countercharm.png"
+  },
+  {
+    "class": "Bard",
+    "level": 6,
+    "subclass": "College of Glamour",
+    "feature": "Mantle of Majesty: Command",
+    "url": "https://bg3.wiki/w/images/b/bf/Mantle_of_Majesty_Icon.webp",
+    "file": "Bard/Level 06/College of Glamour/Mantle of Majesty - Command.png"
+  },
+  {
+    "class": "Bard",
+    "level": 6,
+    "subclass": "College of Swords",
+    "feature": "Extra Attack",
+    "url": "https://bg3.wiki/w/images/5/5a/Extra_Attack_Icon.webp",
+    "file": "Bard/Level 06/College of Swords/Extra Attack.png"
+  },
+  {
+    "class": "Bard",
+    "level": 6,
+    "subclass": "College of Valour",
+    "feature": "Extra Attack",
+    "url": "https://bg3.wiki/w/images/5/5a/Extra_Attack_Icon.webp",
+    "file": "Bard/Level 06/College of Valour/Extra Attack.png"
+  },
+  {
+    "class": "Bard",
+    "level": 10,
+    "subclass": null,
+    "feature": "Improved Bardic Inspiration (passive feature)",
+    "url": "https://bg3.wiki/w/images/0/0a/Bardic_Inspiration_Icon.webp",
+    "file": "Bard/Level 10/Improved Bardic Inspiration (passive feature).png"
   }
 ]

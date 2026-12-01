@@ -1,3 +1,5 @@
+import { blessedHealer } from './Divinity';
+import { spellName } from '../rules/Names';
 import { repel } from './ClassReactions';
 import { corpseAt, raiseCorpse } from './SummonSystem';
 import { world, q, isActivePlayer, isPlayer, isTarget, QUICK_SLOTS, Team } from '../world';
@@ -243,8 +245,8 @@ function castTarget(caster: Player, def: SpellDef, level: Level): { x: number; y
     return null;
   }
   // Counterspell is never cast by hand: ready on the quick bar, it reacts by itself (systems/Counterspell.ts).
-  if (def.kind === 'counter') {
-    refuse(caster, text('roll.counter_auto'));
+  if (def.kind === 'counter' || def.kind === 'rebuke') {
+    refuse(caster, text('roll.counter_auto', { spell: spellName(def.id) }));
     return null;
   }
   if (def.kind === 'raise' && !corpseAt(caster, target.x, target.y, def.range)) {
@@ -584,6 +586,7 @@ function mendWith(caster: Player, hero: Player, def: SpellDef, amount: number): 
   else playEffect(def.effect.shape, def.effect.colour, hero.position.x, hero.position.y, AIM_HEIGHT, def.effect.scale);
   logHeal(hero, healed);
   recordSpell(caster, def.id, 'heal', healed);
+  blessedHealer(caster, hero, def.level);
 }
 
 /** War Magic (a cantrip) and Improved War Magic (any spell): a weapon attack follows the cast at once. */

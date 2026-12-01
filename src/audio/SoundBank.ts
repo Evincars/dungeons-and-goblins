@@ -362,6 +362,12 @@ export const SPELL_SOUNDS = {
   hypnotic_pattern: 'cast_healing_word',
   sleet_storm: 'cast_ray_of_frost',
   stinking_cloud: 'cast_chill_touch',
+  hold_monster: 'cast_guiding_bolt',
+  hellish_rebuke: 'cast_fire_bolt',
+  hex: 'cast_chill_touch',
+  armor_of_agathys: 'cast_ray_of_frost',
+  dimension_door: 'cast_healing_word',
+  evards_black_tentacles: 'cast_chill_touch',
 } as const satisfies Record<SpellId, SfxName>;
 
 export const SPELL_IMPACTS = {

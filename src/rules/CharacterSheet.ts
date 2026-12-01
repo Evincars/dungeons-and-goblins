@@ -155,6 +155,8 @@ export type WeaponAttack = {
   /** The damage roll, every bonus added, and extra dice of another size rolled with it (a rogue's Sneak Attack). */
   damage: Dice;
   extra?: Dice;
+  /** Damage of another kind on every hit: the weapon's own (a flaming sword's fire) or a tempest cleric's Divine Strike thunder. */
+  elemental?: { dice: Dice; type: DamageType };
   /** Damage dice showing this or less are rolled again (Great Weapon Fighting). */
   rerollBelow?: number;
   /** What is added to the d20 to hit, and how the d20 is rolled (disadvantage in untrained armour). */
@@ -253,7 +255,9 @@ export function weaponAttack(
   const attack = attackWith({ item, base, twoHanded, proficiency: trained ? proficiencyBonus(level) : 0, mode }, modifiers);
   const has = (id: string): boolean => !!cls && classHasFeature(cls.dndClass, level, id, styles) && !off.includes(id);
   if (has('sneak_attack') && sneaky(rule)) attack.extra = sneakAttackDice(level);
-  if (has('divine_strike')) attack.extra = divineStrikeDice(level);
+  // Divine Strike: a life or war cleric's weapon deals 1d8 more of its kind, a tempest cleric's 1d8 thunder.
+  if (has('divine_strike') || has('divine_strike_war')) attack.extra = divineStrikeDice(level);
+  if (has('divine_strike_tempest') && !attack.elemental) attack.elemental = { dice: divineStrikeDice(level), type: 'thunder' };
   attack.critFrom = criticalFrom(has);
   return withFeats(withFightingStyle(attack, equipped, styles), feats);
 }
@@ -289,6 +293,7 @@ function criticalFrom(has: (id: string) => boolean): number {
  */
 const EXTRA_ATTACK_TIERS = [
   { id: 'extra_attack_3', attacks: 4 }, { id: 'improved_extra_attack', attacks: 3 }, { id: 'extra_attack', attacks: 2 },
+  { id: 'extra_attack_valour', attacks: 2 }, { id: 'extra_attack_swords', attacks: 2 },
 ] as const;
 
 /** How many weapon attacks one swing (or one volley of arrows) makes: one, more with Extra Attack. */
@@ -459,7 +464,8 @@ export type CharacterSheet = Abilities & {
   attacks: number;
   /** What the hero's feats add up to. */
   feats: FeatEffects;
-  hitPoints: { current: number; max: number };
+  /** Hit points, and the temporary ones over them (False Life, Armour of Agathys, Dark One's Blessing). */
+  hitPoints: { current: number; max: number; temp: number };
   /** Hit dice left to spend, of one a level. */
   hitDice: { left: number; total: number };
   /** Experience points so far, and those the next level needs (null at the highest). */
@@ -587,7 +593,7 @@ export function carryCapacity(player: StrengthBearer): number {
 }
 
 /** Everything the inventory's character sheet shows, from the player's class and what they wear. */
-export function characterSheet(player: Pick<Player, 'equipped' | 'playerStats' | 'health' | 'heroClass' | 'build' | 'featuresOff' | 'actionSurge' | 'featsOn' | 'arcana' | 'buffs' | 'potion'>): CharacterSheet {
+export function characterSheet(player: Pick<Player, 'equipped' | 'playerStats' | 'health' | 'heroClass' | 'build' | 'featuresOff' | 'actionSurge' | 'featsOn' | 'arcana' | 'buffs' | 'potion'> & Partial<Pick<Player, 'tempHealth'>>): CharacterSheet {
   const equipped = player.equipped ?? {};
   // A Bladesinger is trained beyond the wizard's own (Training in War and Song).
   const cls = trainedClass(heroClass(player.heroClass), player.build);
@@ -617,7 +623,7 @@ export function characterSheet(player: Pick<Player, 'equipped' | 'playerStats' |
     offHandBlocked: offHand ? null : offHandAttack(equipped, scores.modifiers, level, cls, ac.proficient, styles, { ...feats, dualWield: true }),
     attacks: attacksPerAction(cls, level, off, styles) * surge,
     feats,
-    hitPoints: { current: player.health.current, max: player.health.max },
+    hitPoints: { current: player.health.current, max: player.health.max, temp: Math.max(0, Math.round(player.tempHealth ?? 0)) },
     hitDice: { left: player.playerStats.hitDice, total: level },
     experience: { xp: player.playerStats.exp, next: nextLevelXp(level) },
     battleMaster: player.build?.archetype === 'battle_master',

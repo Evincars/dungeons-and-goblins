@@ -1,3 +1,5 @@
+import { wrathOfTheStorm } from './Divinity';
+import { hellishRebuke } from './Counterspell';
 import { mistyEscape, uncannyDodge } from './ClassReactions';
 import { slowedPeriod, fleeing } from './SpellHolds';
 import { Rectangle } from 'pixi.js';
@@ -23,7 +25,7 @@ import { cheats } from '../game/Cheats';
 import { charmedAway, schoolShields, turnBlow } from './SchoolSystem';
 import { hurtUndead } from './SummonSystem';
 import { hurtDecoy, lureOf } from './DecoySystem';
-import { keepConcentration } from './LastingSpells';
+import { agathysRetort, keepConcentration } from './LastingSpells';
 import { damageTaken } from '../rules/Resistances';
 import type { DamageType } from '../rules/DamageTypes';
 import { weaponStats } from '../rules/WeaponTable';
@@ -300,6 +302,8 @@ export function hurtPlayer(player: Entity, source: Entity, damage: number, type:
   const finalDamage = isPlayer(player) && shielded > 0 ? uncannyDodge(player, shielded) : shielded;
   if (finalDamage <= 0) return;
   player.lastHitBy = world.id(source);
+  // Armour of Agathys's frost bites a foe striking the hero in hand-to-hand, while temporary hit points last.
+  agathysRetort(player, source);
   const absorbed = Math.min(player.tempHealth ?? 0, finalDamage);
   if (absorbed > 0) player.tempHealth = (player.tempHealth ?? 0) - absorbed;
 
@@ -311,8 +315,11 @@ export function hurtPlayer(player: Entity, source: Entity, damage: number, type:
   if (isPlayer(player)) keepConcentration(player, finalDamage);
   shakeOff(player);
   afflict(player, type);
-  // The archfey's warlock may vanish (Misty Escape).
+  // The archfey's warlock may vanish (Misty Escape); a ready Hellish Rebuke burns whoever hurt the hero.
   if (isPlayer(player)) mistyEscape(player);
+  if (isPlayer(player)) hellishRebuke(player, source);
+  // A tempest cleric's Wrath of the Storm shocks whoever struck them in hand-to-hand.
+  if (isPlayer(player)) wrathOfTheStorm(player, source);
 
   if (player.position) sound.playSound('hurt', player.position.x, player.position.y);
 }

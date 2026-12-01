@@ -24,7 +24,7 @@ import { recordSpell } from './CombatLogSystem';
 import { heroSaveRoll } from './FeatureSystem';
 import { foreseenSave } from './SchoolSystem';
 import { charm } from './ManeuverSystem';
-import { concentrate, endConcentration } from './LastingSpells';
+import { concentrate, endConcentration, inTentacles } from './LastingSpells';
 import { inWeb } from './Surfaces';
 import { markedSaveMode } from './WeaponMarks';
 import type { CurseKind } from '../rules/SpellVariants';
@@ -93,11 +93,16 @@ export function fleeing(body: Entity | undefined): Entity | undefined {
 }
 
 /** The holds no save ends (they last their time, or until hurt): Bestow Curse, Hypnotic Pattern, Stinking Cloud's lost round. */
-const NO_SAVE: ReadonlySet<HoldKind> = new Set(['cursed', 'hypnotized', 'nauseated']);
+const NO_SAVE: ReadonlySet<HoldKind> = new Set(['cursed', 'hypnotized', 'nauseated', 'hexed']);
 
 /** Bestow Curse's curse on turns has taken this round from the body. */
 function losingTurn(body: Entity | undefined): boolean {
   return (holdOf(body, 'cursed')?.lost ?? 0) > 0;
+}
+
+/** The body is hexed by this caster (Hex). */
+export function hexedBy(body: Entity | undefined, casterId: number): boolean {
+  return holdOf(body, 'hexed')?.by === casterId;
 }
 
 /** The body is cursed by this caster in this way (Bestow Curse). */
@@ -347,7 +352,12 @@ function hexFoe(caster: Player, def: SpellDef, foe: Entity, kind: HoldKind | 'ch
     logLine(foe, text('roll.unaffected'), 'miss');
     return false;
   }
-  const stat = def.save ?? 'wisdom';
+  // A hex with no save (Hex) takes the foe at once.
+  if (!def.save) {
+    layHold(foe, def, kind, by, dc, curse);
+    return true;
+  }
+  const stat = def.save;
   const modifier = foeSaveModifier(foe, stat);
   const save = kind === 'charmed' && fighting(foe) ? advantageSave(foe, caster, modifier, dc) : foreseenSave(foe, caster, modifier, dc);
   logAbilitySave(foe, stat, save.total, save.success);
@@ -441,7 +451,7 @@ function casterLetGo(hold: SpellHold): boolean {
 
 /** One hold a tick on: it ends with its time, its caster's hold on it, or (webs) once out of them; each round a save. */
 function tickHold(body: Entity, kind: HoldKind, hold: SpellHold): void {
-  const out = kind === 'restrained' && body.position ? !inWeb(body.position.x, body.position.y) : false;
+  const out = kind === 'restrained' && body.position ? !inWeb(body.position.x, body.position.y) && !inTentacles(body.position.x, body.position.y) : false;
   if (--hold.ticks <= 0 || out || casterLetGo(hold)) {
     releaseHold(body, kind);
     return;

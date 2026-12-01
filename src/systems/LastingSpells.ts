@@ -28,7 +28,7 @@ import { hurtUndead } from './SummonSystem';
 import { logLine, logSaveDamage } from './RollLogSystem';
 import { recordSpell } from './CombatLogSystem';
 import { igniteGrease, spreadSurface } from './Surfaces';
-import { endHoldsOf, foeSaveModifier, holdsAnyone } from './SpellHolds';
+import { endHoldsOf, foeSaveModifier, holdBody, holdsAnyone } from './SpellHolds';
 import { castSeeInvisibility, endInvisibility } from './Invisibility';
 import { bladeDice } from '../rules/SpellWeapons';
 import { feetToPx } from '../rules/Scale';
@@ -125,7 +125,33 @@ export function castBuff(caster: Player, def: SpellDef): boolean {
   else if (def.buff === 'stoneskin') buffs.stoneskin = def.durationTicks;
   else if (def.buff === 'true_strike') buffs.trueStrike = def.durationTicks;
   else if (def.buff === 'false_life') caster.tempHealth = Math.max(caster.tempHealth ?? 0, rollDice(def.damage));
+  else if (def.buff === 'armor_of_agathys') armourOfAgathys(caster, buffs, def);
   return true;
+}
+
+/** Armour of Agathys: 5 temporary hit points and 5 cold for a striker, 5 more of each for every level above the 1st. */
+const AGATHYS_PER_LEVEL = 5;
+
+function armourOfAgathys(caster: Player, buffs: Buffs, def: SpellDef): void {
+  const amount = AGATHYS_PER_LEVEL * Math.max(1, def.level);
+  caster.tempHealth = Math.max(caster.tempHealth ?? 0, amount);
+  buffs.agathys = def.durationTicks;
+  buffs.agathysCold = amount;
+}
+
+/** How near a striker must stand for Armour of Agathys's frost to reach it: hand-to-hand (px between their middles). */
+const AGATHYS_REACH = 48;
+
+/**
+ * A foe struck the hero: while Armour of Agathys holds and temporary hit points are left, a foe within hand-to-hand reach
+ * takes its cold. Call before the blow takes the temporary hit points.
+ */
+export function agathysRetort(hero: Entity, source: Entity): void {
+  const buffs = hero.buffs;
+  if (!buffs || (buffs.agathys ?? 0) <= 0 || (hero.tempHealth ?? 0) <= 0 || !buffs.agathysCold) return;
+  if (!isMob(source) || source.health.current <= 0 || !hero.position) return;
+  if (Math.hypot(source.position.x - hero.position.x, source.position.y - hero.position.y) > AGATHYS_REACH) return;
+  hitMob(source, hero, buffs.agathysCold, true, 'cold');
 }
 
 /** Mirror Image: its duplicates appear (as many as the spell's count), for its time. */
@@ -165,6 +191,7 @@ function runDownBuffs(hero: Player): void {
   if (buffs.magicWeapon) buffs.magicWeapon = tick(buffs.magicWeapon);
   if (buffs.haste) buffs.haste = tick(buffs.haste);
   if (buffs.energyWard) buffs.energyWard = tick(buffs.energyWard);
+  if (buffs.agathys) buffs.agathys = tick(buffs.agathys);
 }
 
 // ── Concentration ─────────────────────────────────────────────────────────────
@@ -294,7 +321,9 @@ function zoneStrikes(caster: Player, def: SpellDef, foe: Entity, dc: number): vo
   if (def.save) {
     const modifier = foeSaveModifier(foe, def.save);
     const save = foreseenSave(foe, caster, modifier, dc);
-    if (save.success) damage = savedDamage(caster, def.level, rolled);
+    // Evard's Black Tentacles: saved, it takes nothing; failed, it is held fast too.
+    if (save.success) damage = def.grips ? 0 : savedDamage(caster, def.level, rolled);
+    else if (def.grips) holdBody(foe, 'restrained', def.id, world.id(caster) ?? -1, dc, def.durationTicks);
     logSaveDamage(foe, save.total, save.success);
     recordSpell(caster, def.id, save.success ? 'saved' : 'auto', damage, save.total);
   } else {
@@ -303,6 +332,17 @@ function zoneStrikes(caster: Player, def: SpellDef, foe: Entity, dc: number): vo
   if (damage <= 0) return;
   hitMob(foe, caster, damage, true, def.damageType);
   splitEnchantment(caster, foe, def.id, damage);
+}
+
+const grippers = world.with('zone', 'position');
+
+/** Whether (x, y) lies among Evard's Black Tentacles (half pace there; the restrained held by them stay held). */
+export function inTentacles(x: number, y: number): boolean {
+  for (const zone of grippers) {
+    if (zone.removed || !SPELLS[zone.zone.spell].grips) continue;
+    if (Math.hypot(zone.position.x - x, zone.position.y - y) <= SPELLS[zone.zone.spell].radius) return true;
+  }
+  return false;
 }
 
 /** The round's strike of a zone: every live foe whose body is in it. */

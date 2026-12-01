@@ -1293,7 +1293,7 @@ test('weapon damage: the dice, plus STR in melee, DEX at range, the better for f
   assert.equal(sheet.heroClass.id, 'fighter2');
   assert.equal(sheet.armorClass.total, 15, 'chain shirt 13 + DEX +2 (the medium cap), no fighting style');
   assert.equal(formatDice(sheet.attack.damage), '1d4 + 4', 'the +1 dagger with STR 16 (+3), better than DEX +2');
-  assert.deepEqual(sheet.hitPoints, { current: 12, max: 12 }, 'a fighter: d10 + CON +2, as in the SRD');
+  assert.deepEqual(sheet.hitPoints, { current: 12, max: 12, temp: 0 }, 'a fighter: d10 + CON +2, as in the SRD');
 });
 
 test('every catalogue weapon, armour and shield plays as a D&D base, and a guest cannot forge a better one', async () => {
@@ -1970,6 +1970,7 @@ test('a wizard starts with an empty quick bar, and a healing spell mends the cas
   cast(level, wizard);
   assert.equal(wizard.casting, undefined, 'so nothing is cast');
   const cleric = casterAt(2, 2, 'cleric', 2);
+  cleric.build = { ...cleric.build, archetype: 'life' };
   cleric.health.max = 50;
   cleric.health.current = 10;
   cast(level, cleric);
@@ -2068,6 +2069,8 @@ test('in co-op each companion chooses their hit dice as they agree to a short re
     hero.health.max = 40;
     hero.health.current = 5;
   }
+  // The bard's Song of Rest is tested on its own: here only the hit dice heal.
+  guest.featuresOff = ['song_of_rest'];
   Rest.queueRestRequest('p2', 'short', 2);
   tickParty(level);
   assert.equal(Party.currentParty().vote.kind, 'short', 'the guest asked: the host is asked too');
@@ -2233,7 +2236,7 @@ test('progression: spells are learnt at their level, features arrive with theirs
   assert.equal(hasFeature(CLASSES.warlock, 'agonizing_blast', 1), false);
   assert.equal(hasFeature(CLASSES.warlock, 'agonizing_blast', 2), true);
   assert.deepEqual([...CLASSES.bard.features], [], 'a bard has nothing at level 1 but spells');
-  assert.deepEqual([...CLASSES.cleric.features], ['disciple_of_life']);
+  assert.deepEqual([...CLASSES.cleric.features], [], 'a cleric\'s Disciple of Life comes with the Life domain, chosen at level 1');
 });
 
 test('progression: Sneak Attack gains a d6 every two levels, Jack of All Trades and the Alert feat add to initiative', async () => {
@@ -3186,7 +3189,7 @@ test('every class lists its features by level, in a file that names real kinds',
   assert.ok(at('fighter', 11).includes('improved_extra_attack') && !at('fighter', 11).includes('extra_attack'), 'Improved Extra Attack takes the place of Extra Attack');
   assert.ok(Features.featuresAt('fighter', 1, { fightingStyle: 'protection' }).some((f) => f.id === 'protection'));
   assert.ok(Features.featuresAt('fighter', 1, { extraStyle: 'protection' }).some((f) => f.id === 'protection'), 'a second style opens it too');
-  assert.ok(at('rogue', 20).includes('stroke_of_luck') && at('cleric', 17).includes('supreme_healing'));
+  assert.ok(at('rogue', 20).includes('stroke_of_luck') && Features.featuresAt('cleric', 17, { archetype: 'life' }).some((f) => f.id === 'supreme_healing'));
   for (const cls of ['fighter', 'wizard', 'rogue', 'warlock', 'bard', 'cleric']) {
     assert.ok(Features.CLASS_FEATURE_LIST[cls].length > 3, cls);
     for (const f of Features.CLASS_FEATURE_LIST[cls]) assert.ok(f.description.length > 20 && f.level >= 1 && f.level <= 20, f.id);
@@ -3211,6 +3214,7 @@ test('a passive is switched off and on by its hero, and its effect goes with it'
   assert.ok(sheetOf(bard).initiative < before);
   const cleric = createPlayer(0, 0, 'cleric');
   cleric.playerStats.level = 8;
+  cleric.build = { ...cleric.build, archetype: 'life' };
   assert.equal(sheetOf(cleric).attack.extra.sides, 8, 'Divine Strike: +1d8');
   cleric.playerStats.level = 14;
   assert.equal(sheetOf(cleric).attack.extra.count, 2);
@@ -8429,4 +8433,77 @@ test('a thief\'s Fast Hands: a potion drunk holds back no blow; Pact of the Blad
   const warlock = classHero('warlock', 3, 'fiend');
   warlock.equipped = { primary: weaponItem('greatsword') };
   assert.ok(characterSheet(warlock).attack.proficient, 'proficient with a greatsword');
+});
+
+// ── The Warlock's spells, the Bard and the Cleric ──────────────────────────────
+
+const Divinity = await load('systems/Divinity');
+
+test('Hex takes the foe with no save and the hexer\'s hits deal 1d6 more; Hold Monster holds any but the undead', () => {
+  const level = arena(14, 6);
+  const warlock = classHero('warlock', 9, 'fiend');
+  const goblin = mobAt(level, 'goblin', 5, 4);
+  beginPerception();
+  useDieRoller(() => 20);
+  assert.equal(Holds.castHex(warlock, SPELLS.hex, goblin.position.x, goblin.position.y - 14, 'hexed'), true, 'a natural 20 saves nothing: there is no save');
+  assert.ok(Holds.hexedBy(goblin, world.id(warlock)));
+  useDieRoller((sides) => (sides === 20 ? 19 : 1));
+  const hit = Strike.strike(goblin, { attackBonus: 10, damage: { count: 1, sides: 4, bonus: 0 }, mode: 'normal' }, warlock);
+  assert.equal(hit.damage, 2, 'the blow\'s 1 and the hex\'s 1');
+  const skeleton = mobAt(level, 'skeleton', 8, 4);
+  assert.equal(Holds.takes(SPELLS.hold_monster, 'paralyzed', skeleton), false, 'not an undead');
+  assert.equal(Holds.takes(SPELLS.hold_monster, 'paralyzed', goblin), true);
+});
+
+test('Armour of Agathys gives temporary hit points and freezes a foe striking in hand-to-hand; Hellish Rebuke burns who hurt the warlock', () => {
+  const level = arena(14, 6);
+  const warlock = classHero('warlock', 3, 'fiend');
+  warlock.health.current = warlock.health.max = 30;
+  assert.ok(Lasting.castBuff(warlock, SPELLS.armor_of_agathys));
+  assert.equal(warlock.tempHealth, 5);
+  const goblin = mobAt(level, 'goblin', 3, 4);
+  goblin.position.x = warlock.position.x + 20;
+  goblin.position.y = warlock.position.y;
+  const before = goblin.health.current;
+  CombatSystemModule.hurtPlayer(warlock, goblin, 3, 'slashing');
+  assert.equal(goblin.health.current, Math.max(0, before - 5), 'the frost bit the goblin');
+  assert.equal(warlock.tempHealth, 2, 'the temporary hit points took the blow');
+  const archer = mobAt(level, 'goblin', 9, 4);
+  const rebuker = boundOn(casterAt(3, 4, 'warlock', 0), 3, 'hellish_rebuke');
+  rebuker.health.current = rebuker.health.max = 30;
+  const hp = archer.health.current;
+  useDieRoller(SURE_FAIL);
+  CombatSystemModule.hurtPlayer(rebuker, archer, 2, 'piercing');
+  assert.ok(archer.health.current < hp, 'hellish flames burnt the one who hurt the warlock');
+  assert.equal(rebuker.spellbook.recovery[3], SPELLS.hellish_rebuke.recoveryTicks, 'and it recovers');
+});
+
+test('the Bard\'s colleges and the Cleric\'s domains are chosen as the others are; Bardic Inspiration adds its die, Turn Undead turns, Radiance of the Dawn sears', () => {
+  assert.deepEqual([...playableArchetypes('bard')], ['lore', 'valour', 'swords']);
+  assert.deepEqual([...playableArchetypes('cleric')], ['life', 'light', 'war', 'tempest']);
+  const level = arena(14, 6);
+  const bard = classHero('bard', 5, 'valour');
+  Divinity.bardicInspiration(bard, bard.position);
+  assert.deepEqual(bard.inspiration, { sides: 8, damage: true }, 'a d8 at level 5, to damage too for Valour');
+  const lifted = Divinity.withInspiration({ attackBonus: 0, damage: { count: 1, sides: 4, bonus: 0 }, mode: 'normal' }, bard);
+  assert.ok(lifted.attackBonus >= 1 && lifted.damage.bonus >= 1);
+  assert.equal(bard.inspiration, undefined, 'spent');
+  const cleric = classHero('cleric', 5, 'light');
+  const skeleton = mobAt(level, 'skeleton', 4, 4);
+  const goblin = mobAt(level, 'goblin', 3, 5);
+  beginPerception();
+  useDieRoller(SURE_FAIL);
+  Divinity.turnUndead(cleric);
+  assert.ok(Holds.fleeing(skeleton) || skeleton.health.current <= 0, 'the skeleton flees, or is destroyed');
+  assert.ok(!Holds.fleeing(goblin), 'the goblin is no undead');
+  const hp = goblin.health.current;
+  Divinity.radianceOfTheDawn(cleric);
+  assert.ok(goblin.health.current < hp, 'the light seared the goblin');
+  const war = classHero('cleric', 8, 'war');
+  war.equipped = { primary: weaponItem('mace') };
+  assert.ok(sheetOf(war).attack.extra, 'a war cleric\'s Divine Strike');
+  const tempest = classHero('cleric', 8, 'tempest');
+  tempest.equipped = { primary: weaponItem('mace') };
+  assert.equal(sheetOf(tempest).attack.elemental?.type, 'thunder', 'a tempest cleric\'s thunder');
+  assert.equal(sheetOf(classHero('bard', 6, 'swords')).attacks, 2, 'a swords bard attacks twice from level 6');
 });

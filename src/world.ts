@@ -424,7 +424,16 @@ export type Entity = {
    * The Rogue's and the Warlock's reactions (systems/ClassReactions.ts): ticks until Uncanny Dodge halves a blow again, and
    * whether Dark One's Own Luck, Entropic Ward and Misty Escape are spent until a rest.
    */
-  classReactions?: { dodge: number; luck: boolean; ward: boolean; escape: boolean };
+  classReactions?: {
+    dodge: number; luck: boolean; ward: boolean; escape: boolean;
+    /**
+     * The Bard's and the Cleric's (systems/Divinity.ts): ticks until Cutting Words, Blade Flourish, Warding Flare and Wrath of the
+     * Storm come round again; ticks of Destructive Wrath left; Guided Strike waiting for the next attack roll.
+     */
+    cutting: number; flourish: number; flare: number; wrath: number; wrathful: number; guided: boolean;
+  };
+  /** Bardic Inspiration waiting on this hero: the die it adds to their next attack roll or failed save, and to that hit's damage (Valour). */
+  inspiration?: { sides: DieSides; damage: boolean };
   /** The Battle Master's superiority dice left (none set: all of them; a rest restores them, systems/ManeuverSystem.ts). */
   superiorityLeft?: number;
   /**
@@ -514,6 +523,8 @@ export type Entity = {
      * companion and held by their concentration: the ticks each lasts.
      */
     haste?: number; energyWard?: number; energy?: DamageType;
+    /** Armour of Agathys: its ticks, and the cold it deals whoever strikes the hero in hand-to-hand while temporary hit points last. */
+    agathys?: number; agathysCold?: number;
   };
   /**
    * The conditions spells hold the body in (heroes and foes alike, systems/SpellHolds.ts): Hold Person's paralysis, Tasha's

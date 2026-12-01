@@ -1,5 +1,14 @@
 import { ORNATE_CREST_RISE, ornatePanelTexture } from '../ui/OrnateFrame';
-import { Container, Sprite } from 'pixi.js';
+import { Container, Graphics, Rectangle, Sprite } from 'pixi.js';
+import { CLASS_FEATURE_LIST } from '../rules/ClassFeatures';
+import type { FeatureDef } from '../rules/ClassFeatures';
+import type { DndClass } from '../rules/DndClasses';
+import { LEVEL_CAP } from '../game/Progress';
+import { lazyTexture, requestArt } from '../assets/LazyArt';
+import { reportRejection } from '../core/errors';
+import { InfoTooltip } from '../ui/InfoTooltip';
+import { featureTopic } from '../ui/SpellTopics';
+import { drawOrnateWell } from '../ui/OrnateFrame';
 import { STAT_NAMES } from '../world';
 import type { Scene, SceneManager, SceneName } from '../game/SceneManager';
 import { settings, saveSettings } from '../game/Settings';
@@ -11,7 +20,7 @@ import { formatModifier } from '../rules/Dice';
 import { featureDescription, featureName, heroBlurb, heroName, trainingName, weaponName } from '../rules/Names';
 import { statName, statShort } from '../entities/Items';
 import { characterDef } from '../characters/Characters';
-import { LAYOUT_LEFT, LAYOUT_WIDTH } from '../render/Camera';
+import { GAME_HEIGHT, GAME_WIDTH, LAYOUT_LEFT, LAYOUT_WIDTH } from '../render/Camera';
 import { menuBackdrop } from '../ui/MenuBackdrop';
 import { PixelButton } from '../ui/PixelButton';
 import { PixelLabel, makeTitle } from '../ui/PixelText';
@@ -42,6 +51,11 @@ const BUTTON_H = 24;
 const BUTTON_GAP = 12;
 const BUTTONS_Y = 340;
 const CARD_ALPHA = 0.9;
+/** The class features under the rules: their icons this big, this far apart, this far under the last line; one not in the game yet faint. */
+const FEATURE_ICON = 16;
+const FEATURE_GAP = 3;
+const FEATURES_GAP = 4;
+const UNWORKED_ALPHA = 0.45;
 
 type Line = { text: string; color: number };
 
@@ -91,6 +105,8 @@ export class CharacterSelectScene implements Scene {
   private tick = 0;
   private readonly nameField: NameField;
   private readonly onKeyDown = (e: KeyboardEvent) => this.handleKey(e);
+  /** A class feature's tooltip, over everything. */
+  private readonly tip = new InfoTooltip();
 
   constructor(private readonly manager: SceneManager) {
     music.play('menu');
@@ -107,6 +123,7 @@ export class CharacterSelectScene implements Scene {
     this.container.addChild(this.thumbs.view);
     this.addButtons();
     this.showCard();
+    this.container.addChild(this.tip.view);
     window.addEventListener('keydown', this.onKeyDown);
   }
 
@@ -125,6 +142,7 @@ export class CharacterSelectScene implements Scene {
    * emeralds, the hero on the left, the rules on the right.
    */
   private showCard(): void {
+    this.tip.hide();
     for (const child of this.card.removeChildren()) child.destroy({ children: true });
     const cls = CLASSES[this.picked];
     const frame = new Sprite(ornatePanelTexture(CARD.w, CARD.h, true, 'emerald'));
@@ -136,12 +154,66 @@ export class CharacterSelectScene implements Scene {
     name.position.set(PORTRAIT_W, CARD.pad);
     this.card.addChild(frame, this.preview.sprite, name);
     const width = CARD.w - PORTRAIT_W - CARD.pad;
-    cardLines(cls, width).forEach((line, i) => {
+    const lines = cardLines(cls, width);
+    lines.forEach((line, i) => {
       const label = new PixelLabel(line.text, { color: line.color, shadow: true });
       label.position.set(PORTRAIT_W, CARD.pad + 22 + i * LINE_H);
       this.card.addChild(label);
     });
+    this.addFeatureIcons(cls.dndClass, CARD.pad + 22 + lines.length * LINE_H + FEATURES_GAP, width);
     this.thumbs.picked = this.picked;
+  }
+
+  /**
+   * The class's features up to the level cap (not those of an archetype or patron, which come with the choice) as a row of
+   * their icons under the rules, each telling under the pointer what it does in the game.
+   */
+  private addFeatureIcons(cls: DndClass, top: number, width: number): void {
+    const caption = new PixelLabel(text('select.features'), { color: THEME.title, shadow: true });
+    caption.position.set(PORTRAIT_W, top);
+    this.card.addChild(caption);
+    const perRow = Math.max(1, Math.floor((width + FEATURE_GAP) / (FEATURE_ICON + FEATURE_GAP)));
+    const features = CLASS_FEATURE_LIST[cls].filter((f) => f.needs === null && !f.logOnly && f.level <= LEVEL_CAP);
+    features.forEach((feature, i) => {
+      const x = PORTRAIT_W + (i % perRow) * (FEATURE_ICON + FEATURE_GAP);
+      const y = top + LINE_H + 2 + Math.floor(i / perRow) * (FEATURE_ICON + FEATURE_GAP);
+      this.card.addChild(this.featureIcon(feature, x, y));
+    });
+  }
+
+  /** One feature's icon (its initials when it has none), framed, its tooltip under the pointer. */
+  private featureIcon(feature: FeatureDef, x: number, y: number): Container {
+    const box = new Container();
+    box.position.set(x, y);
+    box.addChild(drawOrnateWell(new Graphics(), 0, 0, FEATURE_ICON, FEATURE_ICON));
+    if (feature.icon) {
+      const key = feature.icon;
+      const icon = new Sprite(lazyTexture(key));
+      icon.position.set(1, 1);
+      // The art loads on demand: the picture is set (and sized) once it is in.
+      const fit = (): void => {
+        if (icon.destroyed) return;
+        icon.texture = lazyTexture(key);
+        icon.width = icon.height = FEATURE_ICON - 2;
+      };
+      fit();
+      reportRejection(requestArt(key).then(fit), `Feature icon ${key} did not load`, 'render');
+      box.addChild(icon);
+    } else {
+      const initials = new PixelLabel(feature.name.slice(0, 2), { color: THEME.text, scale: 0.75, align: 'center', shadow: true });
+      initials.position.set(FEATURE_ICON / 2, 4);
+      box.addChild(initials);
+    }
+    if (!feature.worked) box.alpha = UNWORKED_ALPHA;
+    box.eventMode = 'static';
+    box.hitArea = new Rectangle(0, 0, FEATURE_ICON, FEATURE_ICON);
+    box.on('pointerover', () => {
+      const at = this.container.toLocal(box.getGlobalPosition());
+      const anchor = { x: at.x, y: at.y, w: FEATURE_ICON, h: FEATURE_ICON };
+      this.tip.showAt(featureTopic(feature, false, feature.level), anchor, { w: GAME_WIDTH, h: GAME_HEIGHT }, 'beside');
+    });
+    box.on('pointerout', () => this.tip.hide());
+    return box;
   }
 
   private addArrows(): void {

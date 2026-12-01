@@ -415,6 +415,8 @@ const schoolOfSpell = (id: string): string => (isCatalogSpell(id) ? CATALOG[id].
 
 /** Empowered Evocation: an evoker's Evocation spell adds their Intelligence modifier to its damage. */
 export function spellDamageBonus(caster: Player, spell: string): number {
+  // A light cleric's cantrips add Wisdom (Potent Spellcasting).
+  if (isSpellId(spell) && SPELLS[spell].level === 0 && featureOn(caster, 'potent_spellcasting')) return characterSheet(caster).modifiers.wisdom;
   if (schoolOfSpell(spell) !== 'Evocation' || !featureOn(caster, 'empowered_evocation')) return 0;
   return characterSheet(caster).modifiers.intelligence;
 }

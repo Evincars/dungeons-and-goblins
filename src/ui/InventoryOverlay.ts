@@ -188,6 +188,8 @@ const ORNATE_PURSE_H = 31;
 const ORNATE_PURSE_TEXT_TOP = 6;
 const WEIGHT_ROW = 11;
 const HEAVY_SHARE = 0.9;
+/** Temporary hit points weigh this much in the mark that tells the sheet must be drawn again (far above any hit point total). */
+const TEMP_HP_MARK = 100000;
 const PURSE_COIN = { sheet: 'pickup_coin_gold_small_8', frame: 1 };
 const PURSE_ICON_W = 9;
 const PURSE_ICON_GAP = 4;
@@ -327,7 +329,7 @@ type Field = { field: SheetValue; def: FieldDef };
 const FIELDS: readonly FieldDef[] = [
   { caption: text('sheet.dmg.short'), accent: THEME.damage, value: (s) => damageFigure(s.attack), topic: damageTopic },
   { caption: text('sheet.ac.short'), accent: THEME.armorClass, value: (s) => String(s.armorClass.total), topic: armorClassTopic, shield: true },
-  { caption: text('sheet.hp.short'), accent: THEME.hitPoints, value: (s) => text('sheet.hp.value', { current: s.hitPoints.current, max: s.hitPoints.max }), topic: hitPointsTopic },
+  { caption: text('sheet.hp.short'), accent: THEME.hitPoints, value: (s) => (s.hitPoints.temp > 0 ? text('sheet.hp.value_temp', { current: s.hitPoints.current, max: s.hitPoints.max, temp: s.hitPoints.temp }) : text('sheet.hp.value', { current: s.hitPoints.current, max: s.hitPoints.max })), topic: hitPointsTopic },
 ];
 /** A tab: what stands out of the panels and slides (its frame, glow and title), its page, and where it stands open. */
 /**
@@ -862,7 +864,9 @@ export class InventoryOverlay {
     const contents = contentsMark(inventory, equipped);
     const s = this.shown;
     const { gold, level, exp, hitDice } = player.playerStats;
-    const { current: hp, max: maxHp } = player.health;
+    const { current, max: maxHp } = player.health;
+    // Temporary hit points coming or going change what the HP field shows too.
+    const hp = current + Math.round(player.tempHealth ?? 0) * TEMP_HP_MARK;
     // Level, experience and hit dice change rarely; one key covers all three.
     const progress = `${level}/${exp}/${hitDice}/${player.playerName ?? ''}`;
     const same = s && s.inventory === inventory && s.equipped === equipped && s.contents === contents && s.gold === gold;

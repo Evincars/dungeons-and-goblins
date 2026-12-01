@@ -11,6 +11,9 @@ import { handNotes, handTable } from './WeaponFigures';
 import { THEME } from './Theme';
 import type { DamageType } from '../rules/DamageTypes';
 
+/** Temporary hit points are told in the pale ice blue the HUD shows them in. */
+const TEMP_HP_COLOR = 0x8fd8ff;
+
 /** The note under an off-hand weapon that makes no blow. */
 const BLOCKED_COLOR = 0xe85a4f;
 
@@ -47,10 +50,10 @@ export function armorClassTopic(sheet: CharacterSheet): TipTopic {
 }
 
 export function hitPointsTopic(sheet: CharacterSheet): TipTopic {
-  const detail = [
-    text('sheet.hp.detail', { current: sheet.hitPoints.current, max: sheet.hitPoints.max }),
-    text('sheet.hp.hit_die', { die: sheet.heroClass.hitDie }),
-  ];
+  const detail: TipDetail[] = [text('sheet.hp.detail', { current: sheet.hitPoints.current, max: sheet.hitPoints.max })];
+  // Temporary hit points go first when the hero is hurt, and are not healed back.
+  if (sheet.hitPoints.temp > 0) detail.push({ text: text('sheet.hp.temp', { temp: sheet.hitPoints.temp }), color: TEMP_HP_COLOR });
+  detail.push(text('sheet.hp.hit_die', { die: sheet.heroClass.hitDie }));
   return { title: text('sheet.hp.name'), body: text('sheet.hp.description'), detail };
 }
 

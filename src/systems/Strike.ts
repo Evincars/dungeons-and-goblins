@@ -1,3 +1,4 @@
+import { bladeFlourish, withCuttingWords, withGuidedStrike, withInspiration, withWardingFlare } from './Divinity';
 import { mortalReminder, withAssassinate, withEntropicWard } from './ClassReactions';
 import { isPlayer, world } from '../world';
 import type { Entity } from '../world';
@@ -18,7 +19,7 @@ import { inDimLight, inFog } from '../ai/perception/obscured';
 import { holdsShadowBlade } from '../rules/SpellWeapons';
 import { isOtherworldly } from '../rules/Conditions';
 import { isAsleep } from './SleepSpell';
-import { cursedBy, heldIn, slowedArmorPenalty } from './SpellHolds';
+import { cursedBy, heldIn, hexedBy, slowedArmorPenalty } from './SpellHolds';
 import { rollDice } from '../rules/Dice';
 import { seesInvisible } from './Invisibility';
 import { imageTakes } from './Illusions';
@@ -51,11 +52,16 @@ function baseArmorClass(target: Entity): number {
 /** Bestow Curse on damage: the curser's hits on the cursed deal this much necrotic more. */
 const CURSE_DICE = { count: 1, sides: 8, bonus: 0 } as const;
 
-/** A hit on a body the attacker cursed with Bestow Curse on damage deals 1d8 more. */
+/** Hex: the hexer's hits on the hexed deal this much necrotic more. */
+const HEX_DICE = { count: 1, sides: 6, bonus: 0 } as const;
+
+/** A hit on a body the attacker cursed with Bestow Curse on damage deals 1d8 more; one it hexed (Hex) 1d6 more. */
 function withCurseDamage(outcome: AttackOutcome, attacker: Entity | undefined, target: Entity): AttackOutcome {
   const id = attacker ? world.id(attacker) : undefined;
-  if (!outcome.hit || id === undefined || !cursedBy(target, 'curse_damage', id)) return outcome;
-  return { ...outcome, damage: outcome.damage + rollDice(CURSE_DICE) };
+  if (!outcome.hit || id === undefined) return outcome;
+  const curse = cursedBy(target, 'curse_damage', id) ? rollDice(CURSE_DICE) : 0;
+  const hex = hexedBy(target, id) ? rollDice(HEX_DICE) : 0;
+  return curse + hex > 0 ? { ...outcome, damage: outcome.damage + curse + hex } : outcome;
 }
 
 /** True Strike (systems/LastingSpells.ts): the hero's next attack roll has advantage, and uses it up. */
@@ -173,7 +179,9 @@ function withCircumstances(attack: AttackProfile, attacker: Entity | undefined, 
   const placed = withSleeper(withWard(withObscured(withHeroDown(attack, attacker, target), attacker, target), attacker, target), attacker, target);
   const seen = withWeaponMarks(withSight(withHolds(placed, attacker, target), attacker, target), attacker, target);
   // An assassin's blow on a foe not yet in the fight; the great old one's ward on the first attack between rests.
-  return withEntropicWard(withAssassinate(seen, attacker, target), target);
+  const warded = withWardingFlare(withEntropicWard(withAssassinate(seen, attacker, target), target), target);
+  // A lore bard's Cutting Words on a foe's attack; a war cleric's Guided Strike and a bard's inspiration on a hero's.
+  return withInspiration(withGuidedStrike(withCuttingWords(warded, attacker, target), attacker), attacker);
 }
 
 /** One step towards disadvantage, or towards advantage (each cancels the other). */
@@ -192,7 +200,7 @@ export function strike(target: Entity, attack: AttackProfile, logOn: Entity | un
   if (image) return image;
   // A weapon blow carries the hero's readied weapon action and stance (systems/WeaponActions.ts).
   const prepared = spell ? attack : withShadowBlade(prepareBlow(actionBlow(attack, logOn), logOn, target), logOn, target);
-  const outcome = withCurseDamage(resolveAttack(withTrueStrike(withFirstStrike(withCircumstances(prepared, logOn, target), logOn), logOn), armorClassOf(target)), logOn, target);
+  const outcome = bladeFlourish(logOn, withCurseDamage(resolveAttack(withTrueStrike(withFirstStrike(withCircumstances(prepared, logOn, target), logOn), logOn), armorClassOf(target)), logOn, target));
   if (!spell) afterBlow(logOn, target, outcome);
   mortalReminder(logOn, target, outcome);
   if (!spell) afterActionBlow(logOn, target, outcome);

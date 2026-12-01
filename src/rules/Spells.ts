@@ -32,6 +32,7 @@ export const SPELL_IDS = [
   'charm_person', 'tashas_hideous_laughter', 'blindness', 'hold_person', 'crown_of_madness', 'ray_of_enfeeblement', 'blur',
   'mirror_image', 'shadow_blade', 'see_invisibility', 'magic_weapon', 'invisibility', 'darkness', 'flaming_sphere', 'gust_of_wind',
   'misty_step', 'web', 'haste', 'protection_from_energy', 'slow', 'bestow_curse', 'counterspell', 'animate_dead',
+  'fear', 'hypnotic_pattern', 'sleet_storm', 'stinking_cloud',
 ] as const;
 export type SpellId = (typeof SPELL_IDS)[number];
 
@@ -83,7 +84,7 @@ export const SPELL_DAMAGE_TYPES = DAMAGE_TYPES;
 export type SpellDamageType = DamageType;
 
 /** What a surface spell spreads: grease (Grease) or webs (Web). */
-export const SPELL_SURFACES = ['grease', 'web'] as const;
+export const SPELL_SURFACES = ['grease', 'web', 'sleet'] as const;
 export type SpellSurface = (typeof SPELL_SURFACES)[number];
 const isSpellSurface = (v: unknown): v is SpellSurface => SPELL_SURFACES.some((k) => k === v);
 
@@ -120,8 +121,9 @@ export type SpellDef = {
   minIntelligence: number;
   /** The foes more a hex takes for each level it is cast above its own (Charm Person, Hold Person, Blindness: one). */
   targetsPerLevel: number;
-  /** A fog that is Darkness; a zone that rolls where its caster aims (Flaming Sphere); how far a gust pushes (px); what a surface spreads. */
+  /** A fog that is Darkness, or that sickens (Stinking Cloud); a zone that rolls where its caster aims (Flaming Sphere); how far a gust pushes (px); what a surface spreads. */
   dark: boolean;
+  stench: boolean;
   rolls: boolean;
   push: number;
   surface: SpellSurface;
@@ -184,6 +186,7 @@ function readSpell(id: SpellId, raw: unknown): SpellDef {
     minIntelligence: num(raw.minIntelligence, 0),
     targetsPerLevel: num(raw.targetsPerLevel, 0),
     dark: raw.dark === true,
+    stench: raw.stench === true,
     rolls: raw.rolls === true,
     push: feetToPx(num(raw.push, 0)),
     surface: isSpellSurface(raw.surface) ? raw.surface : 'grease',
@@ -284,4 +287,8 @@ export const SPELLS = {
   bestow_curse: readSpell('bestow_curse', spells.bestow_curse),
   counterspell: readSpell('counterspell', spells.counterspell),
   animate_dead: readSpell('animate_dead', spells.animate_dead),
+  fear: readSpell('fear', spells.fear),
+  hypnotic_pattern: readSpell('hypnotic_pattern', spells.hypnotic_pattern),
+  sleet_storm: readSpell('sleet_storm', spells.sleet_storm),
+  stinking_cloud: readSpell('stinking_cloud', spells.stinking_cloud),
 } as const satisfies Record<SpellId, SpellDef>;

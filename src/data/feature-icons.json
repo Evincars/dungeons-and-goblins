@@ -47,21 +47,27 @@
     "rally": "class-features-icons/cleric-divine-intervention-arm-thy-servant_pixelart.png",
     "riposte": "class-features-icons/rogue-swashbuckler-rakish-audacity_pixelart.png",
     "sweeping_attack": "class-features-icons/barbarian-giant-elemental-cleaver_pixelart.png",
-    "trip_attack": "class-features-icons/rogue-thief-second-story-work-falling_pixelart.png",
+    "trip_attack": "class-features-icons/barbarian-wildheart-lands-stride-difficult-terrain_pixelart.png",
     "relentless": "class-features-icons/barbarian-relentless-rage_pixelart.png",
     "survivor": "class-features-icons/cleric-divine-intervention-opulent-revival_pixelart.png"
   },
   "rogue": {
     "sneak_attack": "class-features-icons/rogue-sneak-attack-melee_pixelart.png",
     "cunning_action": "class-features-icons/rogue-cunning-action-dash_pixelart.png",
+    "fast_hands": "class-features-icons/rogue-thief-fast-hands_pixelart.png",
+    "second_story_work": "class-features-icons/rogue-thief-second-story-work-falling_pixelart.png",
+    "assassinate": "class-features-icons/rogue-assassin-assassinate-ambush_pixelart.png",
     "uncanny_dodge": "class-features-icons/rogue-uncanny-dodge_pixelart.png",
     "evasion": "class-features-icons/rogue-evasion_pixelart.png",
+    "supreme_sneak": "class-features-icons/rogue-thief-supreme-sneak_pixelart.png",
+    "infiltration_expertise": "class-features-icons/rogue-assassin-infiltration-expertise_pixelart.png",
     "reliable_talent": "class-features-icons/rogue-reliable-talent_pixelart.png",
-    "expertise": "class-features-icons/rogue-assassin-infiltration-expertise_pixelart.png",
-    "thieves_cant": "class-features-icons/rogue-thief-fast-hands_pixelart.png",
+    "expertise": "class-features-icons/cleric-knowledge-blessings-of-knowledge_pixelart.png",
+    "thieves_cant": "class-features-icons/cleric-trickery-blessing-of-the-trickster_pixelart.png",
+    "roguish_archetype": "class-features-icons/cleric-trickery-domain-channel-divinity-cloak-of-shadows_pixelart.png",
     "blindsense": "class-features-icons/sorcerer-shadow-magic-eyes-of-the-dark_pixelart.png",
     "slippery_mind": "class-features-icons/rogue-arcane-trickster-mage-hand-legerdemain_pixelart.png",
-    "elusive": "class-features-icons/rogue-thief-supreme-sneak_pixelart.png",
+    "elusive": "class-features-icons/barbarian-danger-sense_pixelart.png",
     "stroke_of_luck": "class-features-icons/sorcerer-wild-magic-bend-luck_pixelart.png"
   },
   "cleric": {
@@ -120,5 +126,26 @@
     "additional_cantrip_10": "class-features-icons/sorcerer-metamagic-subtle-spell_pixelart.png",
     "spell_mastery": "class-features-icons/sorcerer-metamagic-heightened-spell_pixelart.png",
     "signature_spells": "class-features-icons/sorcerer-wild-magic-controlled-chaos_pixelart.png"
+  },
+  "warlock": {
+    "dark_ones_blessing": "class-features-icons/warlock-the-fiend-dark-ones-blessing_pixelart.png",
+    "mortal_reminder": "class-features-icons/warlock-the-great-old-one-mortal-reminder_pixelart.png",
+    "fey_presence": "class-features-icons/warlock-the-archfey-fey-presence_pixelart.png",
+    "eldritch_invocations": "class-features-icons/warlock-repelling-blast_pixelart.png",
+    "agonizing_blast": "class-features-icons/warlock-agonising-blast_pixelart.png",
+    "repelling_blast": "class-features-icons/warlock-repelling-blast_pixelart.png",
+    "pact_boon": "class-features-icons/warlock-pact-of-the-blade-passive-feature_pixelart.png",
+    "devils_sight": "class-features-icons/warlock-devils-sight_pixelart.png",
+    "dark_ones_own_luck": "class-features-icons/warlock-the-fiend-dark-ones-own-luck_pixelart.png",
+    "entropic_ward": "class-features-icons/warlock-the-great-old-one-entropic-ward_pixelart.png",
+    "misty_escape": "class-features-icons/warlock-the-archfey-misty-escape_pixelart.png",
+    "fiendish_resilience": "class-features-icons/warlock-the-fiend-fiendish-resilience_pixelart.png",
+    "thought_shield": "class-features-icons/warlock-the-great-old-one-thought-shield-psychic-resistance_pixelart.png",
+    "beguiling_defences": "class-features-icons/warlock-the-archfey-beguiling-defences_pixelart.png",
+    "otherworldly_patron": "class-features-icons/warlock-deepened-pact_pixelart.png",
+    "pact_magic": "class-features-icons/warlock-book-of-ancient-secrets_pixelart.png",
+    "awakened_mind": "class-features-icons/warlock-beguiling-influence_pixelart.png",
+    "mystic_arcanum": "class-features-icons/warlock-arcane-gate_pixelart.png",
+    "eldritch_master": "class-features-icons/warlock-thief-of-five-fates_pixelart.png"
   }
 }

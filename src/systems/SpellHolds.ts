@@ -1,3 +1,4 @@
+import { featureOn } from '../rules/ClassFeatures';
 import { world, isActivePlayer, isMob, isPlayer, isTarget } from '../world';
 import type { Entity, Player, SpellHold, StatName } from '../world';
 import { HOLD_CONDITION, HOLD_KINDS } from '../rules/Conditions';
@@ -7,9 +8,10 @@ import type { SpellDef, SpellId } from '../rules/Spells';
 import { MONSTERS, immuneTo } from '../rules/Monsters';
 import { characterSheet, spellcastingFor } from '../rules/CharacterSheet';
 import { rollCheck, rollDie } from '../rules/Dice';
-import type { D20Mode } from '../rules/Dice';
+import type { D20Mode, DieSides } from '../rules/Dice';
 import { feetToPx } from '../rules/Scale';
 import { weaponStats } from '../rules/WeaponTable';
+import { areaBounds, areaCentre, inArea } from '../rules/SpellArea';
 import { nearby, Sense } from '../ai/perception/spatial';
 import { MAX_MOB_RADIUS } from '../entities/MobFactory';
 import { playVfx } from '../render/VfxPlayer';
@@ -76,10 +78,22 @@ export function heldIn(body: Entity | undefined, kind: HoldKind): boolean {
   return holdOf(body, kind) !== undefined;
 }
 
-/** Paralysed, in fits of laughter, or losing a turn to Bestow Curse: it neither moves nor acts. */
+/**
+ * Paralysed, in fits of laughter, entranced by Hypnotic Pattern, retching in Stinking Cloud, or losing a turn to Bestow Curse:
+ * it neither moves nor acts.
+ */
 export function incapacitated(body: Entity | undefined): boolean {
-  return heldIn(body, 'paralyzed') || heldIn(body, 'laughing') || losingTurn(body);
+  return heldIn(body, 'paralyzed') || heldIn(body, 'laughing') || heldIn(body, 'hypnotized') || heldIn(body, 'nauseated') || losingTurn(body);
 }
+
+/** Frightened by Fear: it flees from whoever frightened it and attacks nobody (systems/AISystem.ts). */
+export function fleeing(body: Entity | undefined): Entity | undefined {
+  const hold = holdOf(body, 'feared');
+  return hold ? world.entity(hold.by) : undefined;
+}
+
+/** The holds no save ends (they last their time, or until hurt): Bestow Curse, Hypnotic Pattern, Stinking Cloud's lost round. */
+const NO_SAVE: ReadonlySet<HoldKind> = new Set(['cursed', 'hypnotized', 'nauseated']);
 
 /** Bestow Curse's curse on turns has taken this round from the body. */
 function losingTurn(body: Entity | undefined): boolean {
@@ -203,6 +217,8 @@ export function takes(def: SpellDef, kind: HoldKind | 'charmed', body: Entity): 
   if (def.creatures && !def.creatures.includes(type)) return false;
   if (intelligenceOf(body) < def.minIntelligence) return false;
   const condition = kind === 'charmed' ? 'charmed' : HOLD_CONDITION[kind];
+  // The archfey's warlock cannot be charmed (Beguiling Defences).
+  if (condition === 'charmed' && isPlayer(body) && featureOn(body, 'beguiling_defences')) return false;
   return !(body.mobType && condition && immuneTo(body.mobType, condition));
 }
 
@@ -248,28 +264,13 @@ function pickNearer(foe: Entity, x: number, y: number, most: number): void {
 export function hexTargets(def: SpellDef, first: Entity): readonly Entity[] {
   picked.length = 0;
   picked.push(first);
-  if (def.most > 0) return areaTargets(def, first);
+
   const more = def.targetsPerLevel * Math.max(0, def.level - SPELLS[def.id].level);
   if (more <= 0 || !first.position) return picked;
   const { x, y } = first.position;
   for (const foe of nearby(x, y, feetToPx(CLUSTER_FEET), Sense.mob, scratch)) {
     if (foe === first || !isMob(foe) || foe.health.current <= 0 || foe.invisible) continue;
     pickNearer(foe, x, y, more + 1);
-  }
-  return picked;
-}
-
-/**
- * A hex with an area (Slow): the foe aimed at and the foes nearest it within the area round it (a cube: `radius` each way),
- * no more than `most` in all.
- */
-function areaTargets(def: SpellDef, first: Entity): readonly Entity[] {
-  if (!first.position) return picked;
-  const { x, y } = first.position;
-  for (const foe of nearby(x, y, def.radius * Math.SQRT2, Sense.mob, scratch)) {
-    if (foe === first || !isMob(foe) || foe.health.current <= 0 || foe.invisible) continue;
-    if (Math.abs(foe.position.x - x) > def.radius || Math.abs(foe.position.y - y) > def.radius) continue;
-    pickNearer(foe, x, y, def.most);
   }
   return picked;
 }
@@ -282,6 +283,7 @@ const fighting = (foe: Entity): boolean => foe.ai?.state === 'engage' || foe.ai?
  * the caster's spell DC or is held. Returns whether anyone was held (a spell held by concentration holds them from now on).
  */
 export function castHex(caster: Player, def: SpellDef, x: number, y: number, kind: HoldKind | 'charmed', curse?: CurseKind): boolean {
+  if (isAreaHex(def)) return castAreaHex(caster, def, x, y, kind);
   // The foe may have stepped a little since the cast began: it is looked for a little wider.
   const first = foeAt(x, y, FOE_PICK * RELEASE_PICK);
   if (!first || !foeInReach(caster, first, def)) return false;
@@ -292,6 +294,47 @@ export function castHex(caster: Player, def: SpellDef, x: number, y: number, kin
   let held: Entity | undefined;
   for (const foe of hexTargets(def, first)) {
     if (hexFoe(caster, def, foe, kind, dc, by, curse)) held ??= foe;
+  }
+  if (def.concentration && held) concentrate(caster, def.id, world.id(held) ?? -1, def.durationTicks);
+  return held !== undefined;
+}
+
+/** A hex with an area of its own (Slow, Fear, Hypnotic Pattern): cast at a point, it takes the foes there, not one aimed at. */
+export function isAreaHex(def: SpellDef): boolean {
+  return def.kind === 'hex' && def.radius > 0;
+}
+
+const inAreaScratch: Entity[] = [];
+const aimed = { x: 0, y: 0 };
+const around = { x: 0, y: 0, r: 0 };
+
+/**
+ * The foes an area hex cast towards (x, y) takes: those in its cone from the caster, or in its cube round the point aimed at
+ * (no further than the spell's reach); the nearest first, no more than its `most` (0: all of them). A reused list.
+ */
+export function areaHexTargets(caster: Entity, def: SpellDef, x: number, y: number): readonly Entity[] {
+  picked.length = 0;
+  if (!caster.position) return picked;
+  const from = caster.position;
+  const centre = areaCentre(def, from, { x, y }, aimed);
+  const bounds = areaBounds(def, from, centre, around);
+  const most = def.most > 0 ? def.most : Infinity;
+  for (const foe of nearby(bounds.x, bounds.y, bounds.r + MAX_MOB_RADIUS, Sense.mob, inAreaScratch)) {
+    if (!isMob(foe) || foe.health.current <= 0 || foe.invisible) continue;
+    if (!inArea(def, from, centre, foe.position.x, foe.position.y)) continue;
+    pickNearer(foe, centre.x, centre.y, most);
+  }
+  return picked;
+}
+
+/** An area hex: every foe it takes saves or is held; the caster concentrates on it if anyone was. */
+function castAreaHex(caster: Player, def: SpellDef, x: number, y: number, kind: HoldKind | 'charmed'): boolean {
+  const dc = spellcastingFor(characterSheet(caster), def.id).dc;
+  const by = world.id(caster) ?? -1;
+  if (def.concentration) endConcentration(caster);
+  let held: Entity | undefined;
+  for (const foe of [...areaHexTargets(caster, def, x, y)]) {
+    if (hexFoe(caster, def, foe, kind, dc, by)) held ??= foe;
   }
   if (def.concentration && held) concentrate(caster, def.id, world.id(held) ?? -1, def.durationTicks);
   return held !== undefined;
@@ -367,10 +410,16 @@ export function hexHero(mob: Entity, def: SpellDef, hero: Player, dc: number): b
 /** The save that ends a hold (a Strength check to break out of webs), shown over the head; `advantage` when hurt. */
 function savesOut(body: Entity, kind: HoldKind, hold: SpellHold, advantage: boolean): boolean {
   const stat: StatName = kind === 'restrained' ? 'strength' : SPELLS[hold.spell].save ?? 'wisdom';
-  const save = isPlayer(body) ? heroSave(body, stat, hold.dc, advantage) : foeSave(body, stat, hold.dc, advantage);
+  // Breaking free of webs is an ability check: a rogue's Reliable Talent never rolls under 10 for it.
+  const reliable = kind === 'restrained' && isPlayer(body) && featureOn(body, 'reliable_talent');
+  const save = reliable ? heroSaveRoll(body, stat, hold.dc, reliableDie) : isPlayer(body) ? heroSave(body, stat, hold.dc, advantage) : foeSave(body, stat, hold.dc, advantage);
   logAbilitySave(body, stat, save.total, save.success);
   return save.success;
 }
+
+/** Reliable Talent's d20: never under 10. */
+const RELIABLE_FLOOR = 10;
+const reliableDie = (sides: DieSides): number => (sides === 20 ? Math.max(RELIABLE_FLOOR, rollDie(sides)) : rollDie(sides));
 
 function heroSave(hero: Player, stat: StatName, dc: number, advantage: boolean): { total: number; success: boolean } {
   const first = heroSaveRoll(hero, stat, dc);
@@ -387,7 +436,7 @@ function foeSave(foe: Entity, stat: StatName, dc: number, advantage: boolean): {
 function casterLetGo(hold: SpellHold): boolean {
   const caster = world.entity(hold.by);
   if (!caster || caster.removed || (caster.health?.current ?? 0) <= 0) return true;
-  return isPlayer(caster) && SPELLS[hold.spell].concentration && caster.concentration?.spell !== hold.spell;
+  return isPlayer(caster) && !hold.free && SPELLS[hold.spell].concentration && caster.concentration?.spell !== hold.spell;
 }
 
 /** One hold a tick on: it ends with its time, its caster's hold on it, or (webs) once out of them; each round a save. */
@@ -401,7 +450,7 @@ function tickHold(body: Entity, kind: HoldKind, hold: SpellHold): void {
   if (--hold.pulse > 0) return;
   hold.pulse = TURN_TICKS;
   // A curse lasts its time (no save ends it); a curse on turns asks a save each round, failed, the round is lost.
-  if (kind === 'cursed') {
+  if (NO_SAVE.has(kind)) {
     if (hold.curse === 'curse_turn' && !savesOut(body, kind, hold, false)) loseTurn(body, hold);
     return;
   }
@@ -443,6 +492,8 @@ export function updateSpellHolds(): void {
 export function shakeOff(body: Entity): void {
   const hold = holdOf(body, 'laughing');
   if (hold && savesOut(body, 'laughing', hold, true)) releaseHold(body, 'laughing');
+  // Hurt, a body entranced by Hypnotic Pattern comes to.
+  if (heldIn(body, 'hypnotized')) releaseHold(body, 'hypnotized');
 }
 
 // ── What holds do to blows ────────────────────────────────────────────────────

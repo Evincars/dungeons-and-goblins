@@ -32,6 +32,9 @@ export function resists(who: Bearer, type: DamageType): boolean {
   // Protection from Energy: the energy its caster bound it against.
   if (buffs && (buffs.energyWard ?? 0) > 0 && buffs.energy === type) return true;
   if (elixirResists(who.potion, type)) return true;
+  // The fiend's warlock resists fire (Fiendish Resilience), the great old one's psychic damage (Thought Shield).
+  if (type === 'fire' && featureOf(who, 'fiendish_resilience')) return true;
+  if (type === 'psychic' && featureOf(who, 'thought_shield')) return true;
   return type === 'necrotic' && featureOf(who, 'inured_to_undeath');
 }
 

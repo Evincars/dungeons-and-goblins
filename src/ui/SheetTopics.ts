@@ -20,9 +20,8 @@ const typeList = (types: readonly DamageType[]): string => (types.length ? types
 /** The character sheet's tooltips: what each value means, and how the player's own one adds up. */
 
 export function statTopic(stat: StatName, sheet: CharacterSheet): TipTopic {
-  const score = sheet.scores[stat];
-  const base = sheet.baseScores[stat];
-  const detail = text('stat.score_detail', { score, base, gear: formatModifier(score - base), modifier: formatModifier(sheet.modifiers[stat]) }).split('\n');
+  // The score and the modifier it gives, lit, under the description ("16 → +3").
+  const detail: TipDetail[] = [{ text: text('stat.score_detail', { score: sheet.scores[stat], modifier: formatModifier(sheet.modifiers[stat]) }), color: THEME.title }];
   // Why it is framed in gold: the class leans on it, or casts its spells with it.
   if (keyAbilities(sheet).has(stat)) detail.push(sheet.spell.trained && sheet.spell.ability === stat ? text('stat.key_spellcasting') : text('stat.key_primary'));
   return { title: statName(stat), body: statDescription(stat), detail };

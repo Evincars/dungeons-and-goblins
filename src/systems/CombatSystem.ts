@@ -1,4 +1,5 @@
-import { slowedPeriod } from './SpellHolds';
+import { mistyEscape, uncannyDodge } from './ClassReactions';
+import { slowedPeriod, fleeing } from './SpellHolds';
 import { Rectangle } from 'pixi.js';
 import { traumaSlowdown } from './WeaponMarks';
 import { world, q, isActivePlayer, isMob, isPlayer } from '../world';
@@ -193,7 +194,7 @@ function swingAt(player: Player): void {
 }
 
 /** A foe held by a charm (Hypnotic Gaze, an illusion, Charm Person), asleep (Sleep) or incapacitated (Hold Person, Tasha's) strikes nobody. */
-const charmed = (mob: Entity): boolean => (mob.status?.charmed ?? 0) > 0 || (mob.status?.asleep ?? 0) > 0 || incapacitated(mob);
+const charmed = (mob: Entity): boolean => (mob.status?.charmed ?? 0) > 0 || (mob.status?.asleep ?? 0) > 0 || incapacitated(mob) || !!fleeing(mob);
 
 /** Every live enemy whose body overlaps the undead's (into the shared `touching` list). */
 function enemiesTouchingUndead(undead: Summon): readonly Entity[] {
@@ -294,7 +295,9 @@ export function hurtPlayer(player: Entity, source: Entity, damage: number, type:
   const taken = damageTaken(player, raw, type);
   if (taken < raw) logLine(player, text(taken > 0 ? 'roll.resisted' : 'roll.immune', { type: damageTypeName(type) }), 'hit');
   // An abjurer's Arcane Ward, and a Bladesinger's Song of Defence, take their share next (and may take all of it).
-  const finalDamage = taken > 0 ? schoolShields(player, taken) : 0;
+  const shielded = taken > 0 ? schoolShields(player, taken) : 0;
+  // A rogue's Uncanny Dodge halves the first blow of the round (systems/ClassReactions.ts).
+  const finalDamage = isPlayer(player) && shielded > 0 ? uncannyDodge(player, shielded) : shielded;
   if (finalDamage <= 0) return;
   player.lastHitBy = world.id(source);
   const absorbed = Math.min(player.tempHealth ?? 0, finalDamage);
@@ -308,6 +311,8 @@ export function hurtPlayer(player: Entity, source: Entity, damage: number, type:
   if (isPlayer(player)) keepConcentration(player, finalDamage);
   shakeOff(player);
   afflict(player, type);
+  // The archfey's warlock may vanish (Misty Escape).
+  if (isPlayer(player)) mistyEscape(player);
 
   if (player.position) sound.playSound('hurt', player.position.x, player.position.y);
 }

@@ -1,5 +1,5 @@
 import { Container, Graphics, Rectangle, Sprite } from 'pixi.js';
-import { CLASSES, HERO_CLASSES } from '../rules/Classes';
+import { CLASSES, PLAYABLE_HEROES } from '../rules/Classes';
 import type { HeroClassId } from '../rules/Classes';
 import { characterDef, clipAnchorX, clipAnchorY, clipFrameTexture, clipFrames, clipSheetKey } from '../characters/Characters';
 import type { CharacterDef } from '../characters/CharacterDef';
@@ -50,7 +50,7 @@ type Thumb = { id: HeroClassId; frame: Graphics; preview: Preview; names: PixelL
 export class HeroPicker {
   readonly view = new Container();
   /** How wide the row is. */
-  static readonly width = HERO_CLASSES.length * THUMB + (HERO_CLASSES.length - 1) * THUMB_GAP;
+  static readonly width = PLAYABLE_HEROES.length * THUMB + (PLAYABLE_HEROES.length - 1) * THUMB_GAP;
   onPick: ((id: HeroClassId) => void) | null = null;
   private readonly thumbs: Thumb[] = [];
   private chosen: HeroClassId;
@@ -59,7 +59,7 @@ export class HeroPicker {
   constructor(x: number, y: number, picked: HeroClassId) {
     this.chosen = picked;
     this.view.position.set(x, y);
-    HERO_CLASSES.forEach((id, i) => this.addThumb(id, i));
+    PLAYABLE_HEROES.forEach((id, i) => this.addThumb(id, i));
   }
 
   private addThumb(id: HeroClassId, i: number): void {

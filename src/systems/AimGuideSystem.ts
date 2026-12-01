@@ -23,7 +23,7 @@ import { nearby, Sense } from '../ai/perception/spatial';
 import { PixelLabel } from '../ui/PixelText';
 import { bracketPath } from './MarkerSystem';
 import { allyAt } from './AllySpells';
-import { foeAt, hexTargets } from './SpellHolds';
+import { foeAt, hexTargets, isAreaHex } from './SpellHolds';
 import { hiddenHere } from './Invisibility';
 import { stepTarget } from './MistyStep';
 import type { Level } from '../level/Level';
@@ -145,7 +145,8 @@ const fliesStraight = (def: SpellDef): boolean => def.kind === 'bolt' || def.kin
 /** A shot that flies straight (as far as a spell bolt flies), a companion to touch, or a spell's area. */
 function spellAim(def: SpellDef): Aim {
   if (def.kind === 'ally') return { reach: def.range, normal: def.range, radius: 0, landsWhere: 'ally', area: null };
-  if (def.kind === 'hex') return { reach: def.range, normal: def.range, radius: 0, landsWhere: 'foe', area: null, spell: def };
+  // An area hex (Slow, Fear, Hypnotic Pattern) shows its area, as a burst does; any other the foe it goes to.
+  if (def.kind === 'hex' && !isAreaHex(def)) return { reach: def.range, normal: def.range, radius: 0, landsWhere: 'foe', area: null, spell: def };
   if (def.kind === 'teleport') return { reach: def.range, normal: def.range, radius: 0, landsWhere: 'step', area: null, spell: def };
   if (!fliesStraight(def)) return areaAim(def);
   const reach = SPELL_STATS.boltSpeed * SPELL_STATS.boltLife;

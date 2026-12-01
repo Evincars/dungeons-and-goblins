@@ -9,14 +9,20 @@ import type { DndClass } from './DndClasses';
  *   battle_master: superiority dice spent on maneuvers (src/rules/Maneuvers.ts).
  *   eldritch_knight: wizard spells (src/rules/KnightSpells.ts), cast between sword blows.
  * the Wizard's schools of magic (Arcane Traditions, as Baldur's Gate 3 has them), at level 2: abjuration, conjuration,
- * divination, enchantment, evocation, illusion, necromancy, transmutation and bladesinging (src/systems/SchoolSystem.ts).
+ * divination, enchantment, evocation, illusion, necromancy, transmutation and bladesinging (src/systems/SchoolSystem.ts);
+ * the Rogue's Roguish Archetypes, at level 3: thief (Fast Hands, Supreme Sneak) and assassin (Assassinate);
+ * the Warlock's Otherworldly Patrons, at level 1: fiend, great_old_one and archfey, each with features at levels 1, 6 and 10
+ * and its own spells to learn (src/rules/Spellbook.ts `PATRON_SPELLS`), as Baldur's Gate 3 has them.
  * A subclass's features are in src/data/features.json, marked `needs` its id.
  */
 export const FIGHTER_ARCHETYPES = ['champion', 'battle_master', 'eldritch_knight'] as const;
 export const WIZARD_SCHOOLS = [
   'abjuration', 'conjuration', 'divination', 'enchantment', 'evocation', 'illusion', 'necromancy', 'transmutation', 'bladesinging',
 ] as const;
-export const ARCHETYPES = [...FIGHTER_ARCHETYPES, ...WIZARD_SCHOOLS] as const;
+export const ROGUE_ARCHETYPES = ['thief', 'assassin'] as const;
+export const WARLOCK_PATRONS = ['fiend', 'great_old_one', 'archfey'] as const;
+export const ARCHETYPES = [...FIGHTER_ARCHETYPES, ...WIZARD_SCHOOLS, ...ROGUE_ARCHETYPES, ...WARLOCK_PATRONS] as const;
+export type WarlockPatron = (typeof WARLOCK_PATRONS)[number];
 export type ArchetypeId = (typeof ARCHETYPES)[number];
 export type WizardSchool = (typeof WIZARD_SCHOOLS)[number];
 
@@ -29,7 +35,7 @@ export type WizardSchool = (typeof WIZARD_SCHOOLS)[number];
 const PLAYABLE = {
   fighter: ['champion'],
   wizard: WIZARD_SCHOOLS.filter((school) => school !== 'transmutation'),
-  rogue: [], warlock: [], bard: [], cleric: [],
+  rogue: ROGUE_ARCHETYPES, warlock: WARLOCK_PATRONS, bard: [], cleric: [],
 } as const satisfies Record<DndClass, readonly ArchetypeId[]>;
 
 export function playableArchetypes(cls: DndClass): readonly ArchetypeId[] {
@@ -61,6 +67,16 @@ export function hasPick(picks: Picks | null | undefined, id: string): boolean {
   if (id === 'archetype_chosen') return picks.archetype !== undefined;
   if (picks.archetype === id || !!picks.maneuvers?.includes(id)) return true;
   return isFightingStyle(id) && hasStyle(picks, id);
+}
+
+export function isWarlockPatron(value: unknown): value is WarlockPatron {
+  return WARLOCK_PATRONS.some((id) => id === value);
+}
+
+/** The warlock's patron (null: none chosen, or not a warlock's pick). */
+export function patronOf(picks: Picks | null | undefined): WarlockPatron | null {
+  const id = picks?.archetype;
+  return isWarlockPatron(id) ? id : null;
 }
 
 /** The wizard school a hero studies (null: none chosen, or not a wizard's pick). */

@@ -37,7 +37,7 @@ export function isOtherworldly(type: CreatureType): boolean {
  * Enfeeblement: half damage with Strength weapons), maddened (Crown of Madness: it attacks the creature nearest it other than
  * its charmer) and restrained (Web).
  */
-export const HOLD_KINDS = ['paralyzed', 'laughing', 'blinded', 'deafened', 'enfeebled', 'maddened', 'restrained', 'slowed', 'cursed'] as const;
+export const HOLD_KINDS = ['paralyzed', 'laughing', 'blinded', 'deafened', 'enfeebled', 'maddened', 'restrained', 'slowed', 'cursed', 'feared', 'hypnotized', 'nauseated'] as const;
 export type HoldKind = (typeof HOLD_KINDS)[number];
 
 export function isHoldKind(value: unknown): value is HoldKind {
@@ -47,5 +47,5 @@ export function isHoldKind(value: unknown): value is HoldKind {
 /** The tabletop condition a creature must not be immune to for each hold to take it (its monster block's `conditions`). */
 export const HOLD_CONDITION = {
   paralyzed: 'paralyzed', laughing: 'prone', blinded: 'blinded', deafened: 'deafened', enfeebled: null, maddened: 'charmed', restrained: 'restrained',
-  slowed: null, cursed: null,
+  slowed: null, cursed: null, feared: 'frightened', hypnotized: 'charmed', nauseated: 'poisoned',
 } as const satisfies Record<HoldKind, Condition | null>;

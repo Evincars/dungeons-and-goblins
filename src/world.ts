@@ -85,6 +85,11 @@ export type InventoryItem = {
    * damage more, for the ticks left (they run down while it is worn, systems/Potions.ts).
    */
   coating?: { kind: ThrowableId; ticks: number };
+  /**
+   * How many of it lie on its square (a stack of potions, flasks or scrolls, game/PlayerActions.ts `stacks`; absent: one).
+   * Its weight and price are each one's.
+   */
+  count?: number;
 };
 
 /** A square of the bag: an item, or empty (the bag keeps items where they were put). */
@@ -230,7 +235,7 @@ export function isTransmuterStone(value: unknown): value is TransmuterStone {
  * fire, grease set alight: it burns whoever stands in it), or webs (Web: difficult terrain that holds whoever fails to slip
  * through, and burns away in a breath).
  */
-export const SURFACE_KINDS = ['water', 'shock', 'grease', 'fire', 'web'] as const;
+export const SURFACE_KINDS = ['water', 'shock', 'grease', 'fire', 'web', 'sleet'] as const;
 export type SurfaceKind = (typeof SURFACE_KINDS)[number];
 
 export function isSurfaceKind(value: unknown): value is SurfaceKind {
@@ -238,17 +243,14 @@ export function isSurfaceKind(value: unknown): value is SurfaceKind {
 }
 
 /** The frame of the puddle art (assets/SpriteGen.ts genPuddleSheet) each kind of puddle shows. */
-export const PUDDLE_FRAMES = { water: 0, shock: 1, grease: 2, fire: 3, web: 4 } as const satisfies Record<SurfaceKind, number>;
+export const PUDDLE_FRAMES = { water: 0, shock: 1, grease: 2, fire: 3, web: 4, sleet: 0 } as const satisfies Record<SurfaceKind, number>;
 
 /**
- * A spell holding a body in a condition (systems/SpellHolds.ts): the spell, the ticks it may still last, its caster's entity id,
- * the DC of the save that ends it and the ticks until that save comes round again (at the end of each of its turns).
- */
-/**
  * A spell's hold on a body (systems/SpellHolds.ts): the spell, its ticks left, its caster, the DC, the ticks to its next save;
- * Bestow Curse's `curse` as bound, and (its curse on turns) the ticks of a turn it is losing (`lost`).
+ * Bestow Curse's `curse` as bound, and (its curse on turns) the ticks of a turn it is losing (`lost`); `free`: laid by a class
+ * feature (Fey Presence), held by no concentration.
  */
-export type SpellHold = { spell: SpellId; ticks: number; by: number; dc: number; pulse: number; curse?: CurseKind; lost?: number };
+export type SpellHold = { spell: SpellId; ticks: number; by: number; dc: number; pulse: number; curse?: CurseKind; lost?: number; free?: boolean };
 
 /** The kinds of damage that leave their mark on a body for a while after the blow (systems/Afflictions.ts). */
 export const AFFLICTION_KINDS = ['fire', 'poison', 'acid', 'cold', 'lightning'] as const;
@@ -418,6 +420,11 @@ export type Entity = {
   bonusAttack?: boolean;
   /** Ticks until Defensive Duellist turns another blow aside (systems/CombatSystem.ts; a rest makes it ready). */
   duelistCooldown?: number;
+  /**
+   * The Rogue's and the Warlock's reactions (systems/ClassReactions.ts): ticks until Uncanny Dodge halves a blow again, and
+   * whether Dark One's Own Luck, Entropic Ward and Misty Escape are spent until a rest.
+   */
+  classReactions?: { dodge: number; luck: boolean; ward: boolean; escape: boolean };
   /** The Battle Master's superiority dice left (none set: all of them; a rest restores them, systems/ManeuverSystem.ts). */
   superiorityLeft?: number;
   /**
@@ -575,7 +582,8 @@ export type Entity = {
    * Fog Cloud (systems/FogCloud.ts): its caster's entity id, how wide it is (px) and the ticks it lasts. Whoever is in it is
    * heavily obscured (ai/perception/obscured.ts). `dark`: it is Darkness, black, and no light shines in it.
    */
-  fogCloud?: { owner: number; radius: number; ticks: number; dark?: boolean };
+  /** A cloud (Fog Cloud; Darkness `dark`; Stinking Cloud `stench`, the DC of its Constitution save and the ticks to its next round). */
+  fogCloud?: { owner: number; radius: number; ticks: number; dark?: boolean; stench?: { dc: number; pulse: number } };
   /** The damage type of the last blow a foe took (for its resistances, rules/Resistances.ts). */
   lastDamageType?: DamageType;
   /**

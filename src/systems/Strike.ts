@@ -1,3 +1,4 @@
+import { mortalReminder, withAssassinate, withEntropicWard } from './ClassReactions';
 import { isPlayer, world } from '../world';
 import type { Entity } from '../world';
 import { resolveAttack } from '../rules/Combat';
@@ -170,7 +171,9 @@ function withWeaponMarks(attack: AttackProfile, attacker: Entity | undefined, ta
 /** Everything about where the two stand and what holds them that shapes the roll. */
 function withCircumstances(attack: AttackProfile, attacker: Entity | undefined, target: Entity): AttackProfile {
   const placed = withSleeper(withWard(withObscured(withHeroDown(attack, attacker, target), attacker, target), attacker, target), attacker, target);
-  return withWeaponMarks(withSight(withHolds(placed, attacker, target), attacker, target), attacker, target);
+  const seen = withWeaponMarks(withSight(withHolds(placed, attacker, target), attacker, target), attacker, target);
+  // An assassin's blow on a foe not yet in the fight; the great old one's ward on the first attack between rests.
+  return withEntropicWard(withAssassinate(seen, attacker, target), target);
 }
 
 /** One step towards disadvantage, or towards advantage (each cancels the other). */
@@ -191,6 +194,7 @@ export function strike(target: Entity, attack: AttackProfile, logOn: Entity | un
   const prepared = spell ? attack : withShadowBlade(prepareBlow(actionBlow(attack, logOn), logOn, target), logOn, target);
   const outcome = withCurseDamage(resolveAttack(withTrueStrike(withFirstStrike(withCircumstances(prepared, logOn, target), logOn), logOn), armorClassOf(target)), logOn, target);
   if (!spell) afterBlow(logOn, target, outcome);
+  mortalReminder(logOn, target, outcome);
   if (!spell) afterActionBlow(logOn, target, outcome);
   if (outcome.critical && target.position) sound.playSound('critical', target.position.x, target.position.y);
   if (outcome.damage > 0 && bleeds(target)) spawnBlood(target);

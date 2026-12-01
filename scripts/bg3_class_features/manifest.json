@@ -1358,5 +1358,413 @@
     "feature": "Relentless Rage",
     "url": "https://bg3.wiki/w/images/e/e8/Relentless_Rage_Icon.webp",
     "file": "Barbarian/Level 11/Relentless Rage.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 1,
+    "subclass": "The Archfey",
+    "feature": "Fey Presence",
+    "url": "https://bg3.wiki/w/images/4/47/Fey_Presence_Icon.webp",
+    "file": "Warlock/Level 01/The Archfey/Fey Presence.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 1,
+    "subclass": "The Fiend",
+    "feature": "Dark One's Blessing",
+    "url": "https://bg3.wiki/w/images/7/73/Dark_One%27s_Blessing_Icon.webp",
+    "file": "Warlock/Level 01/The Fiend/Dark One's Blessing.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 1,
+    "subclass": "The Great Old One",
+    "feature": "Mortal Reminder",
+    "url": "https://bg3.wiki/w/images/1/1c/Mortal_Reminder_Icon.webp",
+    "file": "Warlock/Level 01/The Great Old One/Mortal Reminder.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 1,
+    "subclass": "The Hexblade",
+    "feature": "Hex Warrior",
+    "url": "https://bg3.wiki/w/images/4/45/Hex_Warrior_Icon.webp",
+    "file": "Warlock/Level 01/The Hexblade/Hex Warrior.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 1,
+    "subclass": "The Hexblade",
+    "feature": "Bind Hexed Weapon",
+    "url": "https://bg3.wiki/w/images/3/35/Bind_Pact_Weapon_Icon.webp",
+    "file": "Warlock/Level 01/The Hexblade/Bind Hexed Weapon.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 1,
+    "subclass": "The Hexblade",
+    "feature": "Hexblade's Curse",
+    "url": "https://bg3.wiki/w/images/3/3f/Hexblade%27s_Curse_Icon.webp",
+    "file": "Warlock/Level 01/The Hexblade/Hexblade's Curse.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 2,
+    "subclass": null,
+    "feature": "Agonising Blast",
+    "url": "https://bg3.wiki/w/images/9/9d/Agonising_Blast_Icon.webp",
+    "file": "Warlock/Level 02/Agonising Blast.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 2,
+    "subclass": null,
+    "feature": "Armour of Shadows",
+    "url": "https://bg3.wiki/w/images/0/0d/Mage_Armour_Icon.webp",
+    "file": "Warlock/Level 02/Armour of Shadows.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 2,
+    "subclass": null,
+    "feature": "Beast Speech",
+    "url": "https://bg3.wiki/w/images/2/24/Speak_with_Animals_Icon.webp",
+    "file": "Warlock/Level 02/Beast Speech.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 2,
+    "subclass": null,
+    "feature": "Beguiling Influence",
+    "url": "https://bg3.wiki/w/images/c/cc/Beguiling_Influence_Icon.webp",
+    "file": "Warlock/Level 02/Beguiling Influence.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 2,
+    "subclass": null,
+    "feature": "Devil's Sight",
+    "url": "https://bg3.wiki/w/images/c/c0/Devils_Sight_Icon.webp",
+    "file": "Warlock/Level 02/Devil's Sight.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 2,
+    "subclass": null,
+    "feature": "Fiendish Vigour",
+    "url": "https://bg3.wiki/w/images/f/f2/False_Life_Icon.webp",
+    "file": "Warlock/Level 02/Fiendish Vigour.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 2,
+    "subclass": null,
+    "feature": "Mask of Many Faces",
+    "url": "https://bg3.wiki/w/images/8/8d/Disguise_Self_Icon.webp",
+    "file": "Warlock/Level 02/Mask of Many Faces.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 2,
+    "subclass": null,
+    "feature": "One with Shadows",
+    "url": "https://bg3.wiki/w/images/1/12/One_with_Shadows_Icon.webp",
+    "file": "Warlock/Level 02/One with Shadows.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 2,
+    "subclass": null,
+    "feature": "Repelling Blast",
+    "url": "https://bg3.wiki/w/images/6/65/Repelling_Blast_Icon.webp",
+    "file": "Warlock/Level 02/Repelling Blast.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 2,
+    "subclass": null,
+    "feature": "Thief of Five Fates",
+    "url": "https://bg3.wiki/w/images/1/19/Bane_spell_Icon.webp",
+    "file": "Warlock/Level 02/Thief of Five Fates.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 3,
+    "subclass": null,
+    "feature": "Pact of the Blade (passive feature)",
+    "url": "https://bg3.wiki/w/images/c/c9/Pact_of_the_Blade_passive_feature_Icon.webp",
+    "file": "Warlock/Level 03/Pact of the Blade (passive feature).png"
+  },
+  {
+    "class": "Warlock",
+    "level": 3,
+    "subclass": "Pact of the Blade",
+    "feature": "Pact of the Blade",
+    "url": "https://bg3.wiki/w/images/5/5f/Pact_of_the_Blade_Icon.webp",
+    "file": "Warlock/Level 03/Pact of the Blade/Pact of the Blade.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 3,
+    "subclass": "Pact of the Blade",
+    "feature": "Bind Pact Weapon",
+    "url": "https://bg3.wiki/w/images/3/35/Bind_Pact_Weapon_Icon.webp",
+    "file": "Warlock/Level 03/Pact of the Blade/Bind Pact Weapon.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 3,
+    "subclass": null,
+    "feature": "Pact of the Chain",
+    "url": "https://bg3.wiki/w/images/0/04/Find_Familiar_Imp_Icon.webp",
+    "file": "Warlock/Level 03/Pact of the Chain.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 3,
+    "subclass": "Pact of the Chain",
+    "feature": "Find Familiar",
+    "url": "https://bg3.wiki/w/images/8/8b/Find_Familiar_Cat_Icon.webp",
+    "file": "Warlock/Level 03/Pact of the Chain/Find Familiar.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 3,
+    "subclass": "Pact of the Chain",
+    "feature": "Find Familiar: Imp",
+    "url": "https://bg3.wiki/w/images/0/04/Find_Familiar_Imp_Icon.webp",
+    "file": "Warlock/Level 03/Pact of the Chain/Find Familiar - Imp.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 3,
+    "subclass": "Pact of the Chain",
+    "feature": "Find Familiar: Quasit",
+    "url": "https://bg3.wiki/w/images/9/98/Find_Familiar_Quasit_Icon.webp",
+    "file": "Warlock/Level 03/Pact of the Chain/Find Familiar - Quasit.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 3,
+    "subclass": null,
+    "feature": "Pact of the Tome",
+    "url": "https://bg3.wiki/w/images/3/3e/Pact_of_the_Tome_Icon.webp",
+    "file": "Warlock/Level 03/Pact of the Tome.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 5,
+    "subclass": null,
+    "feature": "Sign of Ill Omen",
+    "url": "https://bg3.wiki/w/images/0/00/Bestow_Curse_Icon.webp",
+    "file": "Warlock/Level 05/Sign of Ill Omen.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 5,
+    "subclass": null,
+    "feature": "Mire the Mind",
+    "url": "https://bg3.wiki/w/images/b/be/Slow_Icon.webp",
+    "file": "Warlock/Level 05/Mire the Mind.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 5,
+    "subclass": null,
+    "feature": "Deepened Pact",
+    "url": "https://bg3.wiki/w/images/1/18/Deepened_Pact_Icon.webp",
+    "file": "Warlock/Level 05/Deepened Pact.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 5,
+    "subclass": null,
+    "feature": "Pact of the Blade (passive feature)",
+    "url": "https://bg3.wiki/w/images/c/c9/Pact_of_the_Blade_passive_feature_Icon.webp",
+    "file": "Warlock/Level 05/Pact of the Blade (passive feature).png"
+  },
+  {
+    "class": "Warlock",
+    "level": 5,
+    "subclass": null,
+    "feature": "Pact of the Chain",
+    "url": "https://bg3.wiki/w/images/0/04/Find_Familiar_Imp_Icon.webp",
+    "file": "Warlock/Level 05/Pact of the Chain.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 5,
+    "subclass": null,
+    "feature": "Pact of the Tome",
+    "url": "https://bg3.wiki/w/images/3/3e/Pact_of_the_Tome_Icon.webp",
+    "file": "Warlock/Level 05/Pact of the Tome.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 6,
+    "subclass": "The Archfey",
+    "feature": "Misty Escape",
+    "url": "https://bg3.wiki/w/images/d/d1/Misty_Escape_Icon.webp",
+    "file": "Warlock/Level 06/The Archfey/Misty Escape.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 6,
+    "subclass": "The Fiend",
+    "feature": "Dark One's Own Luck",
+    "url": "https://bg3.wiki/w/images/5/5b/Generic_Magical_Icon.webp",
+    "file": "Warlock/Level 06/The Fiend/Dark One's Own Luck.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 6,
+    "subclass": "The Great Old One",
+    "feature": "Entropic Ward",
+    "url": "https://bg3.wiki/w/images/e/ee/Entropic_Ward_Icon.webp",
+    "file": "Warlock/Level 06/The Great Old One/Entropic Ward.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 6,
+    "subclass": "The Hexblade",
+    "feature": "Accursed Spectre",
+    "url": "https://bg3.wiki/w/images/a/aa/Accursed_Spectre_Icon.webp",
+    "file": "Warlock/Level 06/The Hexblade/Accursed Spectre.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 7,
+    "subclass": null,
+    "feature": "Book of Ancient Secrets",
+    "url": "https://bg3.wiki/w/images/9/9a/Book_of_Ancient_Secrets_Icon.webp",
+    "file": "Warlock/Level 07/Book of Ancient Secrets.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 7,
+    "subclass": null,
+    "feature": "Dreadful Word",
+    "url": "https://bg3.wiki/w/images/7/7b/Confusion_Icon.webp",
+    "file": "Warlock/Level 07/Dreadful Word.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 7,
+    "subclass": null,
+    "feature": "Sculptor of Flesh",
+    "url": "https://bg3.wiki/w/images/f/f6/Polymorph_Icon.webp",
+    "file": "Warlock/Level 07/Sculptor of Flesh.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 9,
+    "subclass": null,
+    "feature": "Minions of Chaos",
+    "url": "https://bg3.wiki/w/images/0/08/Conjure_Minor_Elemental_Azer_Icon.webp",
+    "file": "Warlock/Level 09/Minions of Chaos.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 9,
+    "subclass": null,
+    "feature": "Otherworldly Leap",
+    "url": "https://bg3.wiki/w/images/4/46/Enhance_Leap_Icon.webp",
+    "file": "Warlock/Level 09/Otherworldly Leap.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 9,
+    "subclass": null,
+    "feature": "Whispers of the Grave",
+    "url": "https://bg3.wiki/w/images/8/8c/Speak_with_Dead_Icon.webp",
+    "file": "Warlock/Level 09/Whispers of the Grave.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 10,
+    "subclass": "The Archfey",
+    "feature": "Beguiling Defences",
+    "url": "https://bg3.wiki/w/images/6/62/Beguiling_Defences_Icon.webp",
+    "file": "Warlock/Level 10/The Archfey/Beguiling Defences.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 10,
+    "subclass": "The Fiend",
+    "feature": "Fiendish Resilience",
+    "url": "https://bg3.wiki/w/images/6/60/Fiendish_Resilience_Icon.webp",
+    "file": "Warlock/Level 10/The Fiend/Fiendish Resilience.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 10,
+    "subclass": "The Great Old One",
+    "feature": "Thought Shield: Psychic Resistance",
+    "url": "https://bg3.wiki/w/images/3/31/Thought_Shield_Psychic_Resistance_Icon.webp",
+    "file": "Warlock/Level 10/The Great Old One/Thought Shield - Psychic Resistance.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 10,
+    "subclass": "The Great Old One",
+    "feature": "Thought Shield: Psychic Reflection",
+    "url": "https://bg3.wiki/w/images/4/49/Thought_Shield_Psychic_Reflection_Icon.webp",
+    "file": "Warlock/Level 10/The Great Old One/Thought Shield - Psychic Reflection.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 10,
+    "subclass": "The Hexblade",
+    "feature": "Armour of Hexes",
+    "url": "https://bg3.wiki/w/images/7/7a/Armour_of_Hexes_Icon.webp",
+    "file": "Warlock/Level 10/The Hexblade/Armour of Hexes.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 11,
+    "subclass": null,
+    "feature": "Arcane Gate",
+    "url": "https://bg3.wiki/w/images/6/6e/Arcane_Gate_Icon.webp",
+    "file": "Warlock/Level 11/Arcane Gate.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 11,
+    "subclass": null,
+    "feature": "Circle of Death",
+    "url": "https://bg3.wiki/w/images/f/f2/Circle_of_Death_Icon.webp",
+    "file": "Warlock/Level 11/Circle of Death.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 11,
+    "subclass": null,
+    "feature": "Create Undead",
+    "url": "https://bg3.wiki/w/images/d/da/Create_Undead_Icon.webp",
+    "file": "Warlock/Level 11/Create Undead.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 11,
+    "subclass": null,
+    "feature": "Eyebite",
+    "url": "https://bg3.wiki/w/images/f/f7/Eyebite_Panicked_Icon.webp",
+    "file": "Warlock/Level 11/Eyebite.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 11,
+    "subclass": null,
+    "feature": "Flesh to Stone",
+    "url": "https://bg3.wiki/w/images/7/72/Flesh_to_Stone_Icon.webp",
+    "file": "Warlock/Level 11/Flesh to Stone.png"
+  },
+  {
+    "class": "Warlock",
+    "level": 12,
+    "subclass": null,
+    "feature": "Lifedrinker",
+    "url": "https://bg3.wiki/w/images/7/79/Lifedrinker_Icon.webp",
+    "file": "Warlock/Level 12/Lifedrinker.png"
   }
 ]

@@ -3,7 +3,7 @@ import { abilities, abilityModifier, proficiencyBonus } from './Abilities';
 import type { Abilities } from './Abilities';
 import { UNARMORED_AC } from './ArmorTable';
 import type { ArmorBase, ArmorRule } from './ArmorTable';
-import { weaponStats } from './WeaponTable';
+import { WEAPON_BASES, weaponStats } from './WeaponTable';
 import type { WeaponBase, WeaponRule } from './WeaponTable';
 import { NATURAL_CRIT, plus } from './Dice';
 import type { D20Mode, Dice } from './Dice';
@@ -11,7 +11,7 @@ import { armorRule, isShield, magicBonus, weaponRule } from './Equipment';
 import { heroClass, weaponProficient } from './Classes';
 import { NO_SCHOOL_BONUSES, bladesongImpeded, schoolBonuses, trainedClass } from './Schools';
 import type { SchoolBonuses } from './Schools';
-import { classHasFeature } from './ClassFeatures';
+import { classHasFeature, featureOn } from './ClassFeatures';
 import type { HeroClass } from './Classes';
 import { PRIMARY_ABILITIES } from './DndClasses';
 import { armorTrained, baseScores, featEffects } from './Build';
@@ -552,6 +552,11 @@ function withSpellAC(ac: ArmorClass, buffs: Player['buffs']): ArmorClass {
   return spell ? { ...ac, spell, total: ac.total + spell } : ac;
 }
 
+/** A warlock's Pact of the Blade: proficient with every weapon held. */
+function withPactBlade(feats: FeatEffects, player: Parameters<typeof featureOn>[0]): FeatEffects {
+  return featureOn(player, 'pact_boon') ? { ...feats, weapons: WEAPON_BASES } : feats;
+}
+
 /** Armor Class with what potions add: haste's +2, then an Elixir of Barkskin's floor (rules/Elixirs.ts). */
 function withPotionAC(ac: ArmorClass, potion: PotionState, buffs: Player['buffs']): ArmorClass {
   const hasteBonus = hasted(potion, buffs) ? HASTE_ARMOR_CLASS : 0;
@@ -591,7 +596,7 @@ export function characterSheet(player: Pick<Player, 'equipped' | 'playerStats' |
   const scores = withElixirScores(abilities(equipped, base), player.potion);
   const styles = player.build ?? null;
   const off = player.featuresOff ?? NONE_OFF;
-  const feats = featEffects(cls, level, player.build, player.featsOn ?? NONE_OFF);
+  const feats = withPactBlade(featEffects(cls, level, player.build, player.featsOn ?? NONE_OFF), player);
   const proficiency = proficiencyBonus(level);
   const school = schoolNow(player, equipped, proficiency);
   const ac = withPotionAC(withSpellAC(withSchoolAC(armorClass(equipped, scores.modifiers, cls, styles, feats), school), player.buffs), player.potion, player.buffs);

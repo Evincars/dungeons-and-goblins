@@ -903,7 +903,8 @@ test('a new run starts with two flasks of Alchemist\'s Fire, a poison, three hea
   const wizard = playerAt(2, 2, 'wizard');
   giveStartingKit(wizard);
   const flasks = wizard.inventory.filter((i) => i.type === 'consumable');
-  assert.deepEqual(flasks.map((i) => i.kind), ['alchemists_fire', 'alchemists_fire', 'basic_poison', 'potion_of_healing', 'potion_of_greater_healing', 'potion_of_superior_healing'], 'two flasks of Alchemist\'s Fire, a poison and the three lesser healing potions');
+  assert.deepEqual(flasks.map((i) => i.kind), ['alchemists_fire', 'basic_poison', 'potion_of_healing', 'potion_of_greater_healing', 'potion_of_superior_healing'], 'two flasks of Alchemist\'s Fire, a poison and the three lesser healing potions');
+  assert.equal(flasks[0].count, 2, 'the two flasks share a square');
   assert.equal(wizard.inventory[0].kind, 'alchemists_fire', 'at the top of the bag');
   const scrolls = wizard.inventory.filter((i) => i.type === 'scroll');
   assert.deepEqual(scrolls.map((i) => i.kind), ['magic_missile', 'cure_wounds', 'burning_hands'], 'three scrolls of spells the game casts');
@@ -8270,4 +8271,162 @@ test('the Skills tab leaves out Blink, Feign Death, Fly, Gaseous Form, Glyph of 
   for (const id of ['blink', 'feign_death', 'fly', 'gaseous_form', 'glyph_of_warding', 'remove_curse']) assert.ok(Spellbook.CATALOG[id].hidden, `${id} hidden`);
   for (const [id, def] of Object.entries(SPELLS)) assert.ok(def.text.length > 10 && def.text.length <= 220, `${id} has a short in-game text`);
   assert.equal(Spellbook.CATALOG.animate_dead.played, SPELLS.animate_dead.text);
+});
+
+test('potions, flasks and scrolls of a kind stack on one square: each taken in joins it, each used, thrown or sold leaves the rest', () => {
+  const hero = playerAt(2, 2, 'fighter');
+  hero.inventory = [];
+  const potion = () => ({ type: 'consumable', name: 'Potion of Healing', value: 50, weight: 0.5, kind: 'potion_of_healing', icon: 'x' });
+  for (let i = 0; i < 10; i++) assert.ok(PlayerActions.addToBag(hero, potion()));
+  assert.equal(hero.inventory.filter(Boolean).length, 1, 'ten potions on one square');
+  assert.equal(hero.inventory[0].count, 10);
+  assert.equal(PlayerActions.countOfKind(hero.inventory, 'consumable', 'potion_of_healing'), 10);
+  assert.equal(PlayerActions.carriedWeight(hero), 5, 'each one weighs');
+  hero.health.current = 1;
+  assert.ok(PlayerActions.drinkPotion(hero, { bag: 0 }));
+  assert.equal(hero.inventory[0].count, 9, 'one drunk, nine left');
+  hero.attackCooldown = 0;
+  for (let i = 0; i < 8; i++) {
+    hero.attackCooldown = 0;
+    PlayerActions.drinkPotion(hero, { bag: 0 });
+  }
+  hero.attackCooldown = 0;
+  assert.equal(hero.inventory[0].count ?? 1, 1);
+  assert.ok(PlayerActions.drinkPotion(hero, { bag: 0 }));
+  assert.equal(hero.inventory.filter(Boolean).length, 0, 'the last drunk, the square is empty');
+  assert.ok(!PlayerActions.stacks(WEAPONS[0], WEAPONS[0]), 'weapons never stack');
+});
+
+test('Fear sends the foes in its cone fleeing; Hypnotic Pattern entrances those in its cube until hurt; Sleet Storm is slick ice that puts fire out; Stinking Cloud costs a round', async () => {
+  const Fog = await load('systems/FogCloud');
+  const SurfacesMod = await load('systems/Surfaces');
+  const level = arena(24, 10);
+  const wizard = playerAt(3, 5, 'wizard');
+  const near = mobAt(level, 'goblin', 5, 5);
+  const behind = mobAt(level, 'goblin', 2, 5);
+  beginPerception();
+  useDieRoller(SURE_FAIL);
+  assert.equal(Holds.castHex(wizard, SPELLS.fear, centre(8), centre(5), 'feared'), true);
+  assert.ok(Holds.fleeing(near), 'the goblin in the cone flees');
+  assert.ok(!Holds.fleeing(behind), 'the one behind the caster does not');
+  const pack = [mobAt(level, 'goblin', 7, 8), mobAt(level, 'goblin', 8, 8)];
+  beginPerception();
+  useDieRoller(SURE_FAIL);
+  assert.equal(Holds.castHex(wizard, SPELLS.hypnotic_pattern, centre(7) + 16, centre(8), 'hypnotized'), true);
+  assert.ok(pack.every((g) => Holds.incapacitated(g)), 'entranced, they cannot act');
+  for (let t = 0; t < Holds.TURN_TICKS * 2; t++) Holds.updateSpellHolds();
+  assert.ok(Holds.incapacitated(pack[0]), 'no save ends it');
+  Holds.shakeOff(pack[0]);
+  assert.ok(!Holds.incapacitated(pack[0]), 'hurt, it comes to');
+  const burning = mobAt(level, 'goblin', 20, 5);
+  SurfacesMod.setAlight(burning, -1);
+  SurfacesMod.spreadSurface('sleet', burning.position.x, burning.position.y, 64, world.id(wizard), 600, 30);
+  assert.equal(burning.burning, undefined, 'sleet puts out who burns');
+  assert.equal(SurfacesMod.terrainPace(burning.position.x, burning.position.y), 0.5, 'half pace on the ice');
+  const gassed = mobAt(level, 'goblin', 6, 2);
+  beginPerception();
+  Fog.castFogCloud(wizard, SPELLS.stinking_cloud, gassed.position.x, gassed.position.y);
+  useDieRoller(SURE_FAIL);
+  Fog.updateFogClouds();
+  assert.ok(Holds.heldIn(gassed, 'nauseated') && Holds.incapacitated(gassed), 'it failed its save and retches this round');
+});
+
+// ── The Rogue and the Warlock ───────────────────────────────────────────────────
+
+const Reactions = await load('systems/ClassReactions');
+const CombatSystemModule = await load('systems/CombatSystem');
+const { featureOn: featureOnOf } = await load('rules/ClassFeatures');
+const { playableArchetypes } = await load('rules/Archetypes');
+
+const classHero = (heroClass, level, archetype) => {
+  const hero = playerAt(3, 4, heroClass);
+  hero.playerStats.level = level;
+  hero.build = { ...(hero.build ?? WizardBuild.newBuild(WizardClasses[heroClass])), ...(archetype ? { archetype } : {}) };
+  return hero;
+};
+
+test('a rogue picks Thief or Assassin at level 3 and a warlock a patron at level 1; their features come with them', () => {
+  assert.deepEqual([...playableArchetypes('rogue')], ['thief', 'assassin']);
+  assert.deepEqual([...playableArchetypes('warlock')], ['fiend', 'great_old_one', 'archfey']);
+  const rogue = classHero('rogue', 3);
+  assert.ok(WizardBuild.hasChoices(WizardClasses.rogue, 3, rogue.build), 'the archetype is asked for at level 3');
+  const thief = classHero('rogue', 9, 'thief');
+  assert.ok(featureOnOf(thief, 'fast_hands') && featureOnOf(thief, 'supreme_sneak'));
+  assert.ok(!featureOnOf(thief, 'assassinate'), 'not an assassin\'s');
+  assert.ok(featureOnOf(thief, 'uncanny_dodge') && featureOnOf(thief, 'evasion'));
+  const warlock = classHero('warlock', 1);
+  assert.ok(WizardBuild.hasChoices(WizardClasses.warlock, 1, warlock.build), 'the patron is asked for at level 1');
+  const fiend = classHero('warlock', 5, 'fiend');
+  assert.equal(Spellbook.spellListOf('warlock', fiend.build), 'fiend');
+  assert.ok(Spellbook.canBind('fiend', 5, 'fireball', 3), 'the Fiend\'s Fireball at level 5');
+  assert.ok(!Spellbook.canBind('warlock', 5, 'fireball', 3), 'no other warlock\'s');
+});
+
+test('Uncanny Dodge halves the first blow of a round; Evasion takes nothing on a saved Dexterity save, half on a failed one', () => {
+  const rogue = classHero('rogue', 7, 'thief');
+  rogue.health.current = rogue.health.max = 40;
+  const goblin = mobAt(arena(10, 6), 'goblin', 5, 4);
+  CombatSystemModule.hurtPlayer(rogue, goblin, 10, 'slashing');
+  assert.equal(rogue.health.current, 35, 'half of the first blow');
+  CombatSystemModule.hurtPlayer(rogue, goblin, 10, 'slashing');
+  assert.equal(rogue.health.current, 25, 'the second all of it');
+  for (let t = 0; t < Holds.TURN_TICKS; t++) Reactions.updateClassReactions();
+  CombatSystemModule.hurtPlayer(rogue, goblin, 10, 'slashing');
+  assert.equal(rogue.health.current, 20, 'a new round, a new dodge');
+  assert.equal(Reactions.evadedDamage(rogue, true, 20, false), 0);
+  assert.equal(Reactions.evadedDamage(rogue, false, 20, false), 10);
+  const fighter = playerAt(2, 2, 'fighter');
+  assert.equal(Reactions.evadedDamage(fighter, true, 20, false), 10, 'no Evasion: half on a success');
+});
+
+test('Assassinate: advantage and a critical hit on a foe not yet in the fight', () => {
+  const level = arena(10, 6);
+  const assassin = classHero('rogue', 3, 'assassin');
+  const goblin = mobAt(level, 'goblin', 4, 4);
+  goblin.ai.state = 'idle';
+  const d20s = [];
+  useDieRoller((sides) => { if (sides === 20) d20s.push(sides); return sides === 20 ? 15 : 3; });
+  const hit = Strike.strike(goblin, { attackBonus: 5, damage: { count: 1, sides: 6, bonus: 0 }, mode: 'normal' }, assassin);
+  assert.equal(d20s.length, 2, 'advantage');
+  assert.ok(hit.critical, 'a critical hit');
+  goblin.ai.state = 'engage';
+  d20s.length = 0;
+  Strike.strike(goblin, { attackBonus: 5, damage: { count: 1, sides: 6, bonus: 0 }, mode: 'normal' }, assassin);
+  assert.equal(d20s.length, 1, 'in the fight: an ordinary blow');
+});
+
+test('the warlock\'s patrons: Dark One\'s Blessing on a kill, Fiendish Resilience, Thought Shield, Beguiling Defences, Entropic Ward, Misty Escape', () => {
+  const level = arena(12, 6);
+  const fiend = classHero('warlock', 10, 'fiend');
+  const goblin = mobAt(level, 'goblin', 5, 4);
+  goblin.health.current = 1;
+  hitMob(goblin, fiend, 5);
+  assert.ok((fiend.tempHealth ?? 0) > 0, 'temporary hit points for the kill');
+  assert.ok(resists(fiend, 'fire') && !resists(fiend, 'cold'));
+  const old = classHero('warlock', 10, 'great_old_one');
+  assert.ok(resists(old, 'psychic'));
+  const d20s = [];
+  useDieRoller((sides) => { if (sides === 20) d20s.push(sides); return 10; });
+  Strike.strike(old, { attackBonus: 0, damage: { count: 1, sides: 4, bonus: 0 }, mode: 'normal' }, goblin);
+  assert.equal(d20s.length, 2, 'the first attack between rests at disadvantage');
+  d20s.length = 0;
+  Strike.strike(old, { attackBonus: 0, damage: { count: 1, sides: 4, bonus: 0 }, mode: 'normal' }, goblin);
+  assert.equal(d20s.length, 1, 'only the first');
+  const fey = classHero('warlock', 10, 'archfey');
+  assert.equal(Holds.takes(SPELLS.hold_person, 'hypnotized', fey), false, 'nothing charms the archfey\'s warlock');
+  fey.health.current = fey.health.max = 40;
+  CombatSystemModule.hurtPlayer(fey, mobAt(level, 'goblin', 8, 4), 5, 'slashing');
+  assert.ok(fey.invisible, 'Misty Escape: invisible');
+});
+
+test('a thief\'s Fast Hands: a potion drunk holds back no blow; Pact of the Blade makes a warlock proficient with any weapon', async () => {
+  const { characterSheet } = await load('rules/CharacterSheet');
+  const thief = classHero('rogue', 3, 'thief');
+  thief.inventory = [{ type: 'consumable', name: 'Potion of Healing', value: 50, weight: 0.5, kind: 'potion_of_healing', icon: 'x' }];
+  thief.health.current = 1;
+  assert.ok(PlayerActions.drinkPotion(thief, { bag: 0 }));
+  assert.equal(thief.attackCooldown ?? 0, 0, 'no pause after drinking');
+  const warlock = classHero('warlock', 3, 'fiend');
+  warlock.equipped = { primary: weaponItem('greatsword') };
+  assert.ok(characterSheet(warlock).attack.proficient, 'proficient with a greatsword');
 });

@@ -1,3 +1,4 @@
+import { featureOn } from '../rules/ClassFeatures';
 import { Container, Graphics } from 'pixi.js';
 import type { LevelTheme } from '../level/Theme';
 import type { Application } from 'pixi.js';
@@ -541,7 +542,9 @@ export class InGameScene implements Scene {
   /** The party shares its map: the fog lifts around every player (twice as far round one with a diviner's Third Eye). */
   private revealAroundPlayers(): void {
     for (const p of q.players) {
-      const tiles = p.arcana?.darkvision ? FOG_REVEAL_TILES * DARKVISION_FACTOR : FOG_REVEAL_TILES;
+      // The Third Eye's darkvision, or a warlock's Devil's Sight, lift the fog twice as far.
+      const sees = !!p.arcana?.darkvision || featureOn(p, 'devils_sight');
+      const tiles = sees ? FOG_REVEAL_TILES * DARKVISION_FACTOR : FOG_REVEAL_TILES;
       this.level.reveal(Math.floor(p.position.x / TILE_WIDTH), Math.floor(p.position.y / TILE_HEIGHT), tiles);
     }
   }

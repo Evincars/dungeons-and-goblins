@@ -1,3 +1,4 @@
+import { featureOn } from '../rules/ClassFeatures';
 import { world, q, isActivePlayer, isMob, isPlayer, Team } from '../world';
 import type { Entity, InventoryItem, Player } from '../world';
 import type { Level } from '../level/Level';
@@ -104,7 +105,8 @@ export function throwFlask(thrower: Entity, def: ThrowableDef, x: number, y: num
 function launch(thrower: Entity, item: ThrownKind, x: number, y: number, icon?: string): Entity {
   const from = thrower.position ?? { x, y };
   const total = Math.max(MIN_FLIGHT, Math.round(Math.hypot(x - from.x, y - from.y) / FLASK_SPEED));
-  thrower.attackCooldown = ATTACK_PERIOD;
+  // A thief's Fast Hands: a throw holds back no blow.
+  if (!(isPlayer(thrower) && featureOn(thrower, 'fast_hands'))) thrower.attackCooldown = ATTACK_PERIOD;
   thrower.attackTime = ATTACK_PERIOD / 2;
   sound.playSound('sword_swing', from.x, from.y);
   const team = isPlayer(thrower) ? Team.Player : Team.Mob;

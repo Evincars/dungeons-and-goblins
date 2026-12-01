@@ -1,3 +1,4 @@
+import { restReactions } from '../systems/ClassReactions';
 import { q, localPlayer, REST_KINDS, isRestKind } from '../world';
 import { restoreActions } from '../systems/WeaponActions';
 import type { HitDiceChoices, Player, PlayerSlot, RestKind, RestNotice } from '../world';
@@ -146,6 +147,7 @@ function restHero(player: Player, kind: RestKind, dice: number): void {
   player.spellbook?.recovery.fill(0);
   player.indomitableCooldown = 0;
   player.duelistCooldown = 0;
+  restReactions(player);
   restSchool(player, kind === 'long');
   if (kind === 'long') endUntilRest(player);
   restoreDice(player);

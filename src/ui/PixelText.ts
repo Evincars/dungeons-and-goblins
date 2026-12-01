@@ -53,11 +53,13 @@ function glyphInk(): Ink[] {
 }
 
 /** Punctuation outside the font sheet, drawn as its closest plain equivalent. */
-const SUBSTITUTES: Record<string, string> = { '\u2014': '-', '\u2013': '-', '\u2019': "'", '\u2018': "'", '\u2026': '.' };
+const SUBSTITUTES: Record<string, string> = { '\u2014': '-', '\u2013': '-', '\u2019': "'", '\u2018': "'", '\u2026': '.', '\u2192': '\u001a' };
+/** The font's right arrow (code 26, as in the old code page), drawn for '→'. */
+const ARROW_CODE = 26;
 
 function codeOf(ch: string): number {
   const code = (SUBSTITUTES[ch] ?? ch).charCodeAt(0);
-  return code >= 32 && code < 256 ? code : 63;
+  return (code >= 32 || code === ARROW_CODE) && code < 256 ? code : 63;
 }
 
 /** How wide a line of text is drawn at this scale, without drawing it (for wrapping text to a width). */

@@ -1,9 +1,10 @@
-import { Container, Graphics } from 'pixi.js';
+import { ORNATE_CREST_RISE, ornatePanelTexture } from '../ui/OrnateFrame';
+import { Container, Sprite } from 'pixi.js';
 import { STAT_NAMES } from '../world';
 import type { Scene, SceneManager, SceneName } from '../game/SceneManager';
 import { settings, saveSettings } from '../game/Settings';
 import { text } from '../core/texts';
-import { CLASSES, HERO_CLASSES } from '../rules/Classes';
+import { CLASSES, PLAYABLE_HEROES } from '../rules/Classes';
 import type { HeroClass, HeroClassId } from '../rules/Classes';
 import { abilityModifier } from '../rules/Abilities';
 import { formatModifier } from '../rules/Dice';
@@ -26,7 +27,8 @@ import { sound } from '../audio/SoundPlayer';
 /** Top down: the title, the hero's name, the card of the hero picked (arrows either side), the row of portraits, the buttons. */
 const TITLE_Y = 12;
 const NAME = { y: 34, w: 160, h: 18, labelGap: 8 };
-const CARD = { x: 40, y: 58, w: 432, h: 226, pad: 8 };
+/** The card: where it stands, its size, and how far its contents keep in from its edge (clear of the ornate frame's band). */
+const CARD = { x: 40, y: 58, w: 432, h: 226, pad: 15 };
 /** The hero stands in the card's left part, this wide, drawn this tall (head to feet) with its feet this far down. */
 const PORTRAIT_W = 140;
 const PREVIEW_H = 110;
@@ -84,7 +86,7 @@ export class CharacterSelectScene implements Scene {
   readonly container = new Container();
   private readonly card = new Container();
   private readonly thumbs: HeroPicker;
-  private picked: HeroClassId = settings.heroClass;
+  private picked: HeroClassId = PLAYABLE_HEROES.includes(settings.heroClass) ? settings.heroClass : PLAYABLE_HEROES[0];
   private preview: Preview | null = null;
   private tick = 0;
   private readonly nameField: NameField;
@@ -118,13 +120,16 @@ export class CharacterSelectScene implements Scene {
     return field;
   }
 
-  /** The card of the hero picked: a dark panel framed in gold, the hero on the left, the rules on the right. */
+  /**
+   * The card of the hero picked: the inventory's ornate frame of carved wood and gilt (ui/OrnateFrame.ts), set with
+   * emeralds, the hero on the left, the rules on the right.
+   */
   private showCard(): void {
     for (const child of this.card.removeChildren()) child.destroy({ children: true });
     const cls = CLASSES[this.picked];
-    const frame = new Graphics()
-      .rect(0, 0, CARD.w, CARD.h).fill({ color: THEME.panel, alpha: CARD_ALPHA })
-      .stroke({ color: THEME.title, width: 2, alignment: 1 });
+    const frame = new Sprite(ornatePanelTexture(CARD.w, CARD.h, true, 'emerald'));
+    frame.y = -ORNATE_CREST_RISE;
+    frame.alpha = CARD_ALPHA;
     this.preview = makePreview(characterDef(cls.character), PORTRAIT_W / 2, PREVIEW_FEET, PREVIEW_H);
     animatePreview(this.preview, this.tick);
     const name = new PixelLabel(heroName(cls.id), { color: THEME.title, scale: 2, shadow: true });
@@ -170,8 +175,8 @@ export class CharacterSelectScene implements Scene {
 
   /** The previous or next hero (wrapping round). */
   private step(by: number): void {
-    const i = HERO_CLASSES.indexOf(this.picked);
-    this.pick(HERO_CLASSES[(i + by + HERO_CLASSES.length) % HERO_CLASSES.length]);
+    const i = Math.max(0, PLAYABLE_HEROES.indexOf(this.picked));
+    this.pick(PLAYABLE_HEROES[(i + by + PLAYABLE_HEROES.length) % PLAYABLE_HEROES.length]);
   }
 
   private pick(id: HeroClassId): void {

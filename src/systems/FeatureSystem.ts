@@ -1,3 +1,6 @@
+import { feyPresence, ownLuck } from './ClassReactions';
+import { sound } from '../audio/SoundPlayer';
+import { playVfx } from '../render/VfxPlayer';
 import { q, isActivePlayer, world } from '../world';
 import type { Entity, Player, StatName } from '../world';
 import type { Level } from '../level/Level';
@@ -100,6 +103,9 @@ function arcaneRecovery(hero: Player): void {
     const binding = quickBinding(hero, i);
     if (binding && isCatalogSpell(binding.spell) && binding.level <= ARCANE_RECOVERY_TOP_LEVEL) recovery[i] = 0;
   }
+  // Runes of violet light spiral up round the wizard as the spells come back (every screen plays it, render/VfxPlayer.ts).
+  playVfx('arcane-recovery', hero.position.x, hero.position.y, 0);
+  sound.playSound('cast_heal', hero.position.x, hero.position.y);
 }
 
 /** Cunning Action: a Dash as a bonus action, so the sprint stamina is full again. */
@@ -188,6 +194,9 @@ export function usedFeature(hero: Player, id: string, slot: number, level: Level
   } else if (id === 'eldritch_master') {
     used();
     readyTheBar(hero, slot);
+  } else if (id === 'fey_presence') {
+    used();
+    feyPresence(hero);
   } else if (id === 'cunning_action') {
     used();
     cunningAction(hero);
@@ -240,7 +249,9 @@ export function heroSaveRoll(hero: Player, stat: StatName, dc: number, die: DieR
   // Slowed (Slow): its Dexterity saves at -2.
   const bonus = sheet.saves[stat].bonus + shieldSave(hero, sheet.feats.shieldSaves, stat) - slowedSavePenalty(hero, stat);
   const mode = withRestraint(mageSlayerMode(hero, sheet.feats.mageSlayer, spellBy), saveMode(hero, stat));
-  const first = rollD20(mode, die) + bonus;
+  const rolled = rollD20(mode, die) + bonus;
+  // The fiend's warlock's luck may lift a failed save, once between rests (Dark One's Own Luck).
+  const first = ownLuck(hero, rolled, dc);
   if (first >= dc) return { total: first, success: true };
   if ((hero.indomitableCooldown ?? 0) > 0 || !featureOn(hero, 'indomitable')) return { total: first, success: false };
   hero.indomitableCooldown = INDOMITABLE_COOLDOWN_TICKS;

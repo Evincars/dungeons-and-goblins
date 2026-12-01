@@ -18,6 +18,7 @@ import { nearby, Sense } from '../ai/perception/spatial';
 import { REACH } from '../systems/TargetSystem';
 import { fitsSlot, statTotals } from '../entities/Items';
 import { isEquipSlot, QUICK_SLOTS } from '../world';
+import { MAX_STACK } from '../network/protocol';
 import { BASE_SPRINT } from '../entities/PlayerFactory';
 import { queueRestRequest } from './Rest';
 import { setDownItem } from '../entities/LootFactory';
@@ -30,7 +31,7 @@ import { EMPTY_SQUARE, UNBOUND, canBind, featSpellBindable, roomToBind, spellLis
 import type { QuickBinding } from '../rules/Spellbook';
 import type { DamageType } from '../rules/DamageTypes';
 import { validChoice } from '../rules/DamageChoice';
-import { bindingFeatureId, canToggle, hasClassFeature } from '../rules/ClassFeatures';
+import { bindingFeatureId, canToggle, hasClassFeature, featureOn } from '../rules/ClassFeatures';
 import { FEATS, bindingFeatId } from '../rules/Feats';
 import type { FeatId } from '../rules/Feats';
 import { passiveFeats } from '../rules/Build';
@@ -83,24 +84,70 @@ export function freeSquare(inventory: readonly BagSquare[]): number {
   return -1;
 }
 
+/** How many of it lie on its square (a stack), one when it is no stack. */
+export function stackCount(item: InventoryItem): number {
+  return item.count ?? 1;
+}
+
+/** What an item weighs, the whole stack of it. */
+const weightOf = (item: InventoryItem): number => (item.weight ?? 0) * stackCount(item);
+
 /** Everything a player carries — bag and worn gear — in kilograms. */
 export function carriedWeight(player: Pick<Player, 'inventory' | 'equipped'>): number {
-  const items = [...bagItems(player.inventory ?? []), ...Object.values(player.equipped ?? {})];
-  return items.reduce((sum, item) => sum + (item?.weight ?? 0), 0);
+  let kg = 0;
+  for (const item of player.inventory ?? []) if (item) kg += weightOf(item);
+  for (const item of Object.values(player.equipped ?? {})) if (item) kg += weightOf(item);
+  return kg;
 }
 
-/** Why an item can't go in the bag (no free square, or the hero would be overloaded); null when it can. */
+/**
+ * Whether two items stack on one square: potions, flasks and scrolls of one kind (a weapon, armour or a coated thing never;
+ * each of those is its own).
+ */
+export function stacks(a: InventoryItem, b: InventoryItem): boolean {
+  if (a.type !== b.type || (a.type !== 'consumable' && a.type !== 'scroll')) return false;
+  return !!a.kind && a.kind === b.kind && a.name === b.name && !a.coating && !b.coating;
+}
+
+/** The square of the bag whose stack an item would join (one of its kind with room left), or -1. */
+function stackFor(inventory: readonly BagSquare[], item: InventoryItem): number {
+  for (let i = 0; i < inventory.length; i++) {
+    const there = inventory[i];
+    if (there && stacks(there, item) && stackCount(there) + stackCount(item) <= MAX_STACK) return i;
+  }
+  return -1;
+}
+
+/** Why an item can't go in the bag (no free square nor a stack of its kind, or the hero would be overloaded); null when it can. */
 export function bagRefusal(player: Player, item: InventoryItem): TextId | null {
-  if (freeSquare(player.inventory ?? []) < 0) return 'roll.bag_full';
-  return carriedWeight(player) + (item.weight ?? 0) > carryCapacity(player) * OVERLOAD_SHARE ? 'roll.overloaded' : null;
+  const inventory = player.inventory ?? [];
+  if (stackFor(inventory, item) < 0 && freeSquare(inventory) < 0) return 'roll.bag_full';
+  return carriedWeight(player) + weightOf(item) > carryCapacity(player) * OVERLOAD_SHARE ? 'roll.overloaded' : null;
 }
 
-/** Puts an item in the first empty square, if there is one and it isn't too heavy to carry; returns whether it went in. */
+/**
+ * Puts an item in the bag — onto the stack of its kind (a potion, a flask, a scroll), else into the first empty square — if
+ * there is room and it isn't too heavy to carry; returns whether it went in.
+ */
 export function addToBag(player: Player, item: InventoryItem): boolean {
   const inventory = player.inventory ?? (player.inventory = []);
   if (bagRefusal(player, item)) return false;
-  inventory[freeSquare(inventory)] = item;
+  const stack = stackFor(inventory, item);
+  const there = stack >= 0 ? inventory[stack] : null;
+  if (there) inventory[stack] = { ...there, count: stackCount(there) + stackCount(item) };
+  else inventory[freeSquare(inventory)] = item;
   return true;
+}
+
+/** Items laid in a bag as they come, those of a kind stacked on one square (a new hero's kit). */
+export function stackedBag(items: readonly InventoryItem[]): BagSquare[] {
+  const bag: InventoryItem[] = [];
+  for (const item of items) {
+    const at = bag.findIndex((there) => stacks(there, item) && stackCount(there) + stackCount(item) <= MAX_STACK);
+    if (at >= 0) bag[at] = { ...bag[at], count: stackCount(bag[at]) + stackCount(item) };
+    else bag.push(item);
+  }
+  return bag;
 }
 
 /**
@@ -119,6 +166,23 @@ export function receiveItem(player: Player, item: InventoryItem): boolean {
   logLine(player, text('roll.received', { item: item.name }), 'gold');
   sound.playSound('pickup', x, y);
   return true;
+}
+
+/**
+ * One of the item on a square of the bag taken out of the hero's hands (one potion off a stack, the rest left there; the
+ * whole item when it is no stack), if there is one there.
+ */
+function takeOne(player: Player, from: ItemPlace): InventoryItem | null {
+  if (!('bag' in from)) return takeOut(player, from);
+  const inventory = player.inventory ?? [];
+  const there = inventory[from.bag];
+  if (!there || stackCount(there) <= 1) return takeOut(player, from);
+  const next = [...inventory];
+  next[from.bag] = { ...there, count: stackCount(there) - 1 };
+  applyLoadout(player, { inventory: next, equipped: player.equipped ?? {} });
+  const one = { ...there };
+  delete one.count;
+  return one;
 }
 
 /** The item on a square of the bag (or worn) taken out of the hero's hands, if there is one there. */
@@ -164,7 +228,7 @@ export function firstOfKind(player: Pick<Player, 'inventory'>, type: ItemType, k
 export function countOfKind(inventory: readonly BagSquare[] | undefined, type: ItemType, kind: string): number {
   if (!inventory) return 0;
   let count = 0;
-  for (const item of inventory) if (item?.type === type && item.kind === kind) count++;
+  for (const item of inventory) if (item?.type === type && item.kind === kind) count += stackCount(item);
   return count;
 }
 
@@ -187,7 +251,7 @@ function forgetUsedUp(player: Player, item: InventoryItem): void {
 
 /** A thing used up (a scroll read, systems/SpellSystem.ts): out of the bag, and off the quick bar if it was the last of its kind. */
 export function spendItem(player: Player, from: ItemPlace): InventoryItem | null {
-  const item = takeOut(player, from);
+  const item = takeOne(player, from);
   if (item) forgetUsedUp(player, item);
   return item;
 }
@@ -199,7 +263,7 @@ export function spendItem(player: Player, from: ItemPlace): InventoryItem | null
  */
 export function throwFromBag(player: Player, from: ItemPlace, x: number, y: number): boolean {
   if (!handsFree(player)) return false;
-  const item = takeOut(player, from);
+  const item = takeOne(player, from);
   if (!item) return false;
   throwItem(player, item, x, y);
   forgetUsedUp(player, item);
@@ -213,13 +277,14 @@ export function throwFromBag(player: Player, from: ItemPlace, x: number, y: numb
 export function drinkPotion(player: Player, from: ItemPlace): boolean {
   const kind = itemOn(player, from)?.kind;
   if (!isThrowableId(kind) || !drinkable(kind) || !handsFree(player)) return false;
-  const item = takeOut(player, from);
+  const item = takeOne(player, from);
   if (!item) return false;
   const def = THROWABLES[kind];
   logLine(player, text('roll.drinks', { item: def.name }), 'potion');
   sound.playSound('cast_healing_word', player.position.x, player.position.y);
   applyPotion(player, def);
-  player.attackCooldown = Math.max(player.attackCooldown ?? 0, DRINK_PAUSE);
+  // A thief's Fast Hands: drinking takes no time.
+  if (!featureOn(player, 'fast_hands')) player.attackCooldown = Math.max(player.attackCooldown ?? 0, DRINK_PAUSE);
   forgetUsedUp(player, item);
   return true;
 }
@@ -244,7 +309,7 @@ export function coatWeapon(player: Player, from: ItemPlace, weaponAt: ItemPlace)
   const weapon = itemOn(player, weaponAt);
   if (!poison || !weapon || weapon.type !== 'weapon' || !isThrowableId(poison.kind) || !coats(poison.kind) || !isActivePlayer(player)) return false;
   const kind = poison.kind;
-  if (!takeOut(player, from)) return false;
+  if (!takeOne(player, from)) return false;
   coat(weapon, kind);
   logLine(player, text('roll.coated', { item: weapon.name, poison: THROWABLES[kind].name }), 'potion');
   sound.playSound('pickup', player.position.x, player.position.y);
@@ -442,11 +507,15 @@ export function sell(player: Player, keeper: Entity, index: number): boolean {
     sound.playSound('fail', player.position.x, player.position.y);
     return false;
   }
-  inventory[index] = null;
+  // One of a stack is sold at a time.
+  const rest = stackCount(item) - 1;
+  inventory[index] = rest > 0 ? { ...item, count: rest } : null;
   player.playerStats.gold += price;
   if (shop.gold !== undefined) shop.gold -= price;
   const resale = shop.resale ?? (shop.resale = []);
-  resale.push(item);
+  const one = { ...item };
+  delete one.count;
+  resale.push(one);
   if (resale.length > MAX_RESALE) resale.shift();
   sound.playSound('buy', player.position.x, player.position.y);
   return true;

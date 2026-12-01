@@ -1,3 +1,4 @@
+import { repel } from './ClassReactions';
 import { corpseAt, raiseCorpse } from './SummonSystem';
 import { world, q, isActivePlayer, isPlayer, isTarget, QUICK_SLOTS, Team } from '../world';
 import { bindingActionId } from '../rules/WeaponActions';
@@ -61,7 +62,7 @@ import { castSleep, lull, lulls } from './SleepSpell';
 import { allyAt, allyInReach, castOnAlly } from './AllySpells';
 import { castFogCloud } from './FogCloud';
 import { elementalHit } from './WeaponHits';
-import { castHex, foeAt, foeInReach, foeSaveModifier, heroHeld, holdOnHit, slowedPeriod } from './SpellHolds';
+import { castHex, foeAt, foeInReach, foeSaveModifier, heroHeld, holdOnHit, isAreaHex, slowedPeriod } from './SpellHolds';
 import { revealOnAct } from './Invisibility';
 import { castGust } from './GustOfWind';
 import { castMistyStep, stepTarget } from './MistyStep';
@@ -237,7 +238,7 @@ function castTarget(caster: Player, def: SpellDef, level: Level): { x: number; y
     refuse(caster, text('roll.no_companion'));
     return null;
   }
-  if (def.kind === 'hex' && !foeInReach(caster, foeAt(target.x, target.y), def)) {
+  if (def.kind === 'hex' && !isAreaHex(def) && !foeInReach(caster, foeAt(target.x, target.y), def)) {
     refuse(caster, text('roll.no_target'));
     return null;
   }
@@ -690,6 +691,8 @@ function strikeWith(bolt: Bolt, victim: Entity): boolean {
   const rolled = strike(victim, attack, shooter, p.spell);
   const outcome = p.spell ? foreseeHit(shooter, victim, attack, rolled) : rolled;
   if (outcome.hit) hitMob(victim, bolt, outcome.damage, false, shotType(p));
+  // Repelling Blast: Eldritch Blast pushes the foe away from the warlock.
+  if (outcome.hit && p.spell === 'eldritch_blast' && shooter?.position) repel(shooter, victim, shooter.position);
   // An arrow from a bow that deals damage of another kind (fire) deals that too.
   if (outcome.hit && p.arrow) elementalHit(victim, bolt, p.attack, outcome.critical);
   if (outcome.hit) harvestWith(shooter, victim, p, alive);

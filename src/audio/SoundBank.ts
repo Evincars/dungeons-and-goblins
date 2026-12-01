@@ -358,6 +358,10 @@ export const SPELL_SOUNDS = {
   bestow_curse: 'cast_chill_touch',
   counterspell: 'cast_guiding_bolt',
   animate_dead: 'cast_chill_touch',
+  fear: 'cast_chill_touch',
+  hypnotic_pattern: 'cast_healing_word',
+  sleet_storm: 'cast_ray_of_frost',
+  stinking_cloud: 'cast_chill_touch',
 } as const satisfies Record<SpellId, SfxName>;
 
 export const SPELL_IMPACTS = {

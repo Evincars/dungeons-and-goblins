@@ -1,4 +1,5 @@
-import { Container, Graphics } from 'pixi.js';
+import { ORNATE_CREST_RISE, ornatePanelTexture } from './OrnateFrame';
+import { Container, Graphics, Sprite } from 'pixi.js';
 import { GAME_WIDTH, GAME_HEIGHT, LAYOUT_LEFT, LAYOUT_WIDTH } from '../render/Camera';
 import { PixelButton } from './PixelButton';
 import { THEME } from './Theme';
@@ -13,7 +14,7 @@ const LINE_HEIGHT = 18;
 const BUTTON_W = 150;
 const BUTTON_H = 26;
 const BUTTON_GAP = 12;
-const BUTTONS_BOTTOM = 18;
+const BUTTONS_BOTTOM = 24;
 /** The wide panel for a table: this wide at most, kept this far from the screen's sides. */
 const WIDE_W = 470;
 const WIDE_MARGIN = 16;
@@ -33,7 +34,6 @@ const VICTORY_GLOW = 0xffb030;
 const GLOW_RINGS = 4;
 const GLOW_STEP = 3;
 const GLOW_ALPHA = 0.18;
-const INNER_RULE = 4;
 
 export type ResultContent = {
   title: string;
@@ -59,21 +59,25 @@ function panelFor(content: ResultContent): Box {
   return { x: Math.round((GAME_WIDTH - w) / 2), y: Math.round((GAME_HEIGHT - h) / 2), w, h };
 }
 
-function plainPanel(box: Box): Graphics {
-  return new Graphics().rect(box.x, box.y, box.w, box.h).fill(THEME.panel).stroke({ color: THEME.panelBorder, width: 2 });
-}
-
-/** A victory's panel: see-through dark, a gold double border and a soft gold glow round it. */
-function victoryPanel(box: Box): Graphics {
-  const g = new Graphics();
-  for (let i = GLOW_RINGS; i > 0; i--) {
-    g.rect(box.x - i * GLOW_STEP, box.y - i * GLOW_STEP, box.w + 2 * i * GLOW_STEP, box.h + 2 * i * GLOW_STEP)
-      .fill({ color: VICTORY_GLOW, alpha: GLOW_ALPHA / i });
+/**
+ * The panel: the inventory's ornate frame of carved wood and gilt (ui/OrnateFrame.ts) — set with rubies for a lost run, with
+ * amber and wrapped in a soft gold glow for a victory.
+ */
+function framedPanel(box: Box, victory: boolean): Container {
+  const panel = new Container();
+  if (victory) {
+    const glow = new Graphics();
+    for (let i = GLOW_RINGS; i > 0; i--) {
+      glow.rect(box.x - i * GLOW_STEP, box.y - i * GLOW_STEP, box.w + 2 * i * GLOW_STEP, box.h + 2 * i * GLOW_STEP)
+        .fill({ color: VICTORY_GLOW, alpha: GLOW_ALPHA / i });
+    }
+    panel.addChild(glow);
   }
-  g.rect(box.x, box.y, box.w, box.h).fill({ color: THEME.panel, alpha: VICTORY_FILL_ALPHA })
-    .stroke({ color: THEME.title, width: 2 })
-    .rect(box.x + INNER_RULE, box.y + INNER_RULE, box.w - 2 * INNER_RULE, box.h - 2 * INNER_RULE).stroke({ color: THEME.title, width: 1, alpha: RULE_ALPHA });
-  return g;
+  const frame = new Sprite(ornatePanelTexture(box.w, box.h, true, victory ? 'amber' : 'ruby'));
+  frame.position.set(box.x, box.y - ORNATE_CREST_RISE);
+  frame.alpha = victory ? VICTORY_FILL_ALPHA : 1;
+  panel.addChild(frame);
+  return panel;
 }
 
 /** A modal over the game that reports how things stand and offers a choice: game over, level complete. */
@@ -94,7 +98,7 @@ export class ResultPanel {
     const box = panelFor(content);
     const dim = new Graphics().rect(0, 0, GAME_WIDTH, GAME_HEIGHT).fill({ color: 0x000000, alpha: content.victory ? VICTORY_DIM_ALPHA : DIM_ALPHA });
     dim.eventMode = 'static';
-    this.container.addChild(dim, content.victory ? victoryPanel(box) : plainPanel(box));
+    this.container.addChild(dim, framedPanel(box, !!content.victory));
     if (content.victory) this.container.addChild(makeText(content.title, VICTORY_GLOW, 16, 'center')).position.set(GAME_WIDTH / 2 + 1, box.y + TITLE_Y + 1);
     const title = makeText(content.title, content.titleColor, 16, 'center');
     title.x = GAME_WIDTH / 2;

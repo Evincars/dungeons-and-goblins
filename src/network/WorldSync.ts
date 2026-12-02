@@ -87,7 +87,8 @@ export function captureWorld(paused: boolean, seed: number, pausedBy = ''): NetS
 // ── Validation ────────────────────────────────────────────────────────────────
 
 /** `object?`: an object, or null; `number?`: a number, or null. */
-type FieldType = 'number' | 'string' | 'boolean' | 'object' | 'object?' | 'number?';
+/** `number?`: a number or null; `number|`: a number or left out (a field older saves do not have). */
+type FieldType = 'number' | 'string' | 'boolean' | 'object' | 'object?' | 'number?' | 'number|';
 type Schema = Readonly<Record<string, FieldType>>;
 const POINT: Schema = { x: 'number', y: 'number' };
 
@@ -149,7 +150,7 @@ const SCHEMAS: Readonly<Record<string, Schema>> = {
     senseIn: 'number', stateTicks: 'number', calmTicks: 'number', lastSeenX: 'number', lastSeenY: 'number',
     lastSeenTick: 'number', trailTick: 'number' },
   falling: { age: 'number', duration: 'number' },
-  corpse: { def: 'string', flipX: 'boolean', scale: 'number', seed: 'number' },
+  corpse: { def: 'string', flipX: 'boolean', scale: 'number', seed: 'number', cr: 'number|' },
   ephemeral: { age: 'number', life: 'number', drop: 'number' },
   room: { id: 'number', type: 'string', bounds: 'object' },
   exitButton: { activated: 'boolean', choices: 'object' },
@@ -162,6 +163,8 @@ const SCHEMAS: Readonly<Record<string, Schema>> = {
   classReactions: { dodge: 'number', luck: 'boolean', ward: 'boolean', escape: 'boolean', cutting: 'number', flourish: 'number', flare: 'number',
     wrath: 'number', wrathful: 'number', guided: 'boolean' },
   inspiration: { sides: 'number', damage: 'boolean' },
+  pactSlots: { charges: 'number', ticks: 'number', hitGap: 'number', hits: 'number' },
+  arcaneGate: { bx: 'number', by: 'number', owner: 'number', radius: 'number' },
   spellFlash: { spell: 'string', ticks: 'number' },
   spikeTrap: { sprung: 'boolean', ticks: 'number' },
   lootRoll: { id: 'number', item: 'object', ticks: 'number', choices: 'object' },
@@ -195,6 +198,7 @@ function hasType(v: unknown, type: FieldType): boolean {
   if (type === 'object') return typeof v === 'object' && v !== null;
   if (type === 'object?') return typeof v === 'object';
   if (type === 'number?') return v === null || isFiniteNumber(v);
+  if (type === 'number|') return v === undefined || isFiniteNumber(v);
   return typeof v === type;
 }
 
@@ -278,7 +282,12 @@ function validHolds(holds: NonNullable<EntityState['spellHolds']>): boolean {
   return Object.entries(holds).every(([kind, hold]) => isHoldKind(kind) && isRecord(hold) && isSpellId(hold.spell)
     && isFiniteNumber(hold.ticks) && isFiniteNumber(hold.by) && isFiniteNumber(hold.dc) && isFiniteNumber(hold.pulse)
     && (hold.curse === undefined || isCurse(hold.curse)) && (hold.lost === undefined || isFiniteNumber(hold.lost))
-    && (hold.free === undefined || typeof hold.free === 'boolean'));
+    && (hold.free === undefined || typeof hold.free === 'boolean') && optionalNumber(hold.fails) && optionalNumber(hold.x) && optionalNumber(hold.y));
+}
+
+/** An optional number: absent, or a finite one. */
+function optionalNumber(value: unknown): boolean {
+  return value === undefined || isFiniteNumber(value);
 }
 
 /** Rules beyond field types: known names and kinds, clean player names, well-formed lists. */

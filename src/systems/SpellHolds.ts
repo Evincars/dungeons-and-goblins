@@ -23,7 +23,7 @@ import { logAbilitySave, logLine } from './RollLogSystem';
 import { recordSpell } from './CombatLogSystem';
 import { heroSaveRoll } from './FeatureSystem';
 import { foreseenSave } from './SchoolSystem';
-import { charm } from './ManeuverSystem';
+import { charm, statusOf } from './ManeuverSystem';
 import { concentrate, endConcentration, inTentacles } from './LastingSpells';
 import { inWeb } from './Surfaces';
 import { markedSaveMode } from './WeaponMarks';
@@ -46,6 +46,12 @@ import type { CurseKind } from '../rules/SpellVariants';
  * A held body saves again at the end of each of its turns (every 6 seconds) and is free on a success; a spell held by
  * concentration lets go when its caster's concentration ends. Each condition shows as a ring under the body
  * (systems/ConditionRingSystem.ts), its name and what it does under the pointer (ui/ConditionTip.ts).
+ * The 4th to 6th levels':
+ * - Banishment: `banished` — gone to another plane (taken off the map, out of every fight) until the spell ends, then back where
+ *   it stood;
+ * - Eyebite: asleep (unconscious until hurt), `feared` (panicked) or `sickened` (its attacks at disadvantage), as bound;
+ * - Flesh to Stone: `petrifying` — restrained as it hardens, a Constitution save each round frees it, the third failure turns it
+ *   to stone: `petrified` (incapacitated, frozen, struck at advantage, half damage) while the caster concentrates.
  */
 
 /** A round of the tabletop game: a held body saves again at the end of each of its turns. */
@@ -60,6 +66,9 @@ const BODY_MIDDLE = 14;
 const CLUSTER_FEET = 30;
 /** Should a spell's duration be missing from the file, its hold lasts a minute. */
 const FALLBACK_TICKS = 60 * 60;
+
+/** What a hex lays on the foe it takes: a hold, a charm, or (Eyebite) sleep. */
+export type HexKind = HoldKind | 'charmed' | 'asleep';
 
 const holders = world.with('spellHolds');
 const scratch: Entity[] = [];
@@ -83,6 +92,7 @@ export function heldIn(body: Entity | undefined, kind: HoldKind): boolean {
  * it neither moves nor acts.
  */
 export function incapacitated(body: Entity | undefined): boolean {
+  if (heldIn(body, 'banished') || heldIn(body, 'petrified')) return true;
   return heldIn(body, 'paralyzed') || heldIn(body, 'laughing') || heldIn(body, 'hypnotized') || heldIn(body, 'nauseated') || losingTurn(body);
 }
 
@@ -93,7 +103,7 @@ export function fleeing(body: Entity | undefined): Entity | undefined {
 }
 
 /** The holds no save ends (they last their time, or until hurt): Bestow Curse, Hypnotic Pattern, Stinking Cloud's lost round. */
-const NO_SAVE: ReadonlySet<HoldKind> = new Set(['cursed', 'hypnotized', 'nauseated', 'hexed']);
+const NO_SAVE: ReadonlySet<HoldKind> = new Set(['cursed', 'hypnotized', 'nauseated', 'hexed', 'banished', 'petrified']);
 
 /** Bestow Curse's curse on turns has taken this round from the body. */
 function losingTurn(body: Entity | undefined): boolean {
@@ -149,17 +159,65 @@ export function foeSaveModifier(foe: Entity, stat: StatName): number {
 
 /** Held where it stands: incapacitated, or restrained by webs. */
 export function rooted(body: Entity | undefined): boolean {
-  return incapacitated(body) || heldIn(body, 'restrained');
+  return incapacitated(body) || heldIn(body, 'restrained') || heldIn(body, 'petrifying');
 }
 
-/** Paralysed: frozen still, even its animation. */
+/** Paralysed or turned to stone: frozen still, even its animation. */
 export function frozenStill(body: Entity | undefined): boolean {
-  return heldIn(body, 'paralyzed');
+  return heldIn(body, 'paralyzed') || heldIn(body, 'petrified');
 }
 
-/** A paralysed body fails every Strength and Dexterity saving throw. */
+/** A paralysed or petrified body fails every Strength and Dexterity saving throw. */
 export function failsSave(body: Entity | undefined, stat: StatName): boolean {
-  return (stat === 'strength' || stat === 'dexterity') && heldIn(body, 'paralyzed');
+  return (stat === 'strength' || stat === 'dexterity') && (heldIn(body, 'paralyzed') || heldIn(body, 'petrified'));
+}
+
+/** Turned to stone, a body takes half the damage of every blow and spell (resistance to all damage). */
+export function petrifiedDamage(body: Entity, damage: number): number {
+  return heldIn(body, 'petrified') ? Math.floor(damage / 2) : damage;
+}
+
+/** Struck at advantage: paralysed, restrained (webs, hardening flesh), blinded, or a statue. */
+export function heldOpen(body: Entity | undefined): boolean {
+  if (heldIn(body, 'paralyzed') || heldIn(body, 'restrained') || heldIn(body, 'blinded')) return true;
+  return heldIn(body, 'petrifying') || heldIn(body, 'petrified');
+}
+
+/** Striking at disadvantage: restrained, hardening, blinded or sickened (Eyebite). */
+export function heldBack(body: Entity | undefined): boolean {
+  if (heldIn(body, 'restrained') || heldIn(body, 'blinded')) return true;
+  return heldIn(body, 'petrifying') || heldIn(body, 'sickened');
+}
+
+// ── Banishment ────────────────────────────────────────────────────────────────
+
+/** Where a banished body waits, far off the map: nothing reaches it, sees it or is seen by it there. */
+const ELSEWHERE = -8192;
+
+/** The body goes to another plane: where it stood is kept in the hold, and it waits off the map. */
+function banish(body: Entity, hold: SpellHold): void {
+  if (!body.position) return;
+  hold.x = body.position.x;
+  hold.y = body.position.y;
+  showBanishment(body.position.x, body.position.y);
+  body.position.x = ELSEWHERE;
+  body.position.y = ELSEWHERE;
+  if (body.velocity) body.velocity.x = body.velocity.y = 0;
+}
+
+/** Banishment ends: the body comes back where it stood. */
+function returnFromBanishment(body: Entity, hold: SpellHold): void {
+  if (!body.position || hold.x === undefined || hold.y === undefined) return;
+  body.position.x = hold.x;
+  body.position.y = hold.y;
+  if (body.bump) body.bump.x = body.bump.y = 0;
+  showBanishment(hold.x, hold.y);
+}
+
+/** The rift a body is banished through, and comes back out of. */
+function showBanishment(x: number, y: number): void {
+  const look = SPELL_VFX.banishment?.impact;
+  if (look) playVfx(look, x, y, AIM_HEIGHT);
 }
 
 /** A restrained body makes its Dexterity saves at disadvantage, and so do the conditions weapon actions leave (systems/WeaponMarks.ts). */
@@ -172,14 +230,18 @@ export function saveMode(body: Entity | undefined, stat: StatName): D20Mode {
 export function holdBody(body: Entity, kind: HoldKind, spell: SpellId, by: number, dc: number, ticks: number, curse?: CurseKind): void {
   const holds = body.spellHolds ?? {};
   if (!body.spellHolds) world.addComponent(body, 'spellHolds', holds);
-  holds[kind] = { spell, ticks: ticks > 0 ? ticks : FALLBACK_TICKS, by, dc, pulse: TURN_TICKS, ...(curse ? { curse } : {}) };
+  const hold: SpellHold = { spell, ticks: ticks > 0 ? ticks : FALLBACK_TICKS, by, dc, pulse: TURN_TICKS, ...(curse ? { curse } : {}) };
+  holds[kind] = hold;
+  if (kind === 'banished') banish(body, hold);
   if (rooted(body) && body.velocity) body.velocity.x = body.velocity.y = 0;
 }
 
 /** The hold of this kind lets go of the body (said over its head when `told`). */
 export function releaseHold(body: Entity, kind: HoldKind, told = true): void {
   const holds = body.spellHolds;
-  if (!holds?.[kind]) return;
+  const hold = holds?.[kind];
+  if (!holds || !hold) return;
+  if (kind === 'banished') returnFromBanishment(body, hold);
   delete holds[kind];
   if (told) logLine(body, text('roll.hold_ends', { condition: text(`condition.${kind}.name`) }), 'heal');
   if (Object.keys(holds).length === 0) world.removeComponent(body, 'spellHolds');
@@ -216,12 +278,14 @@ function intelligenceOf(body: Entity): number {
 }
 
 /** Whether the spell can hold this body at all: of a creature type it takes, clever enough, not immune to its condition. */
-export function takes(def: SpellDef, kind: HoldKind | 'charmed', body: Entity): boolean {
+export function takes(def: SpellDef, kind: HexKind, body: Entity): boolean {
   // Every hero is a humanoid.
   const type = body.mobType ? MONSTERS[body.mobType].creature : 'humanoid';
   if (def.creatures && !def.creatures.includes(type)) return false;
   if (intelligenceOf(body) < def.minIntelligence) return false;
-  const condition = kind === 'charmed' ? 'charmed' : HOLD_CONDITION[kind];
+  const condition = kind === 'charmed' || kind === 'asleep' ? (kind === 'asleep' ? 'unconscious' : 'charmed') : HOLD_CONDITION[kind];
+  // Eyebite's sleep takes no undead (they never sleep).
+  if (kind === 'asleep' && type === 'undead') return false;
   // The archfey's warlock cannot be charmed (Beguiling Defences).
   if (condition === 'charmed' && isPlayer(body) && featureOn(body, 'beguiling_defences')) return false;
   return !(body.mobType && condition && immuneTo(body.mobType, condition));
@@ -287,7 +351,7 @@ const fighting = (foe: Entity): boolean => foe.ai?.state === 'engage' || foe.ai?
  * A hex the hero casts at the foe under the crosshair (and, cast higher, the foes nearest it): each it can take saves against
  * the caster's spell DC or is held. Returns whether anyone was held (a spell held by concentration holds them from now on).
  */
-export function castHex(caster: Player, def: SpellDef, x: number, y: number, kind: HoldKind | 'charmed', curse?: CurseKind): boolean {
+export function castHex(caster: Player, def: SpellDef, x: number, y: number, kind: HexKind, curse?: CurseKind): boolean {
   if (isAreaHex(def)) return castAreaHex(caster, def, x, y, kind);
   // The foe may have stepped a little since the cast began: it is looked for a little wider.
   const first = foeAt(x, y, FOE_PICK * RELEASE_PICK);
@@ -333,7 +397,7 @@ export function areaHexTargets(caster: Entity, def: SpellDef, x: number, y: numb
 }
 
 /** An area hex: every foe it takes saves or is held; the caster concentrates on it if anyone was. */
-function castAreaHex(caster: Player, def: SpellDef, x: number, y: number, kind: HoldKind | 'charmed'): boolean {
+function castAreaHex(caster: Player, def: SpellDef, x: number, y: number, kind: HexKind): boolean {
   const dc = spellcastingFor(characterSheet(caster), def.id).dc;
   const by = world.id(caster) ?? -1;
   if (def.concentration) endConcentration(caster);
@@ -346,7 +410,7 @@ function castAreaHex(caster: Player, def: SpellDef, x: number, y: number, kind: 
 }
 
 /** One foe a hex reaches: its particles on it, then a save, else the hold. Returns whether it was held. */
-function hexFoe(caster: Player, def: SpellDef, foe: Entity, kind: HoldKind | 'charmed', dc: number, by: number, curse?: CurseKind): boolean {
+function hexFoe(caster: Player, def: SpellDef, foe: Entity, kind: HexKind, dc: number, by: number, curse?: CurseKind): boolean {
   showHex(def, foe);
   if (!takes(def, kind, foe)) {
     logLine(foe, text('roll.unaffected'), 'miss');
@@ -375,11 +439,19 @@ function advantageSave(foe: Entity, caster: Player, modifier: number, dc: number
 }
 
 /** The hold takes the body, and it is said over its head; a hero it incapacitates loses the spell they concentrate on. */
-function layHold(body: Entity, def: SpellDef, kind: HoldKind | 'charmed', by: number, dc: number, curse?: CurseKind): void {
+function layHold(body: Entity, def: SpellDef, kind: HexKind, by: number, dc: number, curse?: CurseKind): void {
   if (kind === 'charmed') charm(body, by, def.durationTicks);
+  else if (kind === 'asleep') fallAsleep(body, by, def.durationTicks);
   else holdBody(body, kind, def.id, by, dc, def.durationTicks, curse);
-  logLine(body, curse ? text(`condition.${curse}.name`) : text(`condition.${kind}.name`), 'hit');
+  logLine(body, curse ? text(`condition.${curse}.name`) : kind === 'asleep' ? text('roll.asleep') : text(`condition.${kind}.name`), 'hit');
   if (isPlayer(body) && incapacitated(body)) endConcentration(body);
+}
+
+/** Eyebite's sleep: unconscious until hurt or the time runs out (the same sleep as the Sleep spell's, systems/SleepSpell.ts). */
+function fallAsleep(body: Entity, by: number, ticks: number): void {
+  const status = statusOf(body, by);
+  status.asleep = Math.max(status.asleep ?? 0, ticks > 0 ? ticks : FALLBACK_TICKS);
+  if (body.velocity) body.velocity.x = body.velocity.y = 0;
 }
 
 /** A hex's particles on the body it reaches (render/SpellVfx.ts), else its library effect there. */
@@ -465,6 +537,19 @@ function tickHold(body: Entity, kind: HoldKind, hold: SpellHold): void {
     return;
   }
   if (savesOut(body, kind, hold, false)) releaseHold(body, kind);
+  else if (kind === 'petrifying') harden(body, hold);
+}
+
+/** Flesh to Stone fails its round's save: once it has failed three, the body turns to stone for the rest of the spell. */
+const STONE_AFTER_FAILS = 3;
+function harden(body: Entity, hold: SpellHold): void {
+  hold.fails = (hold.fails ?? 0) + 1;
+  if (hold.fails < STONE_AFTER_FAILS) return;
+  releaseHold(body, 'petrifying', false);
+  holdBody(body, 'petrified', hold.spell, hold.by, hold.dc, hold.ticks);
+  logLine(body, text('condition.petrified.name'), 'hit');
+  const look = SPELL_VFX.flesh_to_stone?.impact;
+  if (look && body.position) playVfx(look, body.position.x, body.position.y, AIM_HEIGHT);
 }
 
 /** Bestow Curse takes this round from the body: it stands still and does nothing until the round is out. */

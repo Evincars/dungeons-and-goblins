@@ -214,7 +214,7 @@ export function isDepartChoice(value: unknown): value is DepartChoice {
 }
 
 /** The undead Animate Dead raises. */
-export const SUMMON_KINDS = ['zombie', 'skeleton'] as const;
+export const SUMMON_KINDS = ['zombie', 'skeleton', 'mummy'] as const;
 export type SummonKind = (typeof SUMMON_KINDS)[number];
 
 export function isSummonKind(value: unknown): value is SummonKind {
@@ -250,7 +250,15 @@ export const PUDDLE_FRAMES = { water: 0, shock: 1, grease: 2, fire: 3, web: 4, s
  * Bestow Curse's `curse` as bound, and (its curse on turns) the ticks of a turn it is losing (`lost`); `free`: laid by a class
  * feature (Fey Presence), held by no concentration.
  */
-export type SpellHold = { spell: SpellId; ticks: number; by: number; dc: number; pulse: number; curse?: CurseKind; lost?: number; free?: boolean };
+/**
+ * A spell's hold on a body (systems/SpellHolds.ts): its spell, ticks left, caster, DC and ticks to its next save; Bestow
+ * Curse's curse and the round it took; a hold its caster's concentration does not keep (`free`); the saves Flesh to Stone's
+ * hardening has failed (`fails`); where a banished body stood, to come back to (`x`, `y`).
+ */
+export type SpellHold = {
+  spell: SpellId; ticks: number; by: number; dc: number; pulse: number; curse?: CurseKind; lost?: number; free?: boolean;
+  fails?: number; x?: number; y?: number;
+};
 
 /** The kinds of damage that leave their mark on a body for a while after the blow (systems/Afflictions.ts). */
 export const AFFLICTION_KINDS = ['fire', 'poison', 'acid', 'cold', 'lightning'] as const;
@@ -432,6 +440,16 @@ export type Entity = {
      */
     cutting: number; flourish: number; flare: number; wrath: number; wrathful: number; guided: boolean;
   };
+  /**
+   * A warlock's Pact Magic (systems/PactMagic.ts): the pact slots ready, the ticks the next one has been coming back for, the
+   * ticks until a weapon hit may give one back again, and the weapon hits Pact of the Blade has counted towards its next drink.
+   */
+  pactSlots?: { charges: number; ticks: number; hitGap: number; hits: number };
+  /**
+   * Arcane Gate (systems/ArcaneGate.ts): the far portal (the near one is the entity's position), who holds it by concentration,
+   * and how near a portal's middle feet must come for it to take them (px).
+   */
+  arcaneGate?: { bx: number; by: number; owner: number; radius: number };
   /** Bardic Inspiration waiting on this hero: the die it adds to their next attack roll or failed save, and to that hit's damage (Valour). */
   inspiration?: { sides: DieSides; damage: boolean };
   /** The Battle Master's superiority dice left (none set: all of them; a rest restores them, systems/ManeuverSystem.ts). */
@@ -869,7 +887,7 @@ export type Entity = {
    * A dead enemy left lying where it fell (entities/Corpse.ts): its character, the way it faced, how big it is drawn and the
    * seed its pool of blood is laid out from (systems/CorpseSystem.ts), so every screen draws the same one.
    */
-  corpse?: { def: string; flipX: boolean; scale: number; seed: number };
+  corpse?: { def: string; flipX: boolean; scale: number; seed: number; cr?: number };
 
   // --- minimap ---
   minimapColor?: number;

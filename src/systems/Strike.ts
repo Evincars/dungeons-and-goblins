@@ -1,3 +1,4 @@
+import { pactBlowLanded } from './PactMagic';
 import { bladeFlourish, withCuttingWords, withGuidedStrike, withInspiration, withWardingFlare } from './Divinity';
 import { mortalReminder, withAssassinate, withEntropicWard } from './ClassReactions';
 import { isPlayer, world } from '../world';
@@ -19,7 +20,7 @@ import { inDimLight, inFog } from '../ai/perception/obscured';
 import { holdsShadowBlade } from '../rules/SpellWeapons';
 import { isOtherworldly } from '../rules/Conditions';
 import { isAsleep } from './SleepSpell';
-import { cursedBy, heldIn, hexedBy, slowedArmorPenalty } from './SpellHolds';
+import { cursedBy, heldBack, heldIn, heldOpen, hexedBy, slowedArmorPenalty } from './SpellHolds';
 import { rollDice } from '../rules/Dice';
 import { seesInvisible } from './Invisibility';
 import { imageTakes } from './Illusions';
@@ -141,10 +142,10 @@ function close(attacker: Entity | undefined, target: Entity): boolean {
 function withHolds(attack: AttackProfile, attacker: Entity | undefined, target: Entity): AttackProfile {
   let mode = attack.mode;
   const near = close(attacker, target);
-  if (heldIn(target, 'paralyzed') || heldIn(target, 'restrained') || heldIn(target, 'blinded')) mode = better(mode);
+  if (heldOpen(target)) mode = better(mode);
   if (heldIn(target, 'laughing')) mode = near ? better(mode) : worse(mode);
-  // Restrained, blinded, or cursed on its attacks (Bestow Curse): its own attacks at disadvantage.
-  if (heldIn(attacker, 'restrained') || heldIn(attacker, 'blinded') || cursedBy(attacker, 'curse_attacks')) mode = worse(mode);
+  // Restrained, hardening, blinded, sickened (Eyebite) or cursed on its attacks (Bestow Curse): its own attacks at disadvantage.
+  if (heldBack(attacker) || cursedBy(attacker, 'curse_attacks')) mode = worse(mode);
   const crit = heldIn(target, 'paralyzed') && near;
   if (mode === attack.mode && !crit) return attack;
   return { ...attack, mode, ...(crit ? { critOnHit: true } : {}) };
@@ -202,6 +203,8 @@ export function strike(target: Entity, attack: AttackProfile, logOn: Entity | un
   const prepared = spell ? attack : withShadowBlade(prepareBlow(actionBlow(attack, logOn), logOn, target), logOn, target);
   const outcome = bladeFlourish(logOn, withCurseDamage(resolveAttack(withTrueStrike(withFirstStrike(withCircumstances(prepared, logOn, target), logOn), logOn), armorClassOf(target)), logOn, target));
   if (!spell) afterBlow(logOn, target, outcome);
+  // A warlock's weapon hit from close by gives a pact slot back; Pact of the Blade drinks every third (systems/PactMagic.ts).
+  if (!spell) pactBlowLanded(logOn, outcome, close(logOn, target));
   mortalReminder(logOn, target, outcome);
   if (!spell) afterActionBlow(logOn, target, outcome);
   if (outcome.critical && target.position) sound.playSound('critical', target.position.x, target.position.y);

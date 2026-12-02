@@ -1,3 +1,4 @@
+import { restPact } from './PactMagic';
 import { bardicInspiration, countercharm, destructiveWrath, divineIntervention, guidedStrike, inspiredSave, radianceOfTheDawn, turnUndead, warPriest } from './Divinity';
 import { feyPresence, ownLuck } from './ClassReactions';
 import { sound } from '../audio/SoundPlayer';
@@ -207,6 +208,7 @@ export function usedFeature(hero: Player, id: string, slot: number, level: Level
   } else if (id === 'eldritch_master') {
     used();
     readyTheBar(hero, slot);
+    restPact(hero);
   } else if (hasKey(DIVINE_ACTS, id)) {
     used();
     DIVINE_ACTS[id](hero, aim);

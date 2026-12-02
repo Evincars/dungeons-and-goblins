@@ -240,7 +240,7 @@ export function endConcentration(hero: Player): void {
 }
 
 /** Whether a held spell made the entity (a zone, Dancing Lights, a fog, a gust, webs) rather than holding a body. */
-const isMade = (made: Entity | undefined): made is Entity => !!(made?.zone || made?.dancingLights || made?.fogCloud || made?.gust || made?.surface);
+const isMade = (made: Entity | undefined): made is Entity => !!(made?.zone || made?.dancingLights || made?.fogCloud || made?.gust || made?.surface || made?.arcaneGate);
 
 /** Whether what a held spell made is gone already (Gust of Wind scattered a fog, fire burnt the webs away). */
 function madeGone(held: NonNullable<Player['concentration']>): boolean {

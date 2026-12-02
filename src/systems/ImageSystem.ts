@@ -1,3 +1,4 @@
+import { heldIn } from './SpellHolds';
 import { Sprite } from 'pixi.js';
 import { world } from '../world';
 import type { AfflictionKind, Entity } from '../world';
@@ -42,6 +43,7 @@ const NO_TINT = 0xffffff;
 
 const hidden = world.with('sprite', 'invisible');
 const marked = world.with('sprite', 'afflicted');
+const held = world.with('sprite', 'spellHolds');
 /** Bodies washed in a mark's colour last frame, and this frame. */
 const washed = new Set<Entity>();
 const washing = new Set<Entity>();
@@ -124,12 +126,22 @@ function washOf(kind: AfflictionKind): number {
   return clock % FLICKER_FRAMES < FLICKER_FRAMES / 2 ? MARK_TINTS.lightning : NO_TINT;
 }
 
-/** Bodies with a blow's mark on them washed in its colour; those whose mark has faded back to their own. */
+/** Flesh to Stone: a body hardening greys, a statue is the grey of stone. */
+const HARDENING_TINT = 0xb8b0a4;
+const STONE_TINT = 0x8a8680;
+
+/** Bodies with a blow's mark on them washed in its colour, statues in stone's; those whose mark has faded back to their own. */
 function washMarks(): void {
   washing.clear();
   for (const body of marked) {
     if (hiddenHere(body) || body.sprite.destroyed) continue;
     body.sprite.tint = washOf(body.afflicted.kind);
+    washing.add(body);
+  }
+  for (const body of held) {
+    const stone = heldIn(body, 'petrified');
+    if ((!stone && !heldIn(body, 'petrifying')) || hiddenHere(body) || body.sprite.destroyed) continue;
+    body.sprite.tint = stone ? STONE_TINT : HARDENING_TINT;
     washing.add(body);
   }
   for (const body of washed) {

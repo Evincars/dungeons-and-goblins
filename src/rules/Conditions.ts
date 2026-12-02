@@ -6,6 +6,7 @@
 
 export const CONDITIONS = [
   'prone', 'unconscious', 'paralyzed', 'incapacitated', 'charmed', 'frightened', 'blinded', 'deafened', 'poisoned', 'restrained', 'invisible',
+  'petrified',
 ] as const;
 export type Condition = (typeof CONDITIONS)[number];
 
@@ -37,7 +38,11 @@ export function isOtherworldly(type: CreatureType): boolean {
  * Enfeeblement: half damage with Strength weapons), maddened (Crown of Madness: it attacks the creature nearest it other than
  * its charmer) and restrained (Web).
  */
-export const HOLD_KINDS = ['paralyzed', 'laughing', 'blinded', 'deafened', 'enfeebled', 'maddened', 'restrained', 'slowed', 'cursed', 'feared', 'hypnotized', 'nauseated', 'hexed'] as const;
+export const HOLD_KINDS = [
+  'paralyzed', 'laughing', 'blinded', 'deafened', 'enfeebled', 'maddened', 'restrained', 'slowed', 'cursed', 'feared', 'hypnotized', 'nauseated', 'hexed',
+  // The 4th to 6th levels' (systems/SpellHolds.ts): Banishment's, Eyebite's sickness, Flesh to Stone's hardening and its end.
+  'banished', 'sickened', 'petrifying', 'petrified',
+] as const;
 export type HoldKind = (typeof HOLD_KINDS)[number];
 
 export function isHoldKind(value: unknown): value is HoldKind {
@@ -48,4 +53,5 @@ export function isHoldKind(value: unknown): value is HoldKind {
 export const HOLD_CONDITION = {
   paralyzed: 'paralyzed', laughing: 'prone', blinded: 'blinded', deafened: 'deafened', enfeebled: null, maddened: 'charmed', restrained: 'restrained',
   slowed: null, cursed: null, feared: 'frightened', hypnotized: 'charmed', nauseated: 'poisoned', hexed: null,
+  banished: null, sickened: null, petrifying: 'petrified', petrified: 'petrified',
 } as const satisfies Record<HoldKind, Condition | null>;

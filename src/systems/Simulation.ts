@@ -1,3 +1,5 @@
+import { updateArcaneGates } from './ArcaneGate';
+import { updatePactMagic } from './PactMagic';
 import { updateClassReactions } from './ClassReactions';
 import { drawSpellFlashes, updateSpellFlashes } from './Counterspell';
 import { updateBackpacks } from './BackpackSystem';
@@ -143,6 +145,8 @@ export const SIMULATION: readonly System[] = [
   () => updateBackpacks(),
   () => updateSpellFlashes(),
   () => updateClassReactions(),
+  () => updatePactMagic(),
+  () => updateArcaneGates(),
   ({ level }) => updateRest(level),
   ({ level }) => updateBuildLock(level),
   ({ level }) => updateSafeRooms(level),

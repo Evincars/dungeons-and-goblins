@@ -1,3 +1,5 @@
+import { isPactSpell, pactRecharge } from '../systems/PactMagic';
+import { PACT_RECHARGE_TICKS } from '../rules/PactMagic';
 import { Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
 import { actionIconKey, bindingActionId, weaponAction } from '../rules/WeaponActions';
 import { actionAvailable, actionOff, actionSpent } from '../systems/WeaponActions';
@@ -532,7 +534,9 @@ export class QuickBar {
   private updateCharges(view: SlotView, binding: QuickBinding | null, player: Player): void {
     if (view.count !== null) return;
     const feature = featureOfBinding(binding, player.heroClass);
-    const charges = feature?.charges ? featureCharges(player, feature.id) : null;
+    // A warlock's pact spell shows the pact slots ready (systems/PactMagic.ts).
+    const pact = binding && isPactSpell(player, binding.spell) ? player.pactSlots?.charges ?? null : null;
+    const charges = feature?.charges ? featureCharges(player, feature.id) : pact;
     if (view.charges === charges) return;
     view.charges = charges;
     view.chargesTag.text = charges === null ? '' : String(charges);
@@ -553,10 +557,13 @@ export class QuickBar {
 
   /** The shade over a spell recovering, by the share of its recovery left. */
   private updateShade(view: SlotView, binding: QuickBinding | null, recovering: number, player: Player): void {
-    let left = recovering;
     const spell = binding && isSpellId(binding.spell) ? castDef(SPELLS[binding.spell], binding.level, player.playerStats.level) : null;
     const feature = featureOfBinding(binding, player.heroClass);
-    const total = spell ? spell.recoveryTicks : feature ? featureCooldown(feature, player.playerStats.level) * TICKS_PER_SECOND : 0;
+    // A warlock's pact spell waits on the pact slots: shaded only while none is ready, until the next comes back.
+    const pact = !!binding && isPactSpell(player, binding.spell);
+    let left = pact ? ((player.pactSlots?.charges ?? 1) > 0 ? 0 : pactRecharge(player)) : recovering;
+    const recovery = pact ? PACT_RECHARGE_TICKS : spell?.recoveryTicks ?? 0;
+    const total = spell ? recovery : feature ? featureCooldown(feature, player.playerStats.level) * TICKS_PER_SECOND : 0;
     // A weapon action used is shaded whole until a short rest gives it back.
     const action = binding ? bindingActionId(binding.spell) : null;
     const used = !!action && actionSpent(player, action);

@@ -55,8 +55,10 @@ const HIDDEN = new Set([
   'friends', 'light', 'mage_hand', 'minor_illusion', 'bursting_sinew',
   'disguise_self', 'jump', 'expeditious_retreat', 'feather_fall', 'find_familiar',
   'arcane_lock', 'darkvision', 'detect_thoughts', 'enlarge_reduce', 'knock', 'phantasmal_force',
-  'blink', 'feign_death', 'fly', 'gaseous_form', 'glyph_of_warding', 'remove_curse',
+  'blink', 'feign_death', 'fly', 'gaseous_form', 'glyph_of_warding', 'remove_curse', 'enthral', 'speak_with_dead',
 ]);
+/** Spells left out of some classes' Skills tab only: the warlock fights with its blade and Hex, not a Shadow Blade. */
+const HIDDEN_FOR = { shadow_blade: ['warlock'] };
 /** Spells whose text the game tells more simply than the wiki: that text, the wiki's kept beside it as `originalText`. */
 const SIMPLER = {
   animate_dead: 'Raise a fallen foe as your undead servant: it follows you and fights for you.',
@@ -127,6 +129,7 @@ for (const row of rows(await page())) {
     book: [BOOK[id], id].find((key) => key && key in book) ?? null, text: SIMPLER[id] ?? TEXTS[id] ?? row.text,
     ...(SIMPLER[id] ? { originalText: TEXTS[id] ?? row.text } : {}), img,
     ...(HIDDEN.has(id) ? { hidden: true } : {}),
+    ...(HIDDEN_FOR[id] ? { hiddenFor: HIDDEN_FOR[id] } : {}),
   };
 }
 
@@ -134,7 +137,7 @@ const comment = 'Every spell of Baldur\'s Gate 3 the game knows (made by scripts
   + '(0: cantrip), school, whether it needs concentration, the classes that learn it (at the hero level their slots of its level open, '
   + 'src/data/spellbook.json casterKinds), knight: on the Eldritch Knight\'s list, the subclasses that learn it, book: its entry in '
   + 'src/data/spellbook.json (the D&D rules: range, dice, At Higher Levels), text: its in-game description, img: its icon under public/, '
-  + 'hidden: kept (its text and rules) but left out of the Skills tab. '
+  + 'hidden: kept (its text and rules) but left out of the Skills tab; hiddenFor: the classes whose Skills tab leaves it out (the others still learn it). '
   + 'Only the spells in src/data/spells.json can be cast yet; the others show greyed out as not in the game yet.';
 writeFileSync(OUT, `${JSON.stringify({ $comment: comment, spells }, null, 2)}\n`);
 console.log(`wrote ${Object.keys(spells).length} spells to src/data/spell-list.json`);

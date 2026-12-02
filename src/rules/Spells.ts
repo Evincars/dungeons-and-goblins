@@ -1,5 +1,5 @@
-import { isStatName } from '../world';
-import type { StatName } from '../world';
+import { isStatName, isSummonKind } from '../world';
+import type { StatName, SummonKind } from '../world';
 import { ensure } from '../core/errors';
 import { hasKey, isRecord } from '../core/guards';
 import { EFFECT_COLOURS, EFFECT_SHAPES } from '../assets/Effects';
@@ -34,6 +34,7 @@ export const SPELL_IDS = [
   'misty_step', 'web', 'haste', 'protection_from_energy', 'slow', 'bestow_curse', 'counterspell', 'animate_dead',
   'fear', 'hypnotic_pattern', 'sleet_storm', 'stinking_cloud',
   'hold_monster', 'hellish_rebuke', 'hex', 'armor_of_agathys', 'dimension_door', 'evards_black_tentacles',
+  'banishment', 'arcane_gate', 'create_undead', 'eyebite', 'flesh_to_stone',
 ] as const;
 export type SpellId = (typeof SPELL_IDS)[number];
 
@@ -54,9 +55,10 @@ export function isSpellId(value: unknown): value is SpellId {
  * they aim (Misty Step, systems/MistyStep.ts). raise: a fallen foe under the crosshair rises as the caster's undead (Animate Dead,
  * systems/SummonSystem.ts). counter: never cast by hand — ready on the quick bar, it stops a spell a foe casts near the hero
  * (Counterspell, systems/Counterspell.ts). rebuke: never cast by hand — ready on the quick bar, it burns a foe that hurts the
- * hero (Hellish Rebuke, systems/Counterspell.ts).
+ * hero (Hellish Rebuke, systems/Counterspell.ts). gate: two linked portals, one at the caster's feet and one where they aim,
+ * that carry whoever steps into one out of the other (Arcane Gate, systems/ArcaneGate.ts).
  */
-export const SPELL_KINDS = ['bolt', 'missiles', 'burst', 'heal', 'buff', 'zone', 'water', 'lights', 'surface', 'sleep', 'ally', 'fog', 'hex', 'gust', 'teleport', 'raise', 'counter', 'rebuke'] as const;
+export const SPELL_KINDS = ['bolt', 'missiles', 'burst', 'heal', 'buff', 'zone', 'water', 'lights', 'surface', 'sleep', 'ally', 'fog', 'hex', 'gust', 'teleport', 'raise', 'counter', 'rebuke', 'gate'] as const;
 export type SpellKind = (typeof SPELL_KINDS)[number];
 
 /**
@@ -142,6 +144,8 @@ export type SpellDef = {
   text: string;
   /** The most foes a hex with an area takes (Slow: six), all within `radius` of the point aimed at (0: the one aimed at). */
   most: number;
+  /** What a raise spell raises the corpse as (Animate Dead: a zombie; Create Undead: a mummy, of a foe below the caster's level). */
+  raises: SummonKind;
   effect: { shape: EffectShape; colour: EffectColour; scale: number };
 };
 
@@ -200,6 +204,7 @@ function readSpell(id: SpellId, raw: unknown): SpellDef {
     overObstacles: raw.overObstacles === true,
     text: typeof raw.text === 'string' ? raw.text : '',
     most: raw.kind === 'hex' ? num(raw.count, 0) : 0,
+    raises: isSummonKind(raw.raises) ? raw.raises : 'zombie',
     effect: { shape: isShape(effect[0]) ? effect[0] : 'star_burst', colour: isColour(effect[1]) ? effect[1] : 'white', scale: num(raw.effectScale, 1) },
   };
 }
@@ -303,4 +308,9 @@ export const SPELLS = {
   armor_of_agathys: readSpell('armor_of_agathys', spells.armor_of_agathys),
   dimension_door: readSpell('dimension_door', spells.dimension_door),
   evards_black_tentacles: readSpell('evards_black_tentacles', spells.evards_black_tentacles),
+  banishment: readSpell('banishment', spells.banishment),
+  arcane_gate: readSpell('arcane_gate', spells.arcane_gate),
+  create_undead: readSpell('create_undead', spells.create_undead),
+  eyebite: readSpell('eyebite', spells.eyebite),
+  flesh_to_stone: readSpell('flesh_to_stone', spells.flesh_to_stone),
 } as const satisfies Record<SpellId, SpellDef>;

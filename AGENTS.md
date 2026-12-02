@@ -111,7 +111,8 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
 - Tuning tables live together: sword and spell in `src/entities/WeaponStats.ts`; mobs in
   `src/entities/MobFactory.ts` (`MOB_CONFIGS`); gold from kills and from searching openable props (`KILL_GOLD`,
   `STASH_FINDS`) in `src/entities/LootFactory.ts`, a chest's gear and how often it is magical (+1 to +3; Dungeon Delver's
-  `magicFind` adds to the chance) in `src/entities/Drops.ts` (with the chest tiers, `CHEST_TIERS`, in every theme: one row of
+  `magicFind` adds to the chance, its `goldFind` to the coins of chests and stashes, `foundCoins`, and its `trapResistance` halves
+  the spikes) in `src/entities/Drops.ts` (with the chest tiers, `CHEST_TIERS`, in every theme: one row of
   `public/castle-izometric/chest_keys_treasure.png` each, the rarer holding dearer gear, more often magical, and more coins),
   the catacombs' spike traps (how many, where) in `src/level/generators/DungeonBuilder.ts` and their dice by depth
   (`SPIKE_DICE`) in `src/systems/TrapSystem.ts`, and which props open in `src/entities/DungeonFactory.ts`; dungeon generation in
@@ -529,8 +530,8 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   ends it); Counterspell (`kind: counter`, `systems/Counterspell.ts`: never cast by hand; recovered on a hero's quick bar it
   stops a spell of its level or lower an enemy casts within reach, a higher one on a check, then recovers its long while; its
   icon rises over the hero's head, `spellFlash`); Animate Dead (`kind: raise`: the corpse under the crosshair rises as the
-  caster's zombie in its own look, `raiseCorpse`). Blink, Feign Death, Fly, Gaseous Form, Glyph of Warding and Remove Curse are
-  kept but hidden. Fear (a cone, `feared`: it flees, `AISystem` `fleeFear`), Hypnotic Pattern (a cube, `hypnotized`:
+  caster's zombie in its own look, `raiseCorpse`). Blink, Feign Death, Fly, Gaseous Form, Glyph of Warding, Remove Curse, Enthral
+  and Speak with Dead are kept but hidden; Shadow Blade is hidden from the warlock alone (`hiddenFor` in `spell-list.json`). Fear (a cone, `feared`: it flees, `AISystem` `fleeFear`), Hypnotic Pattern (a cube, `hypnotized`:
   incapacitated until hurt) and Slow are area hexes (`isAreaHex`: cast at a point, their area in the aim guide); Sleet Storm
   is a slick, fireproof `sleet` surface that puts fire out; Stinking Cloud is a fog of gas (`fogCloud.stench`: each round a
   CON save or the round lost, `nauseated`). Every castable spell's tooltip says what it does in the game (`spells.json` `text`), the tabletop rules under
@@ -540,6 +541,24 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   quick bar it burns a foe that hurts the hero), Dimension Door (a far Misty Step) and Evard's Black Tentacles (a zone that
   `grips`: half pace, a failed save restrains). Temporary hit points show as a thin pale blue bar over the health bar and in the
   sheet's HP field.
+- The warlock's Pact Magic (`rules/PactMagic.ts`, `systems/PactMagic.ts`, `pactSlots`): its spells of the 1st to the 5th level
+  have no recovery of their own but spend a pact slot (the SRD's 1, 2, 3, 4) and always go off at the highest slot level
+  (`castLevels`, `pactCastLevel`); a slot comes back every `PACT_RECHARGE_SECONDS`, at once on a kill, and on a weapon hit from
+  within 5 feet (at most once every `PACT_HIT_GAP_SECONDS`); a rest fills them. Cantrips keep their recovery, a Mystic Arcanum
+  (6th level) its own. Its quick bar is narrow (`pactBindLimit`: cantrips, pact spells and arcanum counted apart, the Skills
+  tab's counters; `bindGroups`/`bindGroupOf` in `rules/Schools.ts`). The slots show on the HUD's Pact Magic icon and on each
+  pact spell's square (its count; shaded until the next comes back while none is left). Hex's harvest: a hexed foe the warlock
+  brings down gives a slot back and heals them their level + CHA (`pactKill`). Pact of the Blade: a melee weapon strikes with
+  Charisma when it is better (`withPactWeapon`), and every third weapon hit drinks half its damage (`LIFE_DRINK_EVERY`).
+- The 4th to 6th levels: Banishment (a hex, `banished`: the body waits off the map, out of every fight, and comes back where it
+  stood when the hold ends; enemies never cast it), Arcane Gate (`kind: gate`, `systems/ArcaneGate.ts`, `arcaneGate`: a portal at
+  the caster's feet and one at a free place in sight where they aim, held by concentration; a hero or their undead walking into
+  one comes out of the other, once until they step out), Create Undead (`raise` with `raises: mummy`: a corpse whose foe's
+  challenge rating, `corpse.cr`, is below the caster's level rises as a mummy, one at a time), Eyebite (a hex bound as asleep,
+  panicked or sickened, `EYEBITE_HOLDS` in `rules/SpellVariants.ts`; `sickened`: its attacks at disadvantage) and Flesh to Stone
+  (`petrifying`: restrained, a CON save a round frees it, the third failure turns it `petrified` — incapacitated, frozen, struck
+  at advantage, half damage, `petrifiedDamage`, drawn in stone's grey). Each has its particles (`SPELL_VFX`, the portals'
+  `GATE_VFX`, the hardening's and sickness's `HOLD_AURAS`).
 - Gust of Wind blows out the wall torches, campfires and open-flamed candles (`FLAME_PROPS`, their art without the flame
   `prop_<kind>_out` made at load) along its line (`systems/Snuff.ts`, `torch_out` / `campfire_out`; their light, sparks and flicker
   kept in `snuffed`; a guest snuffs its own on the wind's `vfx` signal); fire lights them again — wherever fire sets grease alight

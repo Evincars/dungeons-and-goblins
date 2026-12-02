@@ -1,5 +1,5 @@
 {
-  "$comment": "Every spell of Baldur's Gate 3 the game knows (made by scripts/bg3-spells.mjs from the BG3 wiki): its name, level (0: cantrip), school, whether it needs concentration, the classes that learn it (at the hero level their slots of its level open, src/data/spellbook.json casterKinds), knight: on the Eldritch Knight's list, the subclasses that learn it, book: its entry in src/data/spellbook.json (the D&D rules: range, dice, At Higher Levels), text: its in-game description, img: its icon under public/, hidden: kept (its text and rules) but left out of the Skills tab. Only the spells in src/data/spells.json can be cast yet; the others show greyed out as not in the game yet.",
+  "$comment": "Every spell of Baldur's Gate 3 the game knows (made by scripts/bg3-spells.mjs from the BG3 wiki): its name, level (0: cantrip), school, whether it needs concentration, the classes that learn it (at the hero level their slots of its level open, src/data/spellbook.json casterKinds), knight: on the Eldritch Knight's list, the subclasses that learn it, book: its entry in src/data/spellbook.json (the D&D rules: range, dice, At Higher Levels), text: its in-game description, img: its icon under public/, hidden: kept (its text and rules) but left out of the Skills tab; hiddenFor: the classes whose Skills tab leaves it out (the others still learn it). Only the spells in src/data/spells.json can be cast yet; the others show greyed out as not in the game yet.",
   "spells": {
     "booming_blade": {
       "name": "Booming Blade",
@@ -62,7 +62,10 @@
       ],
       "book": "shadow_blade",
       "text": "Weave a shadowy shortsword in your hand that deals 2-16 Psychic damage .",
-      "img": "spells-icons/Shadow_Blade_Icon_pixelart.png"
+      "img": "spells-icons/Shadow_Blade_Icon_pixelart.png",
+      "hiddenFor": [
+        "warlock"
+      ]
     },
     "acid_splash": {
       "name": "Acid Splash",
@@ -1989,7 +1992,8 @@
       "subclasses": [],
       "book": "enthrall",
       "text": "Reduce a creature's peripheral vision and make it look at you. 10 turns Range: 6m",
-      "img": "spells-icons/Enthrall-Baldurs-Gate-3-Spells_pixelart.png"
+      "img": "spells-icons/Enthrall-Baldurs-Gate-3-Spells_pixelart.png",
+      "hidden": true
     },
     "warding_bond": {
       "name": "Warding Bond",
@@ -2491,7 +2495,8 @@
       "subclasses": [],
       "book": "speak_with_dead",
       "text": "Grant a semblance of life to a humanoid corpse, allowing it to answer up to 5 questions.",
-      "img": "spells-icons/Speak-with-Dead-Baldurs-Gate-3-Spell_pixelart.png"
+      "img": "spells-icons/Speak-with-Dead-Baldurs-Gate-3-Spell_pixelart.png",
+      "hidden": true
     },
     "spirit_guardians": {
       "name": "Spirit Guardians",

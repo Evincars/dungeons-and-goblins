@@ -14,6 +14,7 @@ export const CONDITION_ICONS = {
   invisible: 'invisible', burning: 'burning', bleeding: 'bleeding', dazed: 'dazed', maimed: 'crippled', off_balance: 'off-balance',
   weak_grip: 'weak-grip', chest_trauma: 'chest-trauma', gaping_wounds: 'open-wound', hamstrung: 'hamstrung', disarmed: 'disarmed',
   slowed: 'encumbered', cursed: 'cursed-dread', hypnotized: 'hypnotised', nauseated: 'nauseated', hexed: 'reapply-hex',
+  banished: 'banished', sickened: 'eyebite-sickened', petrifying: 'flesh-to-stone', petrified: 'petrified',
 } as const satisfies Record<ShownCondition, string>;
 
 /** The texture key of a condition's icon. */

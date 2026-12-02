@@ -129,8 +129,8 @@ export type WeaponAttack = {
   item: InventoryItem | null;
   base: WeaponBase;
   rule: WeaponRule;
-  /** The ability that drives it, and that ability's modifier. */
-  ability: Extract<StatName, 'strength' | 'dexterity'>;
+  /** The ability that drives it (a warlock's pact blade: Charisma, when it is the better), and that ability's modifier. */
+  ability: Extract<StatName, 'strength' | 'dexterity' | 'charisma'>;
   abilityModifier: number;
   /** What the ability adds to damage: the modifier; none of an off-hand blow's (unless a penalty) without Two-Weapon Fighting; twice it bare-handed with Tavern Brawler. */
   abilityDamage: number;
@@ -173,7 +173,7 @@ export function weaponInHand(equipped: Equipped): InventoryItem | null {
 }
 
 /** Melee weapons use STR, ranged ones DEX; finesse weapons whichever is better. */
-function attackAbility(rule: WeaponRule, modifiers: Modifiers): WeaponAttack['ability'] {
+function attackAbility(rule: WeaponRule, modifiers: Modifiers): Extract<StatName, 'strength' | 'dexterity'> {
   if (rule.properties.includes('finesse')) return modifiers.dexterity > modifiers.strength ? 'dexterity' : 'strength';
   return rule.range === 'ranged' ? 'dexterity' : 'strength';
 }
@@ -259,7 +259,23 @@ export function weaponAttack(
   if (has('divine_strike') || has('divine_strike_war')) attack.extra = divineStrikeDice(level);
   if (has('divine_strike_tempest') && !attack.elemental) attack.elemental = { dice: divineStrikeDice(level), type: 'thunder' };
   attack.critFrom = criticalFrom(has);
+  if (has('pact_boon') && attack.base !== 'unarmed') withPactWeapon(attack, modifiers);
   return withFeats(withFightingStyle(attack, equipped, styles), feats);
+}
+
+/**
+ * Pact of the Blade (a warlock, as Baldur's Gate's Hexblade plays it): a melee weapon strikes with Charisma, to hit and to
+ * damage, when that is better than the ability it would use.
+ */
+function withPactWeapon(attack: WeaponAttack, modifiers: Modifiers): void {
+  const gain = modifiers.charisma - attack.abilityModifier;
+  if (attack.rule.range !== 'melee' || gain <= 0) return;
+  attack.ability = 'charisma';
+  attack.abilityModifier = modifiers.charisma;
+  attack.abilityHit += gain;
+  attack.abilityDamage += gain;
+  attack.attackBonus += gain;
+  attack.damage = plus(attack.damage, gain);
 }
 
 /** The weapons whose butt end strikes too for a Polearm Master, and what that blow deals. */

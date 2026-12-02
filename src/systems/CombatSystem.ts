@@ -1,7 +1,7 @@
 import { wrathOfTheStorm } from './Divinity';
 import { hellishRebuke } from './Counterspell';
 import { mistyEscape, uncannyDodge } from './ClassReactions';
-import { slowedPeriod, fleeing } from './SpellHolds';
+import { petrifiedDamage, slowedPeriod, fleeing } from './SpellHolds';
 import { Rectangle } from 'pixi.js';
 import { traumaSlowdown } from './WeaponMarks';
 import { world, q, isActivePlayer, isMob, isPlayer } from '../world';
@@ -294,7 +294,8 @@ export function hurtPlayer(player: Entity, source: Entity, damage: number, type:
 
   // A resistance halves the damage of its kind, an immunity takes it all (src/rules/Resistances.ts).
   const raw = Math.max(MIN_HIT_DAMAGE, Math.round(damage));
-  const taken = damageTaken(player, raw, type);
+  // A hero turned to stone (Flesh to Stone) takes half, as a foe does.
+  const taken = petrifiedDamage(player, damageTaken(player, raw, type));
   if (taken < raw) logLine(player, text(taken > 0 ? 'roll.resisted' : 'roll.immune', { type: damageTypeName(type) }), 'hit');
   // An abjurer's Arcane Ward, and a Bladesinger's Song of Defence, take their share next (and may take all of it).
   const shielded = taken > 0 ? schoolShields(player, taken) : 0;

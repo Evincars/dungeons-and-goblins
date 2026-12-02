@@ -15,7 +15,8 @@ import type { ClericDomain, Picks, WarlockPatron } from './Archetypes';
 import { isClericDomain, patronOf } from './Archetypes';
 import { SPELLS, SPELL_IDS, TICKS_PER_SECOND, isSpellId } from './Spells';
 import { text } from '../core/texts';
-import { bindLimit, hasBindLimits } from './Schools';
+import { bindGroupOf, classBindLimit, hasBindLimits } from './Schools';
+import { isPactLevel } from './PactMagic';
 import { featSpellIds } from './Feats';
 import type { SpellDef, SpellId } from './Spells';
 import spellbook from '../data/spellbook.json';
@@ -59,6 +60,8 @@ export type CatalogSpell = {
   castable: boolean;
   /** Kept (its text and rules) but left out of the Skills tab (Friends, Light, Mage Hand, Minor Illusion). */
   hidden: boolean;
+  /** The classes whose Skills tab leaves it out though they could learn it (Shadow Blade for the warlock). */
+  hiddenFor: readonly string[];
   ritual: boolean;
   castingTime: string;
   /** `feet` and `px` are null where the range is not a distance (sight, unlimited). */
@@ -169,6 +172,7 @@ function readSpell(id: string, entry: unknown): CatalogSpell {
     knight: raw.knight === true,
     castable: isSpellId(id),
     hidden: raw.hidden === true,
+    hiddenFor: Array.isArray(raw.hiddenFor) ? raw.hiddenFor.filter((c): c is string => typeof c === 'string') : [],
     ritual: rules?.ritual === true,
     castingTime: str(rules?.castingTime) || text('spell.tip.action'),
     range: { text: str(range.text), feet: typeof range.feet === 'number' ? range.feet : null, px: typeof range.px === 'number' ? range.px : null },
@@ -280,6 +284,9 @@ export function isCantripId(id: string): boolean {
   return isCatalogSpell(id) && CATALOG[id].level === 0;
 }
 
+/** Whether a class's Skills tab lists the spell: not hidden from everyone, nor from that class alone. */
+const shownTo = (spell: CatalogSpell, cls: DndClass): boolean => !spell.hidden && !spell.hiddenFor.includes(cls);
+
 /** For each list, its spells by spell level (0-9), by name. Worked out once. */
 const BY_CLASS = new Map<string, CatalogSpell[][]>();
 
@@ -287,7 +294,8 @@ function classSpells(list: SpellList): CatalogSpell[][] {
   const cached = BY_CLASS.get(list);
   if (cached) return cached;
   const levels: CatalogSpell[][] = Array.from({ length: MAX_SPELL_LEVEL + 1 }, () => []);
-  for (const spell of Object.values(CATALOG)) if (!spell.hidden && learnLevel(list, spell) !== undefined) levels[spell.level].push(spell);
+  const cls = listClass(list);
+  for (const spell of Object.values(CATALOG)) if (shownTo(spell, cls) && learnLevel(list, spell) !== undefined) levels[spell.level].push(spell);
   for (const spells of levels) spells.sort((a, b) => a.name.localeCompare(b.name));
   BY_CLASS.set(list, levels);
   return levels;
@@ -343,6 +351,8 @@ export function isCaster(cls: SpellList): boolean {
  * its own up to the highest slot the class has; any other spell at its own level alone.
  */
 export function castLevels(cls: SpellList, heroLevel: number, spell: CatalogSpell): number[] {
+  // Pact Magic: a warlock's spell of the 1st to the 5th level is always cast at their highest slot level (rules/PactMagic.ts).
+  if (listClass(cls) === 'warlock' && isPactLevel(spell.level)) return [Math.max(spell.level, highestSpellLevel(cls, heroLevel))];
   const top = spell.higherLevels && spell.level > 0 ? highestSpellLevel(cls, heroLevel) : spell.level;
   const levels: number[] = [];
   for (let level = spell.level; level <= Math.max(top, spell.level); level++) levels.push(level);
@@ -361,7 +371,10 @@ export function canBind(cls: SpellList, heroLevel: number, id: unknown, level: u
   // A spell the game does not cast yet is listed, not bound.
   if (!spell.castable) return false;
   if (cls === KNIGHT_LIST && !known?.includes(id)) return false;
-  return (learnLevel(cls, spell) ?? Infinity) <= heroLevel && castLevels(cls, heroLevel, spell).includes(level);
+  if ((learnLevel(cls, spell) ?? Infinity) > heroLevel) return false;
+  // A warlock's pact spell bound when their slots were lower still binds (it is cast at the slots' level now, whatever it says).
+  if (listClass(cls) === 'warlock' && isPactLevel(spell.level)) return level >= spell.level && level <= highestSpellLevel(cls, heroLevel);
+  return castLevels(cls, heroLevel, spell).includes(level);
 }
 
 /** Cantrip dice multiply at 5th, 11th and 17th level: 1, 2, 3 or 4 times the base. */
@@ -460,16 +473,17 @@ export function quickBinding(player: Player, slot: number): QuickBinding | null 
 }
 
 /**
- * How many quick-bar squares (both rows) hold a spell bound at this level (0: a cantrip), leaving square `except` out. The
- * class's own spells the hero has not learnt yet (shown dimmed on the bar until their level) are not counted.
+ * How many quick-bar squares (both rows) hold a spell of this bind group (a wizard's: the level it is bound at, 0 a cantrip; a
+ * warlock's: cantrips, pact spells or arcanum, rules/Schools.ts `bindGroupOf`), leaving square `except` out. The class's own
+ * spells the hero has not learnt yet (shown dimmed on the bar until their level) are not counted.
  */
-export function boundAtLevel(player: Player, castLevel: number, except = -1): number {
+export function boundAtLevel(player: Player, group: number, except = -1): number {
   const cls = heroClass(player.heroClass);
   const fromFeats = featSpellIds(player.build?.improvements);
   let count = 0;
   for (let slot = 0; slot < QUICK_SLOTS; slot++) {
     const binding = slot === except ? null : quickBinding(player, slot);
-    if (!binding || !isCatalogSpell(binding.spell) || binding.level !== castLevel) continue;
+    if (!binding || !isCatalogSpell(binding.spell) || bindGroupOf(cls, CATALOG[binding.spell].level, binding.level) !== group) continue;
     // A spell a feat taught (Magic Initiate, Spell Sniper) counts against no limit.
     if (fromFeats.includes(binding.spell)) continue;
     if (!isSpellId(binding.spell) || spellLevelFor(cls, binding.spell) <= player.playerStats.level) count++;
@@ -496,13 +510,17 @@ export function featSpellBindable(player: Pick<Player, 'build'>, spell: string, 
  * class features, feats and every other class are not counted.
  */
 export function roomToBind(player: Player, spell: string, castLevel: number, slot: number): boolean {
-  if (!hasBindLimits(heroClass(player.heroClass)) || !isCatalogSpell(spell) || featTaught(player, spell)) return true;
-  return boundAtLevel(player, castLevel, slot) < bindLimit(player.playerStats.level, castLevel);
+  const cls = heroClass(player.heroClass);
+  if (!hasBindLimits(cls) || !isCatalogSpell(spell) || featTaught(player, spell)) return true;
+  const group = bindGroupOf(cls, CATALOG[spell].level, castLevel);
+  return boundAtLevel(player, group, slot) < classBindLimit(cls, player.playerStats.level, group);
 }
 
 /** Whether the hero could bind this spell somewhere: room is left at its level, or a square holds one of that level it could replace. */
 export function roomSomewhere(player: Player, spell: string, castLevel: number): boolean {
-  if (!hasBindLimits(heroClass(player.heroClass)) || !isCatalogSpell(spell) || featTaught(player, spell)) return true;
-  const used = boundAtLevel(player, castLevel);
-  return used < bindLimit(player.playerStats.level, castLevel) || used > 0;
+  const cls = heroClass(player.heroClass);
+  if (!hasBindLimits(cls) || !isCatalogSpell(spell) || featTaught(player, spell)) return true;
+  const group = bindGroupOf(cls, CATALOG[spell].level, castLevel);
+  const used = boundAtLevel(player, group);
+  return used < classBindLimit(cls, player.playerStats.level, group) || used > 0;
 }

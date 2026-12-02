@@ -137,6 +137,9 @@ export type FeatDef = {
   cooldown: number;
   /** Percentage points added to the chance a piece of gear found in a chest is magical (Dungeon Delver). */
   magicFind: number;
+  /** Percent more coins from the chests and stashes the hero opens, and traps dealing them half damage (Dungeon Delver). */
+  goldFind: number;
+  trapResistance: boolean;
   /** Advantage on saving throws against spells cast by a foe within melee reach (Mage Slayer). */
   mageSlayer: boolean;
   /** With a glaive, halberd, pike, quarterstaff or spear, every swing adds a blow with the butt end (Polearm Master). */
@@ -208,6 +211,8 @@ function readFeat(id: FeatId, raw: unknown): FeatDef {
     charge: readFlag(id, r, 'charge'),
     cooldown: readNumber(id, r, 'cooldown'),
     magicFind: readNumber(id, r, 'magicFind'),
+    goldFind: readNumber(id, r, 'goldFind'),
+    trapResistance: readFlag(id, r, 'trapResistance'),
     mageSlayer: readFlag(id, r, 'mageSlayer'),
     polearm: readFlag(id, r, 'polearm'),
     shieldSaves: readNumber(id, r, 'shieldSaves'),
@@ -304,6 +309,8 @@ export type FeatEffects = {
   alert: boolean;
   pitLeap: boolean;
   magicFind: number;
+  goldFind: number;
+  trapResistance: boolean;
   mageSlayer: boolean;
   polearm: boolean;
   shieldSaves: number;
@@ -318,7 +325,7 @@ export type FeatEffects = {
 export const NO_FEATS: FeatEffects = {
   initiative: 0, armor: [], mediumArmorDexCap: 0, heavyArmorReduction: 0, speedFeet: 0, passivePerception: 0, saves: [],
   savageDamage: false, dualWield: false, dualWieldArmorClass: 0, unarmedStrengthTwice: false, shortRestFullHeal: false,
-  powerAttacks: [], bonusAttack: false, duelist: false, rangedBonusAttack: false, alert: false, pitLeap: false, magicFind: 0,
+  powerAttacks: [], bonusAttack: false, duelist: false, rangedBonusAttack: false, alert: false, pitLeap: false, magicFind: 0, goldFind: 0, trapResistance: false,
   mageSlayer: false, polearm: false, shieldSaves: 0, elements: [], weapons: [], spells: [],
 };
 
@@ -378,6 +385,8 @@ function addFlags(sum: { -readonly [K in keyof FeatEffects]: FeatEffects[K] }, d
   sum.mageSlayer ||= def.mageSlayer;
   sum.polearm ||= def.polearm;
   sum.magicFind += def.magicFind;
+  sum.goldFind += def.goldFind;
+  sum.trapResistance ||= def.trapResistance;
   sum.shieldSaves += def.shieldSaves;
 }
 

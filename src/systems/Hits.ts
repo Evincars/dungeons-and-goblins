@@ -1,3 +1,4 @@
+import { pactKill } from './PactMagic';
 import { stormDamage } from './Divinity';
 import { darkOnesBlessing } from './ClassReactions';
 import { world } from '../world';
@@ -7,7 +8,7 @@ import type { DamageType } from '../rules/DamageTypes';
 import { sound } from '../audio/SoundPlayer';
 import { MOB_CRIES } from '../audio/SoundBank';
 import { wake } from './SleepSpell';
-import { shakeOff } from './SpellHolds';
+import { petrifiedDamage, shakeOff } from './SpellHolds';
 import { afflict } from './Afflictions';
 import { woundedFurther } from './WeaponMarks';
 import { SWORD_STATS } from '../entities/WeaponStats';
@@ -39,11 +40,14 @@ export function hitMob(mob: Entity, attacker: Entity, damage: number, evenIfFlin
   // The hero who dealt it is credited with what it took (for the level's summary).
   const credited = mob.lastHitBy === undefined ? undefined : world.entity(mob.lastHitBy);
   // Gaping Wounds take 2 piercing damage more, and the hurt ends Off Balance (systems/WeaponMarks.ts).
-  const dealt = woundedFurther(mob, stormDamage(credited, mob, damage, type));
+  // A statue (Flesh to Stone) takes half.
+  const dealt = petrifiedDamage(mob, woundedFurther(mob, stormDamage(credited, mob, damage, type)));
   if (credited?.playerStats) credited.playerStats.damageDealt += Math.min(dealt, h.current);
   h.current = Math.max(0, h.current - dealt);
   // The fiend's warlock who brought it down gains temporary hit points (Dark One's Blessing).
   if (h.current <= 0) darkOnesBlessing(credited);
+  // A warlock's kill gives a pact slot back, and a hexed foe's more (Hex's harvest, systems/PactMagic.ts).
+  if (h.current <= 0) pactKill(credited, mob);
   // The damage over its head, in red (with its kind, unless a weapon's).
   logHurt(mob, dealt, type);
   // A blow breaks a charm (Hypnotic Gaze, an illusion's hold) and wakes a sleeper.

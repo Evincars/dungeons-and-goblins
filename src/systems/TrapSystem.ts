@@ -9,6 +9,7 @@ import { text } from '../core/texts';
 import { run } from '../game/Run';
 import { isStanding } from '../game/Fallen';
 import { hurtPlayer } from './CombatSystem';
+import { characterSheet } from '../rules/CharacterSheet';
 import { logLine } from './RollLogSystem';
 import { recordEvent } from './CombatLogSystem';
 
@@ -61,7 +62,9 @@ function spring(trap: Trap, player: Player): void {
   trap.spikeTrap.sprung = true;
   trap.spikeTrap.ticks = 0;
   const die = spikeDie(run.depth);
-  const damage = rollDie(die);
+  // A Dungeon Delver knows the spikes are coming: they deal half.
+  const rolled = rollDie(die);
+  const damage = characterSheet(player).feats.trapResistance ? Math.floor(rolled / 2) : rolled;
   const dice = `1d${die}`;
   sound.playSound('sword_hit', trap.position.x, trap.position.y);
   logLine(player, text('roll.trap', { damage, dice }), 'hit');

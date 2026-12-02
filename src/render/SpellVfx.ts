@@ -101,7 +101,16 @@ export const SPELL_VFX: Readonly<Partial<Record<SpellId, SpellVfx>>> = {
   magic_weapon: { aura: 'magic-weapon' },
   flaming_sphere: { zone: 'flaming-sphere' },
   web: { burst: 'web' },
+  // The 4th to 6th levels' (the warlock's arcanum among them).
+  banishment: { cast: 'banishment-cast', impact: 'banishment' },
+  arcane_gate: { cast: 'arcane-gate-cast' },
+  create_undead: { cast: 'necrotic-cast', impact: 'create-undead' },
+  eyebite: { cast: 'eyebite-cast', impact: 'eyebite' },
+  flesh_to_stone: { cast: 'flesh-to-stone-cast', impact: 'flesh-to-stone' },
 };
+
+/** Arcane Gate's portals turn while they stand (systems/VfxSystem.ts follows every gate of the world). */
+export const GATE_VFX: VfxEffectId = 'arcane-gate';
 
 /**
  * The flasks', poisons', potions' and elixirs' particles (src/data/throwables.json; systems/ThrowSystem.ts, systems/Potions.ts):
@@ -163,9 +172,10 @@ export const AURA_BUFFS: readonly AuraBuff[] = ['bladeWard', 'shield', 'stoneski
  */
 export const HOLD_AURAS = {
   paralyzed: 'hold-aura', laughing: 'laughter-aura', maddened: 'madness-aura', enfeebled: 'enfeebled-aura',
+  sickened: 'sickened-aura', petrifying: 'stone-aura', petrified: 'stone-aura',
 } as const satisfies Readonly<Record<string, VfxEffectId>>;
 export type AuraHold = keyof typeof HOLD_AURAS;
-export const AURA_HOLDS: readonly AuraHold[] = ['paralyzed', 'laughing', 'maddened', 'enfeebled'];
+export const AURA_HOLDS: readonly AuraHold[] = ['paralyzed', 'laughing', 'maddened', 'enfeebled', 'sickened', 'petrifying', 'petrified'];
 
 /** The mark a blow leaves for a round on a body (systems/Afflictions.ts), by its kind; acid's is poison's. */
 export const AFFLICTION_VFX = {

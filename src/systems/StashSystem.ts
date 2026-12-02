@@ -4,7 +4,7 @@ import { playerUsing } from './TargetSystem';
 import { logLine } from './RollLogSystem';
 import { sound } from '../audio/SoundPlayer';
 import { text } from '../core/texts';
-import { spawnDrops } from '../entities/Drops';
+import { foundCoins, spawnDrops } from '../entities/Drops';
 
 /**
  * Stashes: the barrels, crates, coffins, urns and sacks on the floor can be opened. A player in reach who presses
@@ -21,7 +21,7 @@ export function updateStashes(): void {
     if (!finder) continue;
     sound.playSound('search', stash.position.x, stash.position.y);
     const { coins, gear } = stash.stash;
-    if (coins > 0) pay(finder, coins);
+    if (coins > 0) pay(finder, foundCoins(finder, coins));
     if (gear) spawnDrops(stash.position.x, stash.position.y, 'tomb', finder);
     if (coins <= 0 && !gear) logLine(finder, text('roll.empty'), 'miss');
     world.addComponent(stash, 'removed', true);

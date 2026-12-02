@@ -1,3 +1,4 @@
+import { PACT_GROUPS, pactBindLimit, pactGroup } from './PactMagic';
 import type { EquipSlot, InventoryItem, SummonKind, TransmuterStone } from '../world';
 import { armorRule, isShield, weaponRule } from './Equipment';
 import type { WeaponBase } from './WeaponTable';
@@ -34,9 +35,27 @@ const WIZARD_BINDS = [
 /** The highest spell level the bind table counts (a wizard of level 12 casts 6th-level spells at most). */
 export const BIND_TOP_LEVEL = WIZARD_BINDS[0].length - 1;
 
-/** Whether this class is held to the bind table (only the Wizard, for now). */
+/** Whether this class is held to a bind table: the Wizard's by spell level, the Warlock's narrow arsenal (rules/PactMagic.ts). */
 export function hasBindLimits(cls: HeroClass): boolean {
-  return cls.dndClass === 'wizard';
+  return cls.dndClass === 'wizard' || cls.dndClass === 'warlock';
+}
+
+const WIZARD_GROUPS: readonly number[] = WIZARD_BINDS[0].map((_, level) => level);
+const WARLOCK_GROUPS: readonly number[] = [PACT_GROUPS.cantrips, PACT_GROUPS.pact, PACT_GROUPS.arcanum];
+
+/** The groups a class's bound spells are counted in: a wizard's by the level they are cast at, a warlock's cantrips, pact spells and arcanum. */
+export function bindGroups(cls: HeroClass): readonly number[] {
+  return cls.dndClass === 'warlock' ? WARLOCK_GROUPS : WIZARD_GROUPS;
+}
+
+/** The group a spell of this own level, bound at this cast level, counts in for the class. */
+export function bindGroupOf(cls: HeroClass, ownLevel: number, castLevel: number): number {
+  return cls.dndClass === 'warlock' ? pactGroup(ownLevel) : castLevel;
+}
+
+/** How many spells of a group the class may keep on the quick bar at this hero level. */
+export function classBindLimit(cls: HeroClass, heroLevel: number, group: number): number {
+  return cls.dndClass === 'warlock' ? pactBindLimit(heroLevel, group) : bindLimit(heroLevel, group);
 }
 
 /** How many spells bound at `spellLevel` (0: cantrips) a wizard of this level may keep on the quick bar. */
@@ -119,4 +138,6 @@ export const DECOY_STATS = { ac: 10, health: 20, ticks: 3600 } as const;
 export const UNDEAD_STATS = {
   zombie: { ac: 8, health: 22, attackBonus: 3, damage: { count: 1, sides: 6, bonus: 1 } },
   skeleton: { ac: 13, health: 13, attackBonus: 4, damage: { count: 1, sides: 6, bonus: 2 } },
+  // Create Undead's: the SRD mummy (its rotting fist), a little lighter in hit points.
+  mummy: { ac: 11, health: 45, attackBonus: 5, damage: { count: 2, sides: 6, bonus: 3 } },
 } as const satisfies Record<SummonKind, { ac: number; health: number; attackBonus: number; damage: Dice }>;

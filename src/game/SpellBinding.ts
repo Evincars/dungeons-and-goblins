@@ -4,6 +4,8 @@ import { requestBind } from './PlayerActions';
 import { roomToBind } from '../rules/Spellbook';
 import type { QuickBinding } from '../rules/Spellbook';
 import { text } from '../core/texts';
+import { heroClass } from '../rules/Classes';
+import { isPactLevel } from '../rules/PactMagic';
 
 /**
  * Putting a spell on the quick bar: the inventory's Skills tab picks the spell and the level to cast it at, the quick bar
@@ -25,9 +27,11 @@ export function bindRefusal(): string | null {
   return pending ? refused : null;
 }
 
-/** The kind of spell a binding is, as the prompt names it: a cantrip, or a spell of its level. */
-export function bindKind(binding: QuickBinding): string {
-  return binding.level === 0 ? text('skills.bind_cantrip') : text('skills.bind_level', { level: binding.level });
+/** The kind of spell a binding is, as the prompt names it: a cantrip, or a spell of its level (a warlock's: a pact spell, an arcanum). */
+export function bindKind(binding: QuickBinding, warlock = false): string {
+  if (binding.level === 0) return text('skills.bind_cantrip');
+  if (!warlock) return text('skills.bind_level', { level: binding.level });
+  return isPactLevel(binding.level) ? text('skills.bind_pact') : text('skills.bind_arcanum');
 }
 
 /** The spell being bound, if the player is choosing a square for one. */
@@ -86,7 +90,7 @@ export function abandonBinding(): void {
 export function finishBinding(player: Player, slot: number): void {
   if (!pending || slot < 0 || slot >= QUICK_SLOTS) return;
   if (!roomToBind(player, pending.spell, pending.level, slot)) {
-    refused = bindKind(pending);
+    refused = bindKind(pending, heroClass(player.heroClass).dndClass === 'warlock');
     return;
   }
   requestBind(player, slot, pending.spell, pending.level, pending.damageType, pending.variant);

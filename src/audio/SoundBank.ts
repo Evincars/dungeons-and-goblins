@@ -368,6 +368,11 @@ export const SPELL_SOUNDS = {
   armor_of_agathys: 'cast_ray_of_frost',
   dimension_door: 'cast_healing_word',
   evards_black_tentacles: 'cast_chill_touch',
+  banishment: 'cast_guiding_bolt',
+  arcane_gate: 'cast_magic_missile',
+  create_undead: 'cast_chill_touch',
+  eyebite: 'cast_vicious_mockery',
+  flesh_to_stone: 'cast_thunderwave',
 } as const satisfies Record<SpellId, SfxName>;
 
 export const SPELL_IMPACTS = {

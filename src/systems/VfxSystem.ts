@@ -4,7 +4,7 @@ import type { Entity } from '../world';
 import { world } from '../world';
 import { TICKS_PER_SECOND } from '../rules/Spells';
 import { vfxEffect, vfxPoint, vfxRenderer } from '../render/Vfx';
-import { AFFLICTION_VFX, AURA_BUFFS, AURA_HOLDS, BUFF_AURAS, FLASK_FLIGHT, HASTE_AURA, HOLD_AURAS, LASTING_VFX, SHEEN_RADIUS, SPELL_VFX } from '../render/SpellVfx';
+import { GATE_VFX, AFFLICTION_VFX, AURA_BUFFS, AURA_HOLDS, BUFF_AURAS, FLASK_FLIGHT, HASTE_AURA, HOLD_AURAS, LASTING_VFX, SHEEN_RADIUS, SPELL_VFX } from '../render/SpellVfx';
 import { hasted } from '../rules/Elixirs';
 import { AFFLICTION_KINDS } from '../world';
 import { hiddenHere } from './Invisibility';
@@ -39,6 +39,7 @@ const trails = new Map<Entity, { effect: PixiVfxEffectInstance; at: [number, num
 /** Trails whose projectile is gone: they shed no more, and go once their last sparks have faded. */
 const fading: PixiVfxEffectInstance[] = [];
 const zones = world.with('position', 'zone');
+const gates = world.with('position', 'arcaneGate');
 /** Heroes a potion works on (a Potion of Speed's haste shows round them). */
 const potioned = world.with('position', 'potion');
 const buffed = world.with('position', 'buffs');
@@ -247,6 +248,7 @@ function followLasting(gameLayer: Container): void {
     spot.z = hero.position.y + IN_FRONT;
     follow(hero, 'haste', HASTE_AURA, hasted(hero.potion, hero.buffs) && !hero.removed && !hiddenHere(hero), spot, gameLayer);
   }
+  for (const gate of gates) followGate(gate, gameLayer);
   for (const zone of zones) {
     const look = SPELL_VFX[zone.zone.spell]?.zone;
     if (!look) continue;
@@ -255,6 +257,18 @@ function followLasting(gameLayer: Container): void {
     spot.z = zone.position.y + IN_FRONT;
     follow(zone, 'zone', look, !zone.removed, spot, gameLayer);
   }
+}
+
+/** Arcane Gate's two portals, each turning where it stands for as long as the gate does. */
+function followGate(gate: (typeof gates)['entities'][number], gameLayer: Container): void {
+  spot.x = gate.position.x;
+  spot.y = gate.position.y;
+  spot.z = gate.position.y - IN_FRONT;
+  follow(gate, 'gate:a', GATE_VFX, !gate.removed, spot, gameLayer);
+  spot.x = gate.arcaneGate.bx;
+  spot.y = gate.arcaneGate.by;
+  spot.z = gate.arcaneGate.by - IN_FRONT;
+  follow(gate, 'gate:b', GATE_VFX, !gate.removed, spot, gameLayer);
 }
 
 const burningSurfaces = world.with('position', 'surface');
@@ -337,7 +351,10 @@ const SIGN_MIDDLE = 9;
 /** A seer's glimmer is at their eyes, this far above their feet. */
 const EYES = 26;
 /** The key each hold's aura and each mark follows its body by (made once, so following allocates nothing). */
-const HOLD_KEYS = { paralyzed: 'hold:paralyzed', laughing: 'hold:laughing', maddened: 'hold:maddened', enfeebled: 'hold:enfeebled' } as const;
+const HOLD_KEYS = {
+  paralyzed: 'hold:paralyzed', laughing: 'hold:laughing', maddened: 'hold:maddened', enfeebled: 'hold:enfeebled', sickened: 'hold:sickened',
+  petrifying: 'hold:petrifying', petrified: 'hold:petrified',
+} as const;
 const MARK_KEYS = { fire: 'mark:fire', poison: 'mark:poison', acid: 'mark:acid', cold: 'mark:cold', lightning: 'mark:lightning' } as const;
 
 /** The sword over the head of a hero whose weapon a spell shapes: its glints (Magic Weapon) or gloom (Shadow Blade). */

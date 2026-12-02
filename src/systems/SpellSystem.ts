@@ -1,7 +1,9 @@
+import { castArcaneGate } from './ArcaneGate';
+import { isPactSpell, pactCastLevel, pactOf, pactRecharge, spendPactSlot } from './PactMagic';
 import { blessedHealer } from './Divinity';
 import { spellName } from '../rules/Names';
 import { repel } from './ClassReactions';
-import { corpseAt, raiseCorpse } from './SummonSystem';
+import { corpseAt, raiseCorpse, tooMighty } from './SummonSystem';
 import { world, q, isActivePlayer, isPlayer, isTarget, QUICK_SLOTS, Team } from '../world';
 import { bindingActionId } from '../rules/WeaponActions';
 import type { WeaponActionId } from '../rules/WeaponActions';
@@ -65,10 +67,11 @@ import { allyAt, allyInReach, castOnAlly } from './AllySpells';
 import { castFogCloud } from './FogCloud';
 import { elementalHit } from './WeaponHits';
 import { castHex, foeAt, foeInReach, foeSaveModifier, heroHeld, holdOnHit, isAreaHex, slowedPeriod } from './SpellHolds';
+import type { HexKind } from './SpellHolds';
 import { revealOnAct } from './Invisibility';
 import { castGust } from './GustOfWind';
 import { castMistyStep, stepTarget } from './MistyStep';
-import { boundVariant, isCurse } from '../rules/SpellVariants';
+import { EYEBITE_HOLDS, boundVariant, isCurse, isEyebite } from '../rules/SpellVariants';
 import type { CurseKind } from '../rules/SpellVariants';
 import type { SpellVariant } from '../rules/SpellVariants';
 import type { HoldKind } from '../rules/Conditions';
@@ -249,11 +252,17 @@ function castTarget(caster: Player, def: SpellDef, level: Level): { x: number; y
     refuse(caster, text('roll.counter_auto', { spell: spellName(def.id) }));
     return null;
   }
-  if (def.kind === 'raise' && !corpseAt(caster, target.x, target.y, def.range)) {
+  const corpse = def.kind === 'raise' ? corpseAt(caster, target.x, target.y, def.range) : undefined;
+  if (def.kind === 'raise' && !corpse) {
     refuse(caster, text('roll.no_corpse'));
     return null;
   }
-  if (def.kind !== 'teleport') return target;
+  // Create Undead raises only a foe weaker than the caster.
+  if (corpse && def.raises === 'mummy' && tooMighty(caster, corpse)) {
+    refuse(caster, text('roll.corpse_too_mighty'));
+    return null;
+  }
+  if (def.kind !== 'teleport' && def.kind !== 'gate') return target;
   const step = stepTarget(level, caster, def, target.x, target.y);
   if (!step) refuse(caster, text('roll.no_place'));
   return step;
@@ -349,7 +358,10 @@ function startCast(caster: Player, level: Level): void {
     return;
   }
   // Spells of the wider lists are bound but not worked yet: only those in src/data/spells.json go off.
-  const def = binding && isSpellId(binding.spell) ? castDef(SPELLS[binding.spell], binding.level, caster.playerStats.level) : null;
+  // A warlock's pact spell goes off at their highest slot level, whatever level it was bound at (systems/PactMagic.ts).
+  const pact = !!binding && isPactSpell(caster, binding.spell);
+  const castLevel = pact ? pactCastLevel(caster) : binding?.level ?? 0;
+  const def = binding && isSpellId(binding.spell) ? castDef(SPELLS[binding.spell], castLevel, caster.playerStats.level) : null;
   if (!binding || !def) {
     refuse(caster, text('roll.no_spell'));
     return;
@@ -361,26 +373,42 @@ function startCast(caster: Player, level: Level): void {
   }
   const slot = caster.playerInput.spellSlot;
   const book = caster.spellbook ?? (caster.spellbook = { recovery: Array.from({ length: QUICK_SLOTS }, () => 0) });
-  const left = book.recovery[slot] ?? 0;
-  if (left > 0) {
-    refuse(caster, text('roll.spell_recovering', { seconds: (left / TICKS_PER_SECOND).toFixed(1) }));
-    return;
-  }
+  if (pact ? !pactReady(caster) : !squareReady(caster, book.recovery[slot] ?? 0)) return;
   const aim = caster.aimVector ?? { x: 0, y: 1 };
   const target = castTarget(caster, def, level);
   if (!target) return;
   const variant = boundVariant(binding);
   world.addComponent(caster, 'casting', {
-    ticks: 0, dirX: aim.x, dirY: aim.y, released: false, spell: def.id, level: binding.level, targetX: target.x, targetY: target.y,
+    ticks: 0, dirX: aim.x, dirY: aim.y, released: false, spell: def.id, level: castLevel, targetX: target.x, targetY: target.y,
     ...(binding.damageType ? { damageType: binding.damageType } : {}), ...(variant ? { variant } : {}),
   });
-  // Slowed (Slow): a spell recovers twice as slowly.
-  book.recovery[slot] = def.recoveryTicks * slowedPeriod(caster);
+  // A pact spell spends a pact slot and keeps no recovery of its own; any other recovers on its square, twice as slowly while
+  // slowed (Slow).
+  if (pact) spendPactSlot(caster);
+  else book.recovery[slot] = def.recoveryTicks * slowedPeriod(caster);
   caster.castCooldown = SPELL_STATS.cooldown * slowedPeriod(caster);
 }
 
-/** The condition a hex holds its target in: the one bound (Blindness or Deafness), else the spell's own (a curse is `cursed`). */
-function holdFor(def: SpellDef, variant: SpellVariant | undefined): HoldKind | 'charmed' {
+/** Whether the square's spell has recovered; else the caster says how long it still needs. */
+function squareReady(caster: Player, left: number): boolean {
+  if (left <= 0) return true;
+  refuse(caster, text('roll.spell_recovering', { seconds: (left / TICKS_PER_SECOND).toFixed(1) }));
+  return false;
+}
+
+/** Whether a warlock has a pact slot ready; else they say how long until the next comes back. */
+function pactReady(caster: Player): boolean {
+  if ((pactOf(caster)?.charges ?? 0) > 0) return true;
+  refuse(caster, text('roll.no_pact_slots', { seconds: (pactRecharge(caster) / TICKS_PER_SECOND).toFixed(1) }));
+  return false;
+}
+
+/**
+ * The condition a hex holds its target in: the one bound (Blindness or Deafness; Eyebite's sleep, panic or sickness), else the
+ * spell's own (a curse is `cursed`).
+ */
+function holdFor(def: SpellDef, variant: SpellVariant | undefined): HexKind {
+  if (isEyebite(variant)) return EYEBITE_HOLDS[variant];
   if (variant && !isCurse(variant)) return variant;
   return def.condition ?? 'charmed';
 }
@@ -388,7 +416,10 @@ function holdFor(def: SpellDef, variant: SpellVariant | undefined): HoldKind | '
 /** Animate Dead: the fallen foe aimed at rises as the caster's undead (it may have been cleared away since the cast began). */
 function castRaise(caster: Player, def: SpellDef, x: number, y: number): void {
   const corpse = corpseAt(caster, x, y, def.range);
-  if (corpse) raiseCorpse(caster, corpse);
+  if (!corpse || (def.raises === 'mummy' && tooMighty(caster, corpse))) return;
+  raiseCorpse(caster, corpse, def.raises);
+  const look = SPELL_VFX[def.id]?.impact;
+  if (look && corpse.position) playVfx(look, corpse.position.x, corpse.position.y, 0);
 }
 
 /** Bestow Curse's curse as bound (its first, curse on attacks, when none was). */
@@ -596,6 +627,9 @@ function warMagic(caster: Player, spell: SpellDef): void {
   else bonusSwing(caster);
 }
 
+/** The spells that flare in the caster's hands as they go off (their `cast` particles, render/SpellVfx.ts). */
+const CAST_IN_HANDS: ReadonlySet<SpellDef['kind']> = new Set(['bolt', 'missiles', 'sleep', 'hex', 'raise', 'gate']);
+
 /** The cast reaches its release frame: the spell goes off, by its kind. */
 function release(caster: Player, cast: NonNullable<Entity['casting']>): void {
   const base = cast.spell ? SPELLS[cast.spell] : null;
@@ -608,7 +642,7 @@ function release(caster: Player, cast: NonNullable<Entity['casting']>): void {
   revealOnAct(caster);
   // Mage Armour cast while it is on is switched off: nothing went off, so nothing follows from it (a ward, War Magic).
   if (def.kind === 'buff' && !castBuff(caster, def)) return;
-  if (def.kind === 'bolt' || def.kind === 'missiles' || def.kind === 'sleep' || def.kind === 'hex') playCastArt(caster, def, cast.dirX, cast.dirY);
+  if (CAST_IN_HANDS.has(def.kind)) playCastArt(caster, def, cast.dirX, cast.dirY);
   if (def.kind === 'bolt') castBolt(caster, def, cast.dirX, cast.dirY);
   else if (def.kind === 'sleep') castSleep(caster, def, cast.dirX, cast.dirY);
   else if (def.kind === 'ally') castOnAlly(caster, def, targetX, targetY);
@@ -617,6 +651,7 @@ function release(caster: Player, cast: NonNullable<Entity['casting']>): void {
   else if (def.kind === 'gust') castGust(caster, def, cast.dirX, cast.dirY);
   else if (def.kind === 'teleport') castMistyStep(caster, targetX, targetY);
   else if (def.kind === 'raise') castRaise(caster, def, targetX, targetY);
+  else if (def.kind === 'gate') castArcaneGate(caster, def, targetX, targetY);
   else if (def.kind === 'missiles') castMissiles(caster, def, cast.dirX, cast.dirY);
   else if (def.kind === 'burst') castBurst(caster, def, targetX, targetY, cast.dirX, cast.dirY);
   else if (def.kind === 'zone') castZone(caster, def, cast.level ?? base.level, targetX, targetY);

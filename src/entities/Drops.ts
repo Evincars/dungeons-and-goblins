@@ -39,7 +39,7 @@ type DropHandlers = { [K in Drop['kind']]: (x: number, y: number, drop: Extract<
 const GEAR = [...HAND_WEAPONS, ...SHIELDS, ...ARMORS];
 
 const DROP_HANDLERS: DropHandlers = {
-  coins: (_x, _y, drop, finder) => { if (finder) pay(finder, drop.min + Math.floor(Math.random() * (drop.max - drop.min + 1))); },
+  coins: (_x, _y, drop, finder) => { if (finder) pay(finder, foundCoins(finder, drop.min + Math.floor(Math.random() * (drop.max - drop.min + 1)))); },
   // Straight to whoever found it (said over their head); a rare piece in co-op goes to the party's roll instead,
   // and what the finder can't carry lands on the floor, to be taken with E.
   gear: (x, y, drop, finder) => {
@@ -58,6 +58,11 @@ const DROP_HANDLERS: DropHandlers = {
 const CHEST_MAGIC_PERCENT = 20;
 const MAGIC_BONUS_WEIGHTS = [{ bonus: 1, weight: 70 }, { bonus: 2, weight: 25 }, { bonus: 3, weight: 5 }] as const;
 const PERCENT = 100;
+
+/** The coins a hero finds in a chest or a stash: Dungeon Delver turns up more (src/data/feats.json `goldFind`, percent). */
+export function foundCoins(finder: Player, coins: number): number {
+  return Math.floor(coins * (1 + characterSheet(finder).feats.goldFind / PERCENT));
+}
 
 /** The chance (percent) that gear this hero finds in a chest is magical. */
 export function chestMagicPercent(finder: Player | undefined): number {

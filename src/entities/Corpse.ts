@@ -1,5 +1,6 @@
 import { world } from '../world';
 import type { Entity } from '../world';
+import { challengeRating } from '../rules/Monsters';
 
 /**
  * A dead enemy stays where it fell: once its death clip has played (systems/DeathSystem.ts), it is swapped for a corpse — no
@@ -21,6 +22,10 @@ export function createCorpse(dead: Entity): Entity | null {
   return world.add({
     position: { x: at.x, y: at.y },
     yOffset: dead.yOffset ?? 0,
-    corpse: { def: character.def, flipX: character.flipX, scale: dead.visual?.scale ?? 1, seed: Math.floor(Math.random() * 2 ** 31) },
+    corpse: {
+      def: character.def, flipX: character.flipX, scale: dead.visual?.scale ?? 1, seed: Math.floor(Math.random() * 2 ** 31),
+      // How mighty it was (Create Undead raises only a foe below the caster's level).
+      ...(dead.mobType ? { cr: challengeRating(dead.mobType) } : {}),
+    },
   });
 }

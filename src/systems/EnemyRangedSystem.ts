@@ -160,11 +160,18 @@ function burstCentre(mob: Shooter, def: SpellDef, hero: Player): Point {
  * What a spell would be worth now: its mean damage, times the darts it looses or the heroes its burst catches; holding a hero
  * not yet held (Hold Person) as much as a strong blow; a gust of wind only where it would blow a hero over a brink.
  */
+/** Whether an enemy's hex would hold this hero now; it never banishes one (a hero sent off the map would leave their screen). */
+function hexable(def: SpellDef, hero: Player): boolean {
+  const kind = def.condition;
+  if (!kind || kind === 'charmed' || kind === 'banished') return false;
+  return !heldIn(hero, kind) && takes(def, kind, hero);
+}
+
 function spellValue(level: Level, mob: Shooter, def: SpellDef, hero: Player): number {
   const mean = diceRange(def.damage).average;
   if (def.kind === 'bolt') return mean;
   if (def.kind === 'missiles') return mean * def.count;
-  if (def.kind === 'hex') return def.condition && def.condition !== 'charmed' && !heldIn(hero, def.condition) && takes(def, def.condition, hero) ? HEX_WORTH : 0;
+  if (def.kind === 'hex') return hexable(def, hero) ? HEX_WORTH : 0;
   if (def.kind === 'gust') return gustWorth(level, mob, def, hero);
   if (def.kind !== 'burst') return 0;
   const centre = burstCentre(mob, def, hero);

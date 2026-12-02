@@ -9,7 +9,8 @@ import type { Build } from '../rules/Build';
 import { CLASS_FEATURE_LIST, featureBinding, featuresAt } from '../rules/ClassFeatures';
 import { isWizardSchool, schoolOf } from '../rules/Archetypes';
 import type { WizardSchool } from '../rules/Archetypes';
-import { BIND_TOP_LEVEL, bindLimit, hasBindLimits } from '../rules/Schools';
+import { bindGroups, classBindLimit, hasBindLimits } from '../rules/Schools';
+import { PACT_GROUPS } from '../rules/PactMagic';
 import { bindKind } from '../game/SpellBinding';
 import { wrapLines } from './InfoTooltip';
 import type { FeatureDef } from '../rules/ClassFeatures';
@@ -125,6 +126,13 @@ const REFUSAL_UPDATES = 180;
  * the top right, counters tell how many cantrips and spells of each level are bound and how many may be
  * (src/rules/Schools.ts); with a level full, the hint says so instead of starting to bind.
  */
+/** A bind counter: "Cantrips 2/3", a wizard's "Level 1 1/2", a warlock's "Pact spells 2/3" and "Mystic Arcanum 0/1". */
+function counterText(warlock: boolean, group: number, used: number, limit: number): string {
+  if (group === 0) return text('skills.binds.cantrips', { used, limit });
+  if (!warlock) return text('skills.binds.level', { level: group, used, limit });
+  return group === PACT_GROUPS.pact ? text('skills.binds.pact', { used, limit }) : text('skills.binds.arcanum', { used, limit });
+}
+
 export class SpellsPanel {
   readonly view = new Container();
   private readonly content = new Container();
@@ -280,9 +288,9 @@ export class SpellsPanel {
    */
   private addTop(top: number, level: number): number {
     const right = this.area.x + this.area.w - PAD - SCROLLBAR_W;
-    const counted = this.player && hasBindLimits(heroClass(this.player.heroClass));
-    for (let spellLevel = 0; counted && spellLevel <= BIND_TOP_LEVEL; spellLevel++) {
-      if (bindLimit(level, spellLevel) <= 0) continue;
+    const cls = this.player ? heroClass(this.player.heroClass) : null;
+    for (const spellLevel of cls && hasBindLimits(cls) ? bindGroups(cls) : []) {
+      if (!cls || classBindLimit(cls, level, spellLevel) <= 0) continue;
       const label = new PixelLabel('', { color: COUNTER_FREE, align: 'right', shadow: true });
       label.position.set(Math.round(right), Math.round(top + this.counters.length * LINE_H));
       this.content.addChild(label);
@@ -303,10 +311,11 @@ export class SpellsPanel {
     const player = this.player;
     if (!player) return;
     const level = player.playerStats.level;
+    const cls = heroClass(player.heroClass);
     for (const { level: spellLevel, label } of this.counters) {
       const used = boundAtLevel(player, spellLevel);
-      const limit = bindLimit(level, spellLevel);
-      label.text = spellLevel === 0 ? text('skills.binds.cantrips', { used, limit }) : text('skills.binds.level', { level: spellLevel, used, limit });
+      const limit = classBindLimit(cls, level, spellLevel);
+      label.text = counterText(cls.dndClass === 'warlock', spellLevel, used, limit);
       label.fill = used > limit ? COUNTER_OVER : used === limit ? COUNTER_FULL : COUNTER_FREE;
     }
   }
@@ -405,7 +414,7 @@ export class SpellsPanel {
   /** Starts binding the spell at this level (with the kind of damage picked for it), if a square can take it; else the hint says why not. */
   private bind(spell: CatalogSpell, level: number, damageType?: DamageType, variant?: SpellVariant): void {
     if (this.player && !roomSomewhere(this.player, spell.id, level)) {
-      this.refuse(bindKind({ spell: spell.id, level }));
+      this.refuse(bindKind({ spell: spell.id, level }, heroClass(this.player.heroClass).dndClass === 'warlock'));
       return;
     }
     beginBinding({ spell: spell.id, level, ...(damageType ? { damageType } : {}), ...(variant ? { variant } : {}) });

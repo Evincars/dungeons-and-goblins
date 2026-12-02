@@ -1,3 +1,5 @@
+import { pactRecharge } from '../systems/PactMagic';
+import { pactSlots } from '../rules/PactMagic';
 import { Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
 import { localPlayer } from '../world';
 import type { Player } from '../world';
@@ -254,10 +256,22 @@ function battleLines(player: Player, cls: DndClass): Line[] {
   return lines;
 }
 
+/** A warlock's pact slots ready (a count on Pact Magic's icon), its clock running while the next comes back (systems/PactMagic.ts). */
+function pactLines(player: Player, cls: DndClass): Line[] {
+  const pact = player.pactSlots;
+  if (!pact) return [];
+  const max = pactSlots(player.playerStats.level);
+  const left = pactRecharge(player);
+  return [{
+    content: text('hud.pact', { left: pact.charges, max }), color: pact.charges > 0 ? READY_COLOR : THEME.muted,
+    about: featureAbout(cls, 'pact_magic'), badge: String(pact.charges), permanent: true, ...(left > 0 ? { timer: { key: 'pact', left } } : {}),
+  }];
+}
+
 /** Every icon the hero's HUD shows now: theirs for good first, then what comes and goes. */
 function linesOf(player: Player): Line[] {
   const cls = heroClass(player.heroClass).dndClass;
-  const all = [...featureLines(player, cls), ...schoolLines(player, cls), ...spellLines(player), ...featLines(player), ...battleLines(player, cls)];
+  const all = [...pactLines(player, cls), ...featureLines(player, cls), ...schoolLines(player, cls), ...spellLines(player), ...featLines(player), ...battleLines(player, cls)];
   return [...all.filter((line) => line.permanent), ...all.filter((line) => !line.permanent)];
 }
 

@@ -48,6 +48,8 @@ export const VFX_EFFECTS = [
   'potion-heal', 'heal-pillar', 'potion-speed', 'haste-aura', 'potion-heroism', 'elixir-strength', 'elixir-barkskin',
   'elixir-fire', 'elixir-cold', 'elixir-lightning', 'elixir-poison', 'elixir-acid',
   'potion-splash', 'poison-splash', 'acid-vial', 'holy-water', 'scroll-read',
+  'banishment-cast', 'banishment', 'arcane-gate-cast', 'arcane-gate-open', 'arcane-gate', 'arcane-gate-step', 'create-undead',
+  'eyebite-cast', 'eyebite', 'sickened-aura', 'flesh-to-stone-cast', 'flesh-to-stone', 'stone-aura', 'pact-slot', 'life-drink', 'hex-harvest',
 ] as const;
 export type VfxEffectId = (typeof VFX_EFFECTS)[number];
 

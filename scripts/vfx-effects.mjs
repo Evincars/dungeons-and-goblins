@@ -994,6 +994,94 @@ effect('scroll-read', 1.4, [
   emitter('runes', once(0.15, { max: 16, rate: 120, ring: 0.6, life: [0.3, 0.5], orbit: 4, radial: 1.5, size: [0.16, 0.05], colors: C4.gold })),
 ]);
 
+// ── The warlock's and the 4th to 6th levels' spells ──────────────────────────
+
+const C8 = {
+  rift: gradient([[0, [1, 1, 1]], [0.35, [0.85, 0.75, 1]], [1, [0.45, 0.3, 0.95]]], [[0, 1], [0.6, 0.8], [1, 0]]),
+  riftDark: gradient([[0, [0.35, 0.2, 0.6]], [1, [0.08, 0.03, 0.2]]], [[0, 0], [0.3, 0.7], [1, 0]]),
+  gate: gradient([[0, [0.9, 0.97, 1]], [0.4, [0.45, 0.6, 1]], [1, [0.35, 0.15, 0.85]]], [[0, 0.95], [0.6, 0.8], [1, 0]]),
+  gateCore: gradient([[0, [0.25, 0.15, 0.55]], [1, [0.05, 0.02, 0.15]]], [[0, 0], [0.3, 0.75], [1, 0]]),
+  grave: gradient([[0, [0.75, 1, 0.6]], [0.4, [0.35, 0.7, 0.3]], [1, [0.08, 0.2, 0.08]]], [[0, 0.95], [0.6, 0.7], [1, 0]]),
+  graveSmoke: gradient([[0, [0.15, 0.22, 0.12]], [1, [0.04, 0.06, 0.03]]], [[0, 0], [0.25, 0.6], [1, 0]]),
+  bandage: gradient([[0, [0.95, 0.9, 0.75]], [1, [0.6, 0.52, 0.38]]], [[0, 0.95], [0.7, 0.7], [1, 0]]),
+  eye: gradient([[0, [1, 0.85, 0.8]], [0.3, [0.95, 0.15, 0.15]], [1, [0.25, 0.02, 0.05]]], [[0, 1], [0.6, 0.8], [1, 0]]),
+  eyeDark: gradient([[0, [0.2, 0.02, 0.05]], [1, [0.02, 0, 0.01]]], [[0, 0], [0.3, 0.75], [1, 0]]),
+  sick: gradient([[0, [0.9, 1, 0.55]], [0.5, [0.6, 0.75, 0.15]], [1, [0.3, 0.38, 0.05]]], [[0, 0.9], [0.6, 0.6], [1, 0]]),
+  pact: gradient([[0, [1, 0.9, 1]], [0.35, [0.75, 0.35, 1]], [1, [0.3, 0.05, 0.55]]], [[0, 1], [0.6, 0.8], [1, 0]]),
+  blood: gradient([[0, [1, 0.6, 0.6]], [0.4, [0.85, 0.1, 0.15]], [1, [0.35, 0.02, 0.05]]], [[0, 1], [0.6, 0.8], [1, 0]]),
+};
+
+// Banishment: a violet rift tears open round the body, sucks it in and seals with a flash (and so it opens again as it comes back).
+effect('banishment-cast', 1, [
+  emitter('flare', once(0.06, { max: 8, rate: 140, life: [0.2, 0.3], size: [1, 0.3], colors: C8.rift, round: true })),
+  emitter('sparks', once(0.12, { max: 20, rate: 180, ring: 0.3, life: [0.25, 0.4], radial: 3, size: [0.12, 0.03], colors: C8.rift })),
+]);
+effect('banishment', 1.8, [
+  emitter('rift', once(0.4, { max: 70, rate: 220, ring: 1.6, at: [0, 0.6], life: [0.45, 0.7], radial: -2.6, orbit: 5, size: [0.22, 0.05], colors: C8.rift })),
+  emitter('void', once(0.3, { max: 12, rate: 50, at: [0, 0.6], life: [0.5, 0.8], size: [1.2, 2.2], colors: C8.riftDark, round: true, blend: 'alpha' })),
+  emitter('seal', once(0.06, { max: 6, rate: 120, at: [0, 0.6], life: [0.2, 0.3], size: [2, 0.4], colors: C8.rift, round: true, start: 0.45 })),
+]);
+// Arcane Gate: each portal opens with a ring flung out; while it stands, a disc of deep blue turns inside a ring of runes; a body
+// passing through leaves and comes out in a swirl of motes.
+effect('arcane-gate-cast', 1, [
+  emitter('flare', once(0.06, { max: 6, rate: 120, life: [0.2, 0.3], size: [1.2, 0.3], colors: C8.gate, round: true })),
+]);
+effect('arcane-gate-open', 1.4, [
+  emitter('ring', once(0.12, { max: 60, rate: 500, ring: 0.4, life: [0.35, 0.5], radial: 4, orbit: 3, size: [0.18, 0.04], colors: C8.gate })),
+  emitter('glow', once(0.06, { max: 6, rate: 100, life: [0.3, 0.45], size: [2, 0.6], colors: C8.gate, round: true })),
+]);
+effect('arcane-gate', 2, [
+  emitter('runes', { max: 40, rate: 24, ring: 1.2, life: [0.8, 1.2], orbit: 1.6, size: [0.16, 0.05], colors: C8.gate }),
+  emitter('core', { max: 10, rate: 5, ring: 0.6, filled: true, life: [1, 1.6], orbit: -1, size: [1, 1.6], colors: C8.gateCore, round: true, blend: 'alpha' }),
+  emitter('motes', { max: 16, rate: 8, ring: 0.9, filled: true, life: [0.6, 1], vmin: [-0.1, 0.3], vmax: [0.1, 0.9], size: [0.12, 0.03], colors: C8.gate, round: true }),
+]);
+effect('arcane-gate-step', 1.2, [
+  emitter('swirl', once(0.15, { max: 40, rate: 260, ring: 0.8, life: [0.35, 0.55], radial: -2, orbit: 6, size: [0.16, 0.04], colors: C8.gate })),
+  emitter('flash', once(0.05, { max: 4, rate: 80, life: [0.15, 0.25], size: [1.4, 0.4], colors: C8.gate, round: true })),
+]);
+// Create Undead: grave-green fire bursts out of the corpse, black smoke rolls off it and strips of old linen whirl up round it.
+effect('create-undead', 2, [
+  emitter('fire', once(0.4, { max: 60, rate: 160, ring: 1.4, filled: true, life: [0.5, 0.9], vmin: [-0.4, 1], vmax: [0.4, 2.6], drag: 0.6, size: [0.35, 0.08], colors: C8.grave, round: true })),
+  emitter('smoke', once(0.5, { max: 24, rate: 50, ring: 1.6, filled: true, life: [0.9, 1.4], vmin: [-0.3, 0.4], vmax: [0.3, 1.2], size: [0.8, 1.6], colors: C8.graveSmoke, round: true, blend: 'alpha' })),
+  emitter('linen', once(0.4, { max: 24, rate: 70, ring: 1, life: [0.6, 1], orbit: 4, vmin: [0, 0.6], vmax: [0, 1.6], size: [0.25, 0.12], colors: C8.bandage, blend: 'alpha' })),
+]);
+// Eyebite: two red-black eyes flare at the caster's face; on the foe, a dark crimson gaze closes in round its head.
+effect('eyebite-cast', 1, [
+  emitter('eyes', once(0.08, { max: 10, rate: 160, box: [0.5, 0.05], at: [0, 0.4], life: [0.25, 0.4], size: [0.4, 0.1], colors: C8.eye, round: true })),
+]);
+effect('eyebite', 1.6, [
+  emitter('gaze', once(0.3, { max: 50, rate: 200, ring: 1.3, at: [0, 0.9], life: [0.45, 0.7], radial: -2.4, size: [0.2, 0.05], colors: C8.eye })),
+  emitter('dark', once(0.2, { max: 10, rate: 60, at: [0, 0.9], life: [0.4, 0.6], size: [1, 1.6], colors: C8.eyeDark, round: true, blend: 'alpha' })),
+]);
+effect('sickened-aura', 1, [
+  emitter('drops', { max: 14, rate: 7, box: [0.7, 0.2], at: [0, 0.8], life: [0.5, 0.8], vmin: [-0.1, -0.6], vmax: [0.1, -0.2], gravity: 2, size: [0.16, 0.08], colors: C8.sick, round: true }),
+]);
+// Flesh to Stone: grey dust whirls in and grit falls off the body; while it hardens, flakes of stone keep crumbling off it.
+effect('flesh-to-stone-cast', 1, [
+  emitter('grit', once(0.12, { max: 20, rate: 180, ring: 0.3, life: [0.3, 0.45], radial: 2.5, size: [0.14, 0.06], colors: C3.stone, blend: 'alpha' })),
+]);
+effect('flesh-to-stone', 1.8, [
+  emitter('dust', once(0.35, { max: 40, rate: 140, ring: 1.6, at: [0, 0.6], life: [0.5, 0.8], radial: -2.2, orbit: 2, size: [0.6, 0.3], colors: C.dust, round: true, blend: 'alpha' })),
+  emitter('grit', once(0.4, { max: 40, rate: 110, box: [1, 1.6], at: [0, 0.6], life: [0.5, 0.9], vmin: [-0.3, -0.2], vmax: [0.3, 0.4], gravity: 4, size: [0.16, 0.1], colors: C3.stone, blend: 'alpha' })),
+]);
+effect('stone-aura', 1, [
+  emitter('flakes', { max: 20, rate: 9, box: [1, 1.6], life: [0.5, 0.8], vmin: [-0.1, -0.1], vmax: [0.1, 0.1], gravity: 3, size: [0.14, 0.1], colors: C3.stone, blend: 'alpha' }),
+]);
+// Pact Magic: a pact slot coming back is a violet spark gathering into the chest; Pact of the Blade's drink a red ribbon of
+// life drawn in; Hex's harvest violet and red together, rising off the warlock.
+effect('pact-slot', 1, [
+  emitter('motes', once(0.15, { max: 24, rate: 180, ring: 1, life: [0.3, 0.45], radial: -3, size: [0.14, 0.04], colors: C8.pact })),
+  emitter('spark', once(0.05, { max: 4, rate: 80, life: [0.15, 0.25], size: [0.9, 0.3], colors: C8.pact, round: true, start: 0.25 })),
+]);
+effect('life-drink', 1.2, [
+  emitter('ribbon', once(0.25, { max: 36, rate: 160, ring: 1.4, life: [0.35, 0.5], radial: -3.5, orbit: 3, size: [0.18, 0.05], colors: C8.blood, round: true })),
+]);
+effect('hex-harvest', 1.6, [
+  emitter('souls', once(0.3, { max: 40, rate: 150, ring: 1.6, life: [0.4, 0.6], radial: -3, orbit: 4, size: [0.2, 0.05], colors: C8.pact })),
+  emitter('blood', once(0.3, { max: 24, rate: 90, ring: 1.2, life: [0.35, 0.55], radial: -2.5, size: [0.16, 0.05], colors: C8.blood, round: true })),
+  emitter('rise', once(0.4, { max: 20, rate: 60, box: [0.8, 0.4], life: [0.6, 1], vmin: [-0.2, 0.8], vmax: [0.2, 1.8], size: [0.14, 0.03], colors: C8.pact })),
+]);
+
 // Effects no longer made are dropped from the project.
 for (const file of readdirSync(OUT)) {
   if (file.endsWith('.json') && !written.has(file)) unlinkSync(new URL(file, OUT));

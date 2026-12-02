@@ -1,3 +1,4 @@
+import { restPact } from '../systems/PactMagic';
 import { songOfRest } from '../systems/Divinity';
 import { restReactions } from '../systems/ClassReactions';
 import { q, localPlayer, REST_KINDS, isRestKind } from '../world';
@@ -149,6 +150,7 @@ function restHero(player: Player, kind: RestKind, dice: number): void {
   player.indomitableCooldown = 0;
   player.duelistCooldown = 0;
   restReactions(player);
+  restPact(player);
   restSchool(player, kind === 'long');
   if (kind === 'long') endUntilRest(player);
   restoreDice(player);

@@ -77,12 +77,12 @@ function crumble(undead: Entity): void {
  * The oldest undead the hero raised that still stands crumbles (a new one takes its place). Oldest by entity id, which
  * only grows: the query's own order changes as components come and go.
  */
-function crumbleOldest(owner: number): void {
+function crumbleOldest(owner: number, kind?: SummonKind): void {
   let oldest: Summon | undefined;
   let oldestId = Infinity;
   for (const undead of q.summons) {
     const id = world.id(undead) ?? Infinity;
-    if (undead.summon.owner !== owner || undead.removed || undead.health.current <= 0 || id >= oldestId) continue;
+    if (undead.summon.owner !== owner || undead.removed || undead.health.current <= 0 || id >= oldestId || !countsWith(undead, kind)) continue;
     oldest = undead;
     oldestId = id;
   }
@@ -107,7 +107,7 @@ export function raiseUndead(hero: Player, kind: SummonKind, canStand: (x: number
   const extraHealth = thralls ? hero.playerStats.level : 0;
   const bonus = thralls ? proficiencyBonus(hero.playerStats.level) : 0;
   for (let i = 0; i < count; i++) {
-    if (undeadOf(hero) >= undeadCap(hero)) crumbleOldest(owner);
+    if (undeadOf(hero, kind) >= undeadCap(hero)) crumbleOldest(owner, kind);
     const side = i % 2 === 0 ? -1 : 1;
     const x = hero.position.x + side * RAISE_OFFSET;
     const spot = canStand(x, hero.position.y) ? { x, y: hero.position.y } : hero.position;
@@ -139,27 +139,43 @@ export function corpseAt(caster: Player, x: number, y: number, range: number): E
  * Animate Dead, the spell: the fallen foe lying there rises as the hero's undead (a zombie, with the foe's own look, in the
  * grave's tint) and its corpse is gone; with as many standing as the hero may keep, the oldest crumbles. Returns whether one rose.
  */
-export function raiseCorpse(hero: Player, corpse: Entity): boolean {
+export function raiseCorpse(hero: Player, corpse: Entity, kind: SummonKind = RAISED_KIND): boolean {
   const owner = world.id(hero);
   const body = corpse.corpse;
   if (owner === undefined || !body || !corpse.position || corpse.removed) return false;
-  if (undeadOf(hero) >= undeadCap(hero)) crumbleOldest(owner);
+  if (undeadOf(hero, kind) >= capOf(hero, kind)) crumbleOldest(owner, kind);
   const { x, y } = corpse.position;
-  createUndead(RAISED_KIND, x, y, owner, 0, 0, { def: body.def, scale: body.scale });
+  createUndead(kind, x, y, owner, 0, 0, { def: body.def, scale: body.scale });
   playEffect(RAISE_EFFECT.shape, RAISE_EFFECT.colour, x, y, AIM_HEIGHT, RAISE_EFFECT.scale);
   world.addComponent(corpse, 'removed', true);
   return true;
 }
 
-/** What a corpse raised by the spell rises as. */
+/** What a corpse raised by Animate Dead rises as. */
 const RAISED_KIND = 'zombie';
+/** Create Undead's mummies a hero keeps at once (the oldest crumbles for a new one); they count apart from the rest. */
+const MUMMY_CAP = 1;
 
-/** How many undead the hero has raised that still stand. */
-export function undeadOf(hero: Player): number {
+/** How many the hero may keep of this kind: one mummy; of the others, one for every three wizard levels. */
+function capOf(hero: Player, kind: SummonKind): number {
+  return kind === 'mummy' ? MUMMY_CAP : undeadCap(hero);
+}
+
+/** Whether an undead counts with this kind: a mummy with mummies, any other with the rest. */
+const countsWith = (undead: Summon, kind: SummonKind | undefined): boolean =>
+  kind === undefined || (undead.summon.kind === 'mummy') === (kind === 'mummy');
+
+/** How many undead the hero has raised that still stand (of a kind's count, when given: mummies, or the rest). */
+export function undeadOf(hero: Player, kind?: SummonKind): number {
   const owner = world.id(hero);
   let count = 0;
-  for (const undead of q.summons) if (undead.summon.owner === owner && undead.health.current > 0) count++;
+  for (const undead of q.summons) if (undead.summon.owner === owner && undead.health.current > 0 && countsWith(undead, kind)) count++;
   return count;
+}
+
+/** Create Undead raises only a foe weaker than its caster: its challenge rating below their level (an unknown one will do). */
+export function tooMighty(hero: Player, corpse: Entity): boolean {
+  return (corpse.corpse?.cr ?? 0) >= hero.playerStats.level;
 }
 
 const distance = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.hypot(a.x - b.x, a.y - b.y);

@@ -14,6 +14,7 @@ import { DUMMY_HEAD, dummyLook } from './DungeonFactory';
 const UNDEAD_LOOKS = {
   zombie: { scale: 1.3, tint: 0x8f9a5a },
   skeleton: { scale: 1.15, tint: 0xb8b07a },
+  mummy: { scale: 1.3, tint: 0xc8b890 },
 } as const satisfies Record<SummonKind, { scale: number; tint: number }>;
 
 /** Their walking pace (an enemy's is 0.4 to 0.85), and how quickly a push fades. */

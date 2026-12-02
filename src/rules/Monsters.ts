@@ -154,3 +154,18 @@ export function randomMonsterWeapon(type: MobType): WeaponBase {
   const weapons = ranged && Math.random() < ranged.share ? ranged.weapons : MONSTERS[type].weapons;
   return weapons[MathUtils.randInt(0, weapons.length - 1)];
 }
+
+/** The SRD's experience by challenge rating: a monster's rating is the highest whose experience its own reaches. */
+const XP_BY_CR: ReadonlyArray<readonly [number, number]> = [
+  [0, 10], [0.125, 25], [0.25, 50], [0.5, 100], [1, 200], [2, 450], [3, 700], [4, 1100], [5, 1800], [6, 2300], [7, 2900],
+  [8, 3900], [9, 5000], [10, 5900], [11, 7200], [12, 8400], [13, 10000], [14, 11500], [15, 13000], [16, 15000], [17, 18000],
+  [18, 20000], [19, 22000], [20, 25000],
+];
+
+/** A monster's challenge rating, from the experience it gives (src/data/stats.json `xp`). */
+export function challengeRating(type: MobType): number {
+  const xp = MONSTERS[type].xp;
+  let cr = 0;
+  for (const [rating, needs] of XP_BY_CR) if (xp >= needs) cr = rating;
+  return cr;
+}

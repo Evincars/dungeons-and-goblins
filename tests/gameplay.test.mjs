@@ -8560,3 +8560,184 @@ test('the tips menu shows every tip once, a page holding as many whole tips as f
   assert.deepEqual(pages.flat(), [...HELP_TIPS]);
   assert.ok(pages.every((page) => page.length >= 1 && page.length * 50 <= 120));
 });
+
+const PactRules = await load('rules/PactMagic');
+const Pact = await load('systems/PactMagic');
+const Gate = await load('systems/ArcaneGate');
+
+/** A warlock of this level and patron, aiming at the point given, its quick bar's square 0 picked. */
+function warlockAt(level, heroLevel, x, y) {
+  const hero = classHero('warlock', heroLevel, 'fiend');
+  hero.inSafeRoom = true;
+  hero.aimVector = { x: 1, y: 0 };
+  world.addComponent(hero, 'aimWorld', { x, y });
+  hero.playerInput.spellSlot = 0;
+  return hero;
+}
+
+test('the warlock\'s Skills tab leaves out Enthral, Speak with Dead and Shadow Blade; a wizard still learns Shadow Blade', () => {
+  assert.ok(Spellbook.CATALOG.enthral.hidden && Spellbook.CATALOG.speak_with_dead.hidden);
+  const listed = (list) => Spellbook.listedSpells(list, 12).flat().map((s) => s.id);
+  assert.ok(!listed('warlock').includes('shadow_blade') && !listed('fiend').includes('shadow_blade'), 'not on a warlock\'s list');
+  assert.ok(listed('wizard').includes('shadow_blade'), 'on the wizard\'s');
+  assert.ok(!listed('warlock').includes('enthral'));
+});
+
+test('Dungeon Delver: half damage from spike traps, half as many coins again from chests and stashes, magical gear more often', async () => {
+  const { foundCoins, chestMagicPercent } = await load('entities/Drops');
+  const hero = playerAt(3, 3, 'fighter');
+  assert.equal(foundCoins(hero, 20), 20);
+  hero.build = { ...hero.build, improvements: [{ feat: 'dungeon_delver' }] };
+  const feats = sheetOf(hero).feats;
+  assert.equal(feats.goldFind, 50);
+  assert.ok(feats.trapResistance);
+  assert.equal(foundCoins(hero, 20), 30, 'twenty coins found are thirty');
+  assert.equal(chestMagicPercent(hero), 50, 'the 30% more of magical gear is kept');
+});
+
+test('Pact Magic: a warlock\'s spell spends a pact slot and goes off at their slot level; out of slots, nothing; they come back by themselves', () => {
+  world.clear();
+  const level = arena(16, 8);
+  assert.deepEqual([1, 2, 10, 11, 17].map(PactRules.pactSlots), [1, 2, 2, 3, 4]);
+  const goblin = mobAt(level, 'goblin', 8, 4);
+  const warlock = warlockAt(level, 5, goblin.position.x, goblin.position.y - 14);
+  boundOn(warlock, 0, 'hex');
+  useDieRoller(() => 10);
+  cast(level, warlock, 40);
+  assert.ok(Holds.hexedBy(goblin, world.id(warlock)), 'hexed');
+  assert.equal(warlock.pactSlots.charges, 1, 'one of two slots spent');
+  assert.equal(warlock.spellbook.recovery[0], 0, 'no recovery of its own');
+  assert.equal(Pact.pactCastLevel(warlock), 3, 'a 5th-level warlock casts at the 3rd level');
+  world.removeComponent(warlock, 'casting');
+  warlock.castCooldown = 0;
+  warlock.pactSlots.charges = 0;
+  Lasting.endConcentration(warlock);
+  cast(level, warlock, 40);
+  assert.ok(!Holds.hexedBy(goblin, world.id(warlock)), 'no slot, no hex');
+  for (let t = 0; t < PactRules.PACT_RECHARGE_TICKS; t++) Pact.updatePactMagic();
+  assert.equal(warlock.pactSlots.charges, 1, 'a slot came back by itself');
+  useDieRoller(null);
+});
+
+test('Pact Magic: a hit from close by and a kill give slots back; a hexed foe brought down is harvested; Pact of the Blade strikes with Charisma and drinks', () => {
+  world.clear();
+  const level = arena(16, 8);
+  const goblin = mobAt(level, 'goblin', 5, 4);
+  const warlock = warlockAt(level, 5, goblin.position.x, goblin.position.y);
+  warlock.health.max = 40;
+  warlock.health.current = 10;
+  const pact = Pact.pactOf(warlock);
+  pact.charges = 0;
+  Pact.pactBlowLanded(warlock, { hit: true, damage: 6 }, true);
+  assert.equal(pact.charges, 1, 'a blow from close by');
+  Pact.pactBlowLanded(warlock, { hit: true, damage: 6 }, true);
+  assert.equal(pact.charges, 1, 'not again so soon');
+  pact.charges = 0;
+  useDieRoller(() => 10);
+  Holds.castHex(warlock, SPELLS.hex, goblin.position.x, goblin.position.y - 14, 'hexed');
+  hitMob(goblin, warlock, 999);
+  assert.equal(pact.charges, 2, 'the kill and the harvest: both slots back');
+  const sheet = sheetOf(warlock);
+  assert.equal(warlock.health.current, 10 + PactRules.hexHarvestHealing(5, sheet.modifiers.charisma), 'the harvest heals');
+  // Pact of the Blade (level 3): a melee weapon strikes with Charisma when it is better.
+  warlock.equipped = { primary: { type: 'weapon', name: 'mace', value: 5, gear: 'weapon', base: 'mace' } };
+  const attack = sheetOf(warlock).attack;
+  assert.equal(attack.ability, 'charisma');
+  assert.equal(attack.abilityModifier, sheetOf(warlock).modifiers.charisma);
+  pact.hits = 0;
+  const before = warlock.health.current;
+  for (let i = 0; i < PactRules.LIFE_DRINK_EVERY; i++) Pact.pactBlowLanded(warlock, { hit: true, damage: 8 }, false);
+  assert.equal(warlock.health.current, before + 4, 'the third hit drinks half its damage');
+  useDieRoller(null);
+});
+
+test('a warlock keeps a narrow arsenal: few cantrips and pact spells on the bar, all cast at the slot level', () => {
+  world.clear();
+  const warlock = classHero('warlock', 1, 'fiend');
+  assert.equal(PactRules.pactBindLimit(1, PactRules.PACT_GROUPS.pact), 2);
+  assert.equal(PactRules.pactBindLimit(5, PactRules.PACT_GROUPS.pact), 4);
+  assert.equal(PactRules.pactBindLimit(11, PactRules.PACT_GROUPS.arcanum), 1);
+  boundOn(warlock, 2, 'hex');
+  boundOn(warlock, 3, 'armor_of_agathys');
+  assert.equal(Spellbook.roomToBind(warlock, 'hellish_rebuke', 1, 4), false, 'a third pact spell has no room at level 1');
+  assert.equal(Spellbook.roomToBind(warlock, 'hellish_rebuke', 1, 3), true, 'in place of one it does');
+  warlock.playerStats.level = 5;
+  assert.deepEqual(Spellbook.castLevels('fiend', 5, Spellbook.CATALOG.hex), [3], 'Hex only at the slot level');
+  assert.ok(Spellbook.canBind('fiend', 5, 'hex', 1), 'bound when the slots were lower, it still binds');
+});
+
+test('Banishment sends a foe off the map until it ends; Flesh to Stone petrifies after three failed saves, and a statue takes half', () => {
+  world.clear();
+  const level = arena(16, 8);
+  const warlock = classHero('warlock', 9, 'fiend');
+  const ogre = mobAt(level, 'goblin', 7, 4);
+  const { x, y } = ogre.position;
+  useDieRoller(SURE_FAIL);
+  assert.ok(Holds.castHex(warlock, SPELLS.banishment, x, y - 14, 'banished'));
+  assert.ok(ogre.position.x < -1000, 'gone from the map');
+  assert.ok(Holds.incapacitated(ogre));
+  Lasting.endConcentration(warlock);
+  assert.deepEqual([ogre.position.x, ogre.position.y], [x, y], 'back where it stood');
+  assert.ok(Holds.castHex(warlock, SPELLS.flesh_to_stone, x, y - 14, 'petrifying'));
+  assert.ok(Holds.heldIn(ogre, 'petrifying') && Holds.rooted(ogre));
+  for (let t = 0; t < Holds.TURN_TICKS * 3; t++) Holds.updateSpellHolds();
+  assert.ok(Holds.heldIn(ogre, 'petrified'), 'three failures: stone');
+  assert.equal(Holds.petrifiedDamage(ogre, 9), 4);
+  assert.ok(Holds.frozenStill(ogre) && Holds.incapacitated(ogre));
+  useDieRoller(null);
+});
+
+test('Eyebite as bound: asleep, panicked or sickened; a sickened foe attacks at disadvantage', async () => {
+  const { variantChoices } = await load('rules/SpellVariants');
+  assert.deepEqual([...variantChoices('eyebite')], ['eyebite_asleep', 'eyebite_panicked', 'eyebite_sickened']);
+  world.clear();
+  const level = arena(16, 8);
+  const warlock = classHero('warlock', 11, 'fiend');
+  const goblin = mobAt(level, 'goblin', 5, 4);
+  const skeleton = mobAt(level, 'skeleton', 6, 4);
+  useDieRoller(SURE_FAIL);
+  assert.ok(Holds.castHex(warlock, SPELLS.eyebite, goblin.position.x, goblin.position.y - 14, 'asleep'));
+  assert.ok(goblin.status.asleep > 0, 'asleep');
+  assert.equal(Holds.takes(SPELLS.eyebite, 'asleep', skeleton), false, 'the undead never sleep');
+  assert.ok(Holds.castHex(warlock, SPELLS.eyebite, skeleton.position.x, skeleton.position.y - 14, 'sickened'));
+  assert.ok(Holds.heldBack(skeleton), 'sickened: its attacks at disadvantage');
+  useDieRoller(null);
+});
+
+test('Create Undead raises only a foe weaker than its caster, as a mummy, one at a time', async () => {
+  const { createCorpse } = await load('entities/Corpse');
+  world.clear();
+  const level = arena(16, 8);
+  const warlock = classHero('warlock', 11, 'fiend');
+  const goblin = mobAt(level, 'goblin', 6, 4);
+  const corpse = createCorpse(goblin);
+  assert.equal(corpse.corpse.cr, 0.25, 'a goblin is a quarter');
+  assert.equal(SummonSystem.tooMighty(warlock, corpse), false);
+  assert.ok(SummonSystem.raiseCorpse(warlock, corpse, 'mummy'));
+  const mummy = world.entities.find((e) => e.summon?.kind === 'mummy');
+  assert.ok(mummy && mummy.health.max === 45, 'a mummy');
+  const second = createCorpse(mobAt(level, 'goblin', 9, 4));
+  SummonSystem.raiseCorpse(warlock, second, 'mummy');
+  assert.equal(SummonSystem.undeadOf(warlock, 'mummy'), 1, 'the first crumbled for the second');
+  corpse.corpse.cr = 11;
+  assert.ok(SummonSystem.tooMighty(warlock, corpse), 'not one as mighty as the caster');
+});
+
+test('Arcane Gate carries a hero who walks into one portal out of the other, and not straight back', () => {
+  world.clear();
+  arena(30, 8);
+  const warlock = classHero('warlock', 11, 'fiend');
+  const start = { x: warlock.position.x, y: warlock.position.y };
+  Gate.castArcaneGate(warlock, SPELLS.arcane_gate, start.x + 400, start.y);
+  Gate.updateArcaneGates();
+  assert.equal(warlock.position.x, start.x, 'standing in the portal as it opened, they stay');
+  warlock.position.x += 60;
+  Gate.updateArcaneGates();
+  warlock.position.x -= 60;
+  Gate.updateArcaneGates();
+  assert.equal(warlock.position.x, start.x + 400, 'stepped back in: out of the far portal');
+  Gate.updateArcaneGates();
+  assert.equal(warlock.position.x, start.x + 400, 'and not straight back');
+  Lasting.endConcentration(warlock);
+  assert.ok(world.entities.find((e) => e.arcaneGate).removed, 'the gate closes with the concentration');
+});

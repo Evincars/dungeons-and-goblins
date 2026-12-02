@@ -28,7 +28,7 @@ export const VFX_EFFECTS = [
   'ray-of-sickness-cast', 'ray-of-sickness-flight', 'ray-of-sickness-impact',
   'magic-missile-cast', 'magic-missile-flight', 'magic-missile-impact',
   'burning-hands', 'acid-splash', 'poison-spray', 'ice-knife', 'thunderwave',
-  'blade-ward', 'blade-ward-aura', 'false-life', 'mage-armor', 'shield', 'shield-aura',
+  'blade-ward', 'blade-ward-aura', 'arcane-recovery', 'false-life', 'mage-armor', 'shield', 'shield-aura',
   'melfs-acid-arrow-cast', 'melfs-acid-arrow-flight', 'melfs-acid-arrow-impact',
   'scorching-ray-cast', 'scorching-ray-flight', 'scorching-ray-impact',
   'shatter', 'cloud-of-daggers',

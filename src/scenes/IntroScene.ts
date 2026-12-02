@@ -49,9 +49,14 @@ let destination: SceneName = 'in_game';
 /** The music that takes over from the film's sound as it fades to black: the dungeon's, or the lobby's (the menu's). */
 const musicAfter = (next: SceneName): TrackName => (next === 'in_game' ? 'explore' : 'menu');
 
-/** Plays the intro, then goes on to `next` (the dungeon, or the co-op lobby). */
+/** Plays the intro, then goes on to `next` (the dungeon, or the co-op lobby); with Skip intro set (for testing), straight there. */
 export function playIntroThen(manager: SceneManager, next: SceneName): void {
   destination = next;
+  if (settings.skipIntro) {
+    music.play(musicAfter(next));
+    manager.goto(next);
+    return;
+  }
   manager.goto('intro');
 }
 

@@ -1,3 +1,6 @@
+import { blessedHealer } from './Divinity';
+import { spellName } from '../rules/Names';
+import { repel } from './ClassReactions';
 import { corpseAt, raiseCorpse } from './SummonSystem';
 import { world, q, isActivePlayer, isPlayer, isTarget, QUICK_SLOTS, Team } from '../world';
 import { bindingActionId } from '../rules/WeaponActions';
@@ -61,7 +64,7 @@ import { castSleep, lull, lulls } from './SleepSpell';
 import { allyAt, allyInReach, castOnAlly } from './AllySpells';
 import { castFogCloud } from './FogCloud';
 import { elementalHit } from './WeaponHits';
-import { castHex, foeAt, foeInReach, foeSaveModifier, heroHeld, holdOnHit, slowedPeriod } from './SpellHolds';
+import { castHex, foeAt, foeInReach, foeSaveModifier, heroHeld, holdOnHit, isAreaHex, slowedPeriod } from './SpellHolds';
 import { revealOnAct } from './Invisibility';
 import { castGust } from './GustOfWind';
 import { castMistyStep, stepTarget } from './MistyStep';
@@ -237,13 +240,13 @@ function castTarget(caster: Player, def: SpellDef, level: Level): { x: number; y
     refuse(caster, text('roll.no_companion'));
     return null;
   }
-  if (def.kind === 'hex' && !foeInReach(caster, foeAt(target.x, target.y), def)) {
+  if (def.kind === 'hex' && !isAreaHex(def) && !foeInReach(caster, foeAt(target.x, target.y), def)) {
     refuse(caster, text('roll.no_target'));
     return null;
   }
   // Counterspell is never cast by hand: ready on the quick bar, it reacts by itself (systems/Counterspell.ts).
-  if (def.kind === 'counter') {
-    refuse(caster, text('roll.counter_auto'));
+  if (def.kind === 'counter' || def.kind === 'rebuke') {
+    refuse(caster, text('roll.counter_auto', { spell: spellName(def.id) }));
     return null;
   }
   if (def.kind === 'raise' && !corpseAt(caster, target.x, target.y, def.range)) {
@@ -583,6 +586,7 @@ function mendWith(caster: Player, hero: Player, def: SpellDef, amount: number): 
   else playEffect(def.effect.shape, def.effect.colour, hero.position.x, hero.position.y, AIM_HEIGHT, def.effect.scale);
   logHeal(hero, healed);
   recordSpell(caster, def.id, 'heal', healed);
+  blessedHealer(caster, hero, def.level);
 }
 
 /** War Magic (a cantrip) and Improved War Magic (any spell): a weapon attack follows the cast at once. */
@@ -690,6 +694,8 @@ function strikeWith(bolt: Bolt, victim: Entity): boolean {
   const rolled = strike(victim, attack, shooter, p.spell);
   const outcome = p.spell ? foreseeHit(shooter, victim, attack, rolled) : rolled;
   if (outcome.hit) hitMob(victim, bolt, outcome.damage, false, shotType(p));
+  // Repelling Blast: Eldritch Blast pushes the foe away from the warlock.
+  if (outcome.hit && p.spell === 'eldritch_blast' && shooter?.position) repel(shooter, victim, shooter.position);
   // An arrow from a bow that deals damage of another kind (fire) deals that too.
   if (outcome.hit && p.arrow) elementalHit(victim, bolt, p.attack, outcome.critical);
   if (outcome.hit) harvestWith(shooter, victim, p, alive);

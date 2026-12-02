@@ -32,6 +32,8 @@ import classes from '../data/classes.json';
  */
 export const HERO_CLASSES = ['fighter', 'wizard', 'rogue', 'warlock', 'bard', 'fighter2', 'cleric'] as const;
 export type HeroClassId = (typeof HERO_CLASSES)[number];
+/** The heroes a player may pick to set out with (the second fighter is kept for old saves, but not offered). */
+export const PLAYABLE_HEROES: readonly HeroClassId[] = HERO_CLASSES.filter((id) => id !== 'fighter2');
 
 /** The D&D classes the heroes belong to. */
 export { DND_CLASSES };

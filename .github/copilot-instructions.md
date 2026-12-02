@@ -381,6 +381,23 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   superiority dice and maneuvers (`rules/Maneuvers.ts`, `systems/ManeuverSystem.ts`: a maneuver is readied from the quick bar and
   spends a die on the blow or the enemy blow it waits for, `Reactions.ts` for Parry and Riposte; marks on foes are the `status` component),
   and the Eldritch Knight's wizard spells (`rules/KnightSpells.ts`, a spell list of its own in `Spellbook.ts`, War Magic after a cast).
+  The Rogue picks its Roguish Archetype at level 3 (Thief: Fast Hands — drinking and throwing hold back no blow —, Supreme
+  Sneak — foes see the thief from two thirds as far, `ai/perception/sight.ts`; Assassin: Assassinate — advantage and a
+  critical hit on a foe not yet in the fight) and has Uncanny Dodge (the first blow a round halved), Evasion (a DEX save for
+  half: none on a success, half on a failure) and Reliable Talent (breaking free of webs never under 10); the Warlock its
+  Otherworldly Patron at level 1 (the Fiend: Dark One's Blessing, Dark One's Own Luck, Fiendish Resilience; the Great Old
+  One: Mortal Reminder, Entropic Ward, Thought Shield; the Archfey: Fey Presence, Misty Escape, Beguiling Defences), each
+  adding its spells to the warlock's list (`PATRON_SPELLS`, `rules/Spellbook.ts`: the patron is the warlock's `SpellList`),
+  with Repelling Blast, Pact of the Blade (proficient with every weapon) and Devil's Sight (the fog lifts twice as far)
+  (`systems/ClassReactions.ts`; what is spent once between rests in `classReactions`; their icons downloaded by
+  `scripts/download-class-features-icons.py Warlock`). Arcane Recovery plays its own effect (`arcane-recovery`).
+  The Bard picks its College at level 3 (Lore: Cutting Words; Valour: Combat Inspiration, Extra Attack; Swords: Blade Flourish,
+  Extra Attack) and has Bardic Inspiration (`inspiration` on the companion picked: its die on their next attack roll or failed
+  save), Song of Rest and Countercharm; the Cleric its Divine Domain at level 1 (Life; Light: Warding Flare, Radiance of the
+  Dawn, Potent Spellcasting; War: War Priest, Guided Strike, Divine Strike; Tempest: Wrath of the Storm, Destructive Wrath,
+  Thunderbolt Strike, Divine Strike of thunder), each domain with its spells (`SUBCLASS_SPELLS`), and Turn Undead, Destroy
+  Undead and Divine Intervention (`systems/Divinity.ts`). The hero card of the character select shows the class's features as
+  icons with their tooltips.
   The Wizard follows Baldur's Gate 3 to level 12: it sees the whole wizard list (greyed above its level) but keeps only as many
   cantrips and spells of each level bound as its level allows (`rules/Schools.ts`, `roomToBind`; counted at the Skills tab's top
   right); Arcane Recovery readies the spells of 5th level and below, 60 s less 6 s a charge (`cuts` in `features.json`; `logOnly`
@@ -418,7 +435,8 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   what it does (`ui/ItemSummary.ts`) and price, the inventory's tooltip under the pointer) asks before each trade; it buys for
   half the price, `SELL_SHARE`, and offers what it bought back once, `shopNpc.resale`. Heroes set out with 10 gold
   (`STARTING_GOLD`), two flasks of Alchemist's Fire (`STARTING_FLASKS`), a vial of Basic Poison (`STARTING_POISONS`), three
-  scrolls (`STARTING_SCROLLS`), the three lesser healing potions (`STARTING_POTIONS`) and one of each weapon, shield and armour they are trained in, as long as it does not slow them
+  scrolls (`STARTING_SCROLLS`), the three lesser healing potions (`STARTING_POTIONS`; potions, flasks and scrolls of a kind stack on one square, `count`,
+  `PlayerActions.stacks`/`addToBag`, one taken off for each used, thrown or sold, `takeOne`; a double click drinks a potion) and one of each weapon, shield and armour they are trained in, as long as it does not slow them
   (`giveStartingKit`); a hero carries 15 pounds a point of STR (`carryCapacity`, `rules/CharacterSheet.ts`; an Elixir of Hill
   Giant Strength lifts it), past 80 % of it they slow, to a walk with no sprint at all of it, and past 115 % they take nothing more (`rules/Encumbrance.ts`).
   Blood splashes from a hero or a foe a blow
@@ -514,8 +532,16 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   stops a spell of its level or lower an enemy casts within reach, a higher one on a check, then recovers its long while; its
   icon rises over the hero's head, `spellFlash`); Animate Dead (`kind: raise`: the corpse under the crosshair rises as the
   caster's zombie in its own look, `raiseCorpse`). Blink, Feign Death, Fly, Gaseous Form, Glyph of Warding and Remove Curse are
-  kept but hidden. Every castable spell's tooltip says what it does in the game (`spells.json` `text`), the tabletop rules under
-  Alt; a hex held by concentration ends the caster's old concentration before it lays its holds.
+  kept but hidden. Fear (a cone, `feared`: it flees, `AISystem` `fleeFear`), Hypnotic Pattern (a cube, `hypnotized`:
+  incapacitated until hurt) and Slow are area hexes (`isAreaHex`: cast at a point, their area in the aim guide); Sleet Storm
+  is a slick, fireproof `sleet` surface that puts fire out; Stinking Cloud is a fog of gas (`fogCloud.stench`: each round a
+  CON save or the round lost, `nauseated`). Every castable spell's tooltip says what it does in the game (`spells.json` `text`), the tabletop rules under
+  Alt; a hex held by concentration ends the caster's old concentration before it lays its holds. The Warlock's Hold Monster
+  (any creature but the undead), Hex (`hexed`, no save: the hexer's hits 1d6 more), Armour of Agathys (temporary hit points; a
+  foe striking in hand-to-hand takes their cold while they last, `agathysRetort`), Hellish Rebuke (`kind: rebuke`, ready on the
+  quick bar it burns a foe that hurts the hero), Dimension Door (a far Misty Step) and Evard's Black Tentacles (a zone that
+  `grips`: half pace, a failed save restrains). Temporary hit points show as a thin pale blue bar over the health bar and in the
+  sheet's HP field.
 - Gust of Wind blows out the wall torches, campfires and open-flamed candles (`FLAME_PROPS`, their art without the flame
   `prop_<kind>_out` made at load) along its line (`systems/Snuff.ts`, `torch_out` / `campfire_out`; their light, sparks and flicker
   kept in `snuffed`; a guest snuffs its own on the wind's `vfx` signal); fire lights them again — wherever fire sets grease alight
@@ -620,12 +646,22 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   `captureWorld` sends it, the run's depth and theme, and the heroes listed for show; `validateSave` checks it all;
   `SaveStore.ts`: kept gzipped in localStorage, the newest `MAX_SAVES`, downloaded and imported as JSON files;
   `SaveRestore.ts`: the world made again from it, every entity id inside components remapped and the host's own
-  bookkeeping, `trail` and `mobCaster`, given back). The host or a player alone saves from the pause menu; the title's Load
+  bookkeeping, `trail` and `mobCaster`, given back). The host or a player alone saves from the pause menu's save dialog
+  (`ui/SaveDialog.ts`: a box for the save's name, `cleanSaveName`, over the list of saves with a New save row at its top; a
+  click picks a save and Save writes over it in its own place, `storeSave(save, replace)`, a double click or Load takes it up
+  alone, Delete asks twice) or with the quick-save key (F5 by default, `quick_save` in Key bindings: always over the one
+  `QUICK_SAVE_ID`, said over the hero's head); the title's Load
   game lists the saves (`scenes/LoadGameScene.ts`): Play takes one up alone, Host opens the lobby, where each player is
   shown the saved hero they will take up (`seatsFor`: the host's own, a guest's by name, else by seat; the roster's
   `saved` line) and the level starts from the save. After the first level each level is a dungeon of any theme at random
-  (`Run.ts` `nextTheme`). `src/scenes/` — title, settings,
-  key bindings, character select, co-op lobby, the load screen and the level itself. `src/ui/` — buttons, HUD (health bar, round
+  (`Run.ts` `nextTheme`). `src/scenes/` — title, settings (`settings.skipIntro`, for testing: the intro is not played),
+  key bindings (the actions left; right, how the quick bar's own keys work: Shift's row, held for the aim guide, let go to cast,
+  tapped to drink), tips (`HelpScene.ts`: the title's Tips, `HELP_TIPS` with their texts `help.<id>` in `texts.json`, a page
+  of whole tips at a time), character select (`PLAYABLE_HEROES`: the second fighter is kept for old saves but not offered; the
+  abilities bought on the card by point buy, `rules/PointBuy.ts`, kept for each class as `settings.heroScores` and given to a
+  new run's hero on its first level, `requestScores`, while the level panel may still change them; the hero's card in
+  the ornate frame set with emeralds, `ornatePanelTexture`'s `JEWELS`; the result panel's with rubies, a victory's with amber in a
+  gold glow), co-op lobby, the load screen and the level itself. `src/ui/` — buttons, HUD (health bar, round
   buttons — the sword opens and shuts the inventory as Tab does; while the inventory is open they and the combat log step aside, so the eye goes to the quick bar —, `HudDialog`, `MinimapView`, `QuickBar`, `RestMenu`, `PartyBanner`, `LootRollPanel`), `PopupMenu`, `HeroPicker`,
   `ConsoleView`, combat log, the inventory (`InventoryOverlay`: three tabs over the gear panel — Character, Skills and Quick bar
   (`ui/QuickBarPage.ts`: the squares shown, the presets with Load, Save and Clear, a second press confirming one that would
@@ -656,12 +692,15 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   `ProficiencyPanel`, tooltips in `SheetTopics`; the column scrolls when it is too tall; the damage field's tooltip is
   Baldur's Gate's table of two columns, `TipTopic.table` with a `heading` for each hand, of what each hand's to-hit and one
   hit's damage are made of, `ui/WeaponFigures.ts` `handTable`); the hero's level, class and a bar of the experience to the
-  next level stand beside their name over the bag (`ui/LevelBadge.ts`, the experience in its tooltip); the gold and the
+  next level stand beside their name over the bag (`ui/LevelBadge.ts`, the experience in its tooltip); an ability's tooltip shows its score → modifier; tooltips at the pointer
+  turn away from it rather than cover it (`InfoTooltip.show`); the text boxes (`ui/TextBox.ts`) draw their caret where the
+  input's is and place a click between the bitmap letters; the sheet's fields light under the pointer; items compared
+  (Compare, Ctrl+click) open their weapon actions without Alt; the gold and the
   weight over the bag follow a coin and a weight, on a plate of the bag panel's look; both panels' tops in line; the bag's panel drawn in the ornate
-  look (`settings.inventoryLook`, a checkbox in Settings; `ui/OrnateFrame.ts`: a pixel-art frame of carved dark wood and gilt,
-  black wells for cells, laid over the classic art) or the classic art; the gear panel in the same frame (no crest; its slots wells with an even 1 px rim, as the quick bar's squares); the quick bar
+  look (`ui/OrnateFrame.ts`: a pixel-art frame of carved dark wood and gilt,
+  black wells for cells, laid over the classic art); the gear panel in the same frame (no crest; its slots wells with an even 1 px rim, as the quick bar's squares); the quick bar
   in a frame of the same wood sized to the
-  squares shown, its inner edge glowing gold while it waits for a square (`settings.quickBarFrame`, a checkbox too); while the
+  squares shown, its inner edge glowing gold while it waits for a square; while the
   inventory is open the quick bar stands over it (`HudPanel.front`), its tooltips too, but under an item dragged out of it
   (`setItemDragged`); the lists' scrollbars (`ScrollBar`), panels, pause menu. The game
   draws its own pointer over every scene (`ui/Pointer.ts`, from `public/ui/pointer.png`, made from `public/dng-pointer.png` by

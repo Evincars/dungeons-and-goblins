@@ -192,13 +192,21 @@ export class InfoTooltip {
     return true;
   }
 
-  /** Shows `topic` near (x, y), kept inside a `bounds`-sized area starting at 0, 0. */
+  /**
+   * Shows `topic` near (x, y), kept inside a `bounds`-sized area starting at 0, 0: below and right of the pointer, or —
+   * where there is no room for it there — left of it or above it, never over the point itself (the thing pointed at stays in
+   * sight: a spell in the middle of the Skills tab, a proficiency).
+   */
   show(topic: TipTopic, x: number, y: number, bounds: Bounds): void {
     this.anchor = null;
     this.pointer.x = x;
     this.pointer.y = y;
     this.prepare(topic, bounds);
-    this.place(x + OFFSET, y + OFFSET, bounds);
+    const w = this.view.width;
+    const h = this.view.height;
+    const left = x + OFFSET + w > bounds.w && x - OFFSET - w >= 0;
+    const up = y + OFFSET + h > bounds.h && y - OFFSET - h >= 0;
+    this.place(left ? x - OFFSET - w : x + OFFSET, up ? y - OFFSET - h : y + OFFSET, bounds);
   }
 
   /** Shows `topic` for `anchor` (the box it tells about), touching it on the given side. */

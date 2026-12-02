@@ -32,13 +32,15 @@ const FILTER_H = 12;
 const FILTER_GAP = 8;
 const CELL_GAP = 1;
 const ICON_PAD = 3;
+/** A stack's count stands in a cell's bottom right corner, its foot this far up from the cell's. */
+const STACK_LIFT = 9;
 /** The classic look's cells: a lighter well than the art, faintly edged. */
 const CELL_FILL = 0x564c42;
 const CELL_FILL_ALPHA = 0.9;
 const CELL_EDGE = 0xb4a488;
 const CELL_EDGE_ALPHA = 0.3;
 
-type Cell = { frame: Graphics; icon: Sprite; box: Rectangle };
+type Cell = { frame: Graphics; icon: Sprite; box: Rectangle; stack: PixelLabel };
 
 export class ItemGrid {
   readonly view = new Container();
@@ -70,8 +72,10 @@ export class ItemGrid {
       const icon = new Sprite();
       icon.anchor.set(0.5);
       icon.position.set(x + size / 2, y + size / 2);
-      this.view.addChild(frame, icon);
-      this.cells.push({ frame, icon, box: new Rectangle(x, y, size, size) });
+      const stack = new PixelLabel('', { color: THEME.text, align: 'right', outline: true });
+      stack.position.set(x + size - 2, y + size - STACK_LIFT);
+      this.view.addChild(frame, icon, stack);
+      this.cells.push({ frame, icon, box: new Rectangle(x, y, size, size), stack });
       this.shownAt.push(-1);
     }
     // A picture loaded after it was asked for: drawn again.
@@ -123,6 +127,7 @@ export class ItemGrid {
     if (this.look === 'ornate') drawOrnateCell(g, x, y, width, height);
     else g.rect(x, y, width, height).fill({ color: CELL_FILL, alpha: CELL_FILL_ALPHA }).stroke({ color: CELL_EDGE, alpha: CELL_EDGE_ALPHA, width: 1, alignment: 1 });
     cell.icon.visible = !!item;
+    cell.stack.text = item && (item.count ?? 1) > 1 ? String(item.count) : '';
     if (!item) return;
     cell.icon.texture = lazyTexture(itemIcon(item));
     const room = width - 2 * ICON_PAD;

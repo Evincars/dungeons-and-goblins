@@ -1,3 +1,4 @@
+import { featureOn } from '../../rules/ClassFeatures';
 import type { Level } from '../../level/Level';
 import { WALL_SINK } from '../../level/Level';
 import { isActivePlayer, isPlayer } from '../../world';
@@ -22,13 +23,18 @@ function eyeY(level: Level, x: number, y: number): number {
   return level.getTileAt(x, y)?.passable === false ? y - WALL_SINK : y;
 }
 
+/** A thief with Supreme Sneak is seen from this share of the usual sight range. */
+const SNEAK_SHARE = 2 / 3;
+
 /** Whether the mob can see the player: within sight range in the open, with nothing solid (nor fog) between them. */
 export function canSee(level: Level, mob: Mob, player: Player): boolean {
   if (!huntable(level, player)) return false;
   const dx = player.position.x - mob.position.x;
   const dy = player.position.y - mob.position.y;
   const d2 = dx * dx + dy * dy;
-  if (d2 > SIGHT_RANGE * SIGHT_RANGE) return false;
+  // A thief's Supreme Sneak: foes notice them only from two thirds as far.
+  const range = featureOn(player, 'supreme_sneak') ? SIGHT_RANGE * SNEAK_SHARE : SIGHT_RANGE;
+  if (d2 > range * range) return false;
   const { x: mx, y: my } = mob.position;
   const { x: px, y: py } = player.position;
   // Fog hides a hero in it or behind it (Fog Cloud), but for one close enough to hear them; so does being blinded

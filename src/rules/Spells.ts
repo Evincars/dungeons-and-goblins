@@ -32,6 +32,8 @@ export const SPELL_IDS = [
   'charm_person', 'tashas_hideous_laughter', 'blindness', 'hold_person', 'crown_of_madness', 'ray_of_enfeeblement', 'blur',
   'mirror_image', 'shadow_blade', 'see_invisibility', 'magic_weapon', 'invisibility', 'darkness', 'flaming_sphere', 'gust_of_wind',
   'misty_step', 'web', 'haste', 'protection_from_energy', 'slow', 'bestow_curse', 'counterspell', 'animate_dead',
+  'fear', 'hypnotic_pattern', 'sleet_storm', 'stinking_cloud',
+  'hold_monster', 'hellish_rebuke', 'hex', 'armor_of_agathys', 'dimension_door', 'evards_black_tentacles',
 ] as const;
 export type SpellId = (typeof SPELL_IDS)[number];
 
@@ -51,9 +53,10 @@ export function isSpellId(value: unknown): value is SpellId {
  * caster that pushes whoever it catches (Gust of Wind, systems/GustOfWind.ts). teleport: the caster steps through mist to where
  * they aim (Misty Step, systems/MistyStep.ts). raise: a fallen foe under the crosshair rises as the caster's undead (Animate Dead,
  * systems/SummonSystem.ts). counter: never cast by hand — ready on the quick bar, it stops a spell a foe casts near the hero
- * (Counterspell, systems/Counterspell.ts).
+ * (Counterspell, systems/Counterspell.ts). rebuke: never cast by hand — ready on the quick bar, it burns a foe that hurts the
+ * hero (Hellish Rebuke, systems/Counterspell.ts).
  */
-export const SPELL_KINDS = ['bolt', 'missiles', 'burst', 'heal', 'buff', 'zone', 'water', 'lights', 'surface', 'sleep', 'ally', 'fog', 'hex', 'gust', 'teleport', 'raise', 'counter'] as const;
+export const SPELL_KINDS = ['bolt', 'missiles', 'burst', 'heal', 'buff', 'zone', 'water', 'lights', 'surface', 'sleep', 'ally', 'fog', 'hex', 'gust', 'teleport', 'raise', 'counter', 'rebuke'] as const;
 export type SpellKind = (typeof SPELL_KINDS)[number];
 
 /**
@@ -66,6 +69,7 @@ export type SpellKind = (typeof SPELL_KINDS)[number];
 export const BUFF_IDS = [
   'blade_ward', 'shield', 'mage_armor', 'false_life', 'stoneskin', 'true_strike', 'longstrider', 'protection_from_evil_and_good',
   'blur', 'mirror_image', 'shadow_blade', 'see_invisibility', 'magic_weapon', 'invisibility', 'haste', 'protection_from_energy',
+  'armor_of_agathys',
 ] as const;
 export type BuffId = (typeof BUFF_IDS)[number];
 const isBuff = (v: unknown): v is BuffId => BUFF_IDS.some((b) => b === v);
@@ -83,7 +87,7 @@ export const SPELL_DAMAGE_TYPES = DAMAGE_TYPES;
 export type SpellDamageType = DamageType;
 
 /** What a surface spell spreads: grease (Grease) or webs (Web). */
-export const SPELL_SURFACES = ['grease', 'web'] as const;
+export const SPELL_SURFACES = ['grease', 'web', 'sleet'] as const;
 export type SpellSurface = (typeof SPELL_SURFACES)[number];
 const isSpellSurface = (v: unknown): v is SpellSurface => SPELL_SURFACES.some((k) => k === v);
 
@@ -120,8 +124,11 @@ export type SpellDef = {
   minIntelligence: number;
   /** The foes more a hex takes for each level it is cast above its own (Charm Person, Hold Person, Blindness: one). */
   targetsPerLevel: number;
-  /** A fog that is Darkness; a zone that rolls where its caster aims (Flaming Sphere); how far a gust pushes (px); what a surface spreads. */
+  /** A fog that is Darkness, or that sickens (Stinking Cloud); a zone that rolls where its caster aims (Flaming Sphere); how far a gust pushes (px); what a surface spreads. */
   dark: boolean;
+  stench: boolean;
+  /** A zone whose save, failed, holds the foe fast as well (Evard's Black Tentacles: restrained); saved, it takes nothing. */
+  grips: boolean;
   rolls: boolean;
   push: number;
   surface: SpellSurface;
@@ -184,6 +191,8 @@ function readSpell(id: SpellId, raw: unknown): SpellDef {
     minIntelligence: num(raw.minIntelligence, 0),
     targetsPerLevel: num(raw.targetsPerLevel, 0),
     dark: raw.dark === true,
+    stench: raw.stench === true,
+    grips: raw.grips === true,
     rolls: raw.rolls === true,
     push: feetToPx(num(raw.push, 0)),
     surface: isSpellSurface(raw.surface) ? raw.surface : 'grease',
@@ -284,4 +293,14 @@ export const SPELLS = {
   bestow_curse: readSpell('bestow_curse', spells.bestow_curse),
   counterspell: readSpell('counterspell', spells.counterspell),
   animate_dead: readSpell('animate_dead', spells.animate_dead),
+  fear: readSpell('fear', spells.fear),
+  hypnotic_pattern: readSpell('hypnotic_pattern', spells.hypnotic_pattern),
+  sleet_storm: readSpell('sleet_storm', spells.sleet_storm),
+  stinking_cloud: readSpell('stinking_cloud', spells.stinking_cloud),
+  hold_monster: readSpell('hold_monster', spells.hold_monster),
+  hellish_rebuke: readSpell('hellish_rebuke', spells.hellish_rebuke),
+  hex: readSpell('hex', spells.hex),
+  armor_of_agathys: readSpell('armor_of_agathys', spells.armor_of_agathys),
+  dimension_door: readSpell('dimension_door', spells.dimension_door),
+  evards_black_tentacles: readSpell('evards_black_tentacles', spells.evards_black_tentacles),
 } as const satisfies Record<SpellId, SpellDef>;

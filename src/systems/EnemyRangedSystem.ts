@@ -1,5 +1,6 @@
+import { evadedDamage } from './ClassReactions';
 import { counterspelled } from './Counterspell';
-import { slowedPeriod } from './SpellHolds';
+import { slowedPeriod, fleeing } from './SpellHolds';
 import { world, q, isActivePlayer, isMob, Team } from '../world';
 import type { Entity, Player } from '../world';
 import type { Level } from '../level/Level';
@@ -265,7 +266,9 @@ function burstOnHeroes(mob: Shooter, def: SpellDef, centre: Point, dc: number): 
     playStrikeArt(def, hero.position.x, hero.position.y);
     const saved = heroSavingThrow(hero, def.save ?? 'dexterity', dc, rollDie, mob);
     const rolled = Math.max(MIN_HIT_DAMAGE, rollDice(def.damage, false, rollDie, 0));
-    const damage = saved ? (def.level === 0 ? 0 : Math.floor(rolled / 2)) : rolled;
+    // A Dexterity save for half: a rogue's Evasion takes it all on a success and half on a failure.
+    const dex = (def.save ?? 'dexterity') === 'dexterity';
+    const damage = dex ? evadedDamage(hero, saved, rolled, def.level === 0) : saved ? (def.level === 0 ? 0 : Math.floor(rolled / 2)) : rolled;
     if (damage > 0) hurtPlayer(hero, mob, damage, def.damageType);
   }
 }
@@ -381,7 +384,7 @@ function recover(caster: Caster | undefined): void {
 export function updateEnemyRanged(level: Level): void {
   for (const mob of ranged) {
     recover(mob.mobCaster);
-    if (mob.removed || mob.health.current <= 0 || mob.falling || (mob.freezeTime ?? 0) > 0 || (mob.status?.asleep ?? 0) > 0 || incapacitated(mob)) continue;
+    if (mob.removed || mob.health.current <= 0 || mob.falling || (mob.freezeTime ?? 0) > 0 || (mob.status?.asleep ?? 0) > 0 || incapacitated(mob) || fleeing(mob)) continue;
     if (mob.ai.state !== 'engage' && mob.ai.state !== 'alert') continue;
     // Backing off from a hero too close (ai/execution/skirmish.ts): it shoots once it has its distance.
     if (isMob(mob) && isBackingOff(mob)) continue;

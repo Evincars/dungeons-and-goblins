@@ -1,6 +1,6 @@
 import { text } from '../core/texts';
 import { Container } from 'pixi.js';
-import { GAME_WIDTH, GAME_HEIGHT } from '../render/Camera';
+import { GAME_WIDTH, GAME_HEIGHT, LAYOUT_LEFT } from '../render/Camera';
 import type { Scene, SceneManager } from '../game/SceneManager';
 import { PixelButton } from '../ui/PixelButton';
 import { makeText, makeTitle } from '../ui/PixelText';
@@ -9,14 +9,24 @@ import { ACTIONS, actionLabel, bind, codeLabel, resetBindings, settings } from '
 import type { ActionName } from '../game/Settings';
 import { sound } from '../audio/SoundPlayer';
 
-/** Rows this far apart: eleven actions fit above Reset and Back. */
-const ROW_H = 24;
-const BTN_W = 120;
-const BTN_H = 20;
+/** Rows this far apart: the twelve actions fit above Reset and Back, in the left column of the 4:3 layout. */
+const ROW_H = 22;
+const BTN_W = 96;
+const BTN_H = 18;
 const TOP = 72;
-const LABEL_RIGHT = GAME_WIDTH / 2 - 8;
+const LABEL_RIGHT = LAYOUT_LEFT + 150;
+const BUTTON_X = LAYOUT_LEFT + 156;
 const TITLE_Y = 26;
 const HINT_Y = 50;
+/**
+ * The right column: how the quick bar's own keys work (they cannot be rebound), a key or gesture in gold over what it does,
+ * these rows apart, from this x.
+ */
+const HELP_X = LAYOUT_LEFT + 272;
+const HELP_ROW_H = 30;
+const HELP_KEY = 0xffdd88;
+const HELP_TEXT = 0xc8c8c8;
+const QUICK_HELP = ['keys', 'shift', 'hold', 'release', 'tap', 'right', 'alt', 'wheel', 'escape'] as const;
 
 /** Rebinding the game's actions: click one, then press the key it should use (Escape cancels). */
 export class KeyBindingsScene implements Scene {
@@ -39,6 +49,7 @@ export class KeyBindingsScene implements Scene {
     this.container.addChild(title, hint);
 
     ACTIONS.forEach((action, i) => this.addRow(action, TOP + i * ROW_H));
+    QUICK_HELP.forEach((entry, i) => this.addHelp(entry, TOP + i * HELP_ROW_H));
 
     const reset = new PixelButton(text('keys.reset'), 100, BTN_H);
     reset.x = GAME_WIDTH / 2 - 110;
@@ -71,12 +82,23 @@ export class KeyBindingsScene implements Scene {
     return this.capturing !== null;
   }
 
+  /** One line of the right column: a quick-bar key or gesture, and what it does. */
+  private addHelp(entry: (typeof QUICK_HELP)[number], y: number): void {
+    const key = makeText(text(`keys.help.${entry}.key`), HELP_KEY, 8, 'left');
+    key.x = HELP_X;
+    key.y = y;
+    const what = makeText(text(`keys.help.${entry}.text`), HELP_TEXT, 8, 'left');
+    what.x = HELP_X;
+    what.y = y + 11;
+    this.container.addChild(key, what);
+  }
+
   private addRow(action: ActionName, y: number): void {
     const label = makeText(text('keys.action_label', { action: actionLabel(action) }), 0xffffff, 8, 'right');
     label.x = LABEL_RIGHT;
-    label.y = y + 7;
+    label.y = y + 6;
     const button = new PixelButton('', BTN_W, BTN_H);
-    button.x = GAME_WIDTH / 2;
+    button.x = BUTTON_X;
     button.y = y;
     button.onPress = () => {
       this.capturing = action;

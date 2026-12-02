@@ -21,6 +21,8 @@ const RIM_AT = 0.82;
 const NOISE_FLOOR = 0.35;
 /** Fog's and Darkness's colours and how dense each is at its thickest. */
 const FOG_COLOUR = 0xd8dde6;
+/** Stinking Cloud's gas: a sickly yellow-green. */
+const STENCH_COLOUR = 0xa8c858;
 const FOG_ALPHA = 0.5;
 const DARK_COLOUR = 0x07050c;
 const DARK_ALPHA = 0.88;
@@ -133,9 +135,9 @@ export function updateClouds(gameLayer: Container): void {
   const breath = 1 + BREATH * Math.sin((frame / BREATH_FRAMES) * Math.PI * 2);
   for (const cloud of clouds) {
     if (cloud.removed) continue;
-    const { radius, dark } = cloud.fogCloud;
+    const { radius, dark, stench } = cloud.fogCloud;
     const layers = layersOf(cloud, radius, gameLayer);
-    const colour = dark ? DARK_COLOUR : FOG_COLOUR;
+    const colour = dark ? DARK_COLOUR : stench ? STENCH_COLOUR : FOG_COLOUR;
     const alpha = (dark ? DARK_ALPHA : FOG_ALPHA) * breath;
     layers.holder.position.set(Math.round(cloud.position.x), Math.round(cloud.position.y));
     // Over everyone in it: the cloud lies over the fight.

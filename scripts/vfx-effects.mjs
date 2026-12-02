@@ -926,6 +926,19 @@ effect('heal-pillar', 2.2, [
   emitter('flash', once(0.06, { max: 6, rate: 120, at: [0, 0.6], life: [0.2, 0.35], size: [2, 0.6], colors: C7.pillar, round: true })),
 ]);
 
+// Arcane Recovery (a wizard's class feature): runes of violet light gather round the wizard's feet and spiral up round them,
+// a column of pale arcane light rising through them and sparks drifting off its top — the spent spells coming back.
+const ARCANE = {
+  rune: gradient([[0, [0.95, 0.85, 1]], [0.4, [0.7, 0.5, 1]], [1, [0.35, 0.2, 0.85]]], [[0, 0.95], [0.6, 0.8], [1, 0]]),
+  column: gradient([[0, [0.8, 0.7, 1]], [0.5, [0.5, 0.4, 1]], [1, [0.25, 0.2, 0.8]]], [[0, 0], [0.25, 0.5], [1, 0]]),
+};
+effect('arcane-recovery', 2, [
+  emitter('runes', once(0.8, { max: 70, rate: 100, ring: 1.1, life: [0.5, 0.8], orbit: 3, vmin: [0, 0.6], vmax: [0, 1.6], size: [0.26, 0.06], colors: ARCANE.rune })),
+  emitter('column', once(0.8, { max: 90, rate: 120, box: [0.55, 2.6], at: [0, 1.4], life: [0.45, 0.7], vmin: [0, 0.4], vmax: [0, 1], size: [0.9, 0.5], colors: ARCANE.column, round: true })),
+  emitter('sparks', once(0.7, { max: 40, rate: 60, box: [0.8, 0.4], at: [0, 2.8], life: [0.6, 1], vmin: [-0.4, 0.4], vmax: [0.4, 1.3], size: [0.14, 0.04], colors: ARCANE.rune, round: true, start: 0.25 })),
+  emitter('flash', once(0.06, { max: 6, rate: 120, at: [0, 0.6], life: [0.2, 0.35], size: [1.8, 0.6], colors: ARCANE.column, round: true })),
+]);
+
 potionGlow('potion-heroism', C7.hero, C4.goldGlow);
 potionGlow('elixir-fire', C7.fire, C7.fire);
 potionGlow('elixir-cold', C7.cold, C7.cold);

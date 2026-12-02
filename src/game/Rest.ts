@@ -1,3 +1,5 @@
+import { songOfRest } from '../systems/Divinity';
+import { restReactions } from '../systems/ClassReactions';
 import { q, localPlayer, REST_KINDS, isRestKind } from '../world';
 import { restoreActions } from '../systems/WeaponActions';
 import type { HitDiceChoices, Player, PlayerSlot, RestKind, RestNotice } from '../world';
@@ -146,6 +148,7 @@ function restHero(player: Player, kind: RestKind, dice: number): void {
   player.spellbook?.recovery.fill(0);
   player.indomitableCooldown = 0;
   player.duelistCooldown = 0;
+  restReactions(player);
   restSchool(player, kind === 'long');
   if (kind === 'long') endUntilRest(player);
   restoreDice(player);
@@ -165,6 +168,8 @@ export function takeRest(kind: RestKind, state: PartyState = partyState(), dice:
   for (const player of q.players) {
     if (isStanding(player)) restHero(player, kind, dice[seatOf(player)] ?? 0);
   }
+  // A bard's Song of Rest mends everyone a little more in a short rest.
+  if (kind === 'short') songOfRest();
   state.shortRestsLeft = kind === 'long' ? SHORT_RESTS_PER_LONG_REST : state.shortRestsLeft - 1;
   notify(state, kind === 'long' ? 'long_done' : 'short_done', '', kind);
   sound.playSound('rest');

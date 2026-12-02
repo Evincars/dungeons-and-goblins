@@ -1,6 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import { GAME_WIDTH, GAME_HEIGHT } from '../render/Camera';
-import { PixelLabel } from './PixelText';
+import { PixelLabel, measureText } from './PixelText';
 import type { PixelTextAlign } from './PixelText';
 import { THEME } from './Theme';
 
@@ -114,9 +114,36 @@ export class TextBox {
       if (event.code === 'Enter') input.blur();
     });
     input.addEventListener('input', this.refresh);
+    // The caret moves without the text changing (arrows, Home, End, a click): drawn again after the browser moved it.
+    input.addEventListener('keyup', this.refresh);
+    input.addEventListener('keydown', () => requestAnimationFrame(this.refresh));
+    input.addEventListener('select', this.refresh);
+    // The real input's own font is not the bitmap one, so a click is placed by the bitmap text's letters instead.
+    input.addEventListener('mousedown', (event) => this.clickAt(event));
     input.addEventListener('focus', () => this.setFocused(true));
     input.addEventListener('blur', () => this.setFocused(false));
     document.body.appendChild(input);
+  }
+
+  /** A click in the box puts the caret between the bitmap letters nearest it (the page's own placing would miss them). */
+  private clickAt(event: MouseEvent): void {
+    event.preventDefault();
+    const input = this.element;
+    input.focus();
+    const rect = this.canvas.getBoundingClientRect();
+    const x = (event.clientX - rect.left) / (rect.width / GAME_WIDTH) - this.box.x;
+    const value = input.value;
+    const left = this.textLeft(measureText(value), true);
+    let best = value.length;
+    let bestD = Infinity;
+    for (let i = 0; i <= value.length; i++) {
+      const d = Math.abs(left + measureText(value.slice(0, i)) - x);
+      if (d >= bestD) continue;
+      bestD = d;
+      best = i;
+    }
+    input.setSelectionRange(best, best);
+    this.redraw();
   }
 
   /** Keeps the HTML input over the box, however the page is scaled. */
@@ -138,16 +165,19 @@ export class TextBox {
     this.redraw();
   }
 
-  /** Shows the typed text (or the placeholder), keeping its end in view while it is being typed. */
+  /** Shows the typed text (or the placeholder), keeping its end in view while it is being typed, the caret where the input's is. */
   private redraw(): void {
-    const empty = this.element.value === '';
+    const value = this.element.value;
+    const empty = value === '';
     const typing = document.activeElement === this.element;
-    this.label.text = empty && !typing ? this.placeholder : this.element.value;
+    this.label.text = empty && !typing ? this.placeholder : value;
     this.label.fill = empty ? PLACEHOLDER : TEXT;
     const w = this.label.textWidth;
     const left = this.textLeft(w, typing);
     this.label.x = left + this.anchorShift(w);
-    this.caret.x = left + (empty ? 0 : w + 1);
+    const at = this.element.selectionStart ?? value.length;
+    const before = at > 0 ? measureText(value.slice(0, at)) + 1 : 0;
+    this.caret.x = left + before;
   }
 
   /** Where the text's left edge goes: by the alignment, or so its end shows once it outgrows the box. */

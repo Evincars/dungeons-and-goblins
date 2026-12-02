@@ -28,6 +28,14 @@ import { ConditionTip } from './ConditionTip';
 
 /** The health bar, bottom left: how thick, its corner rounding and the margin to the screen's edge. */
 const BAR_H = 12;
+/**
+ * Temporary hit points (False Life, Armour of Agathys, Dark One's Blessing) show as a thinner bar of pale ice blue just over
+ * the health bar, as long against it as they are against the hero's most hit points, their number at its end.
+ */
+const TEMP_H = 3;
+const TEMP_GAP = 2;
+const TEMP_COLOR = 0x8fd8ff;
+const TEMP_EDGE = 0x2a4a66;
 const BAR_GAP = 3;
 const BAR_RADIUS = 5;
 /** The fill sits this far inside the bar's frame; a faint streak along its top gives it some shine. */
@@ -147,6 +155,8 @@ export class HudPanel {
   readonly front = new Container();
   readonly dialog = new HudDialog();
   private readonly bars: Bar[] = [];
+  private readonly tempBar = new Graphics();
+  private readonly tempLabel = new PixelLabel('', { color: TEMP_COLOR, scale: 0.75, outline: true });
   private readonly quickBar = new QuickBar(BUTTONS_RIGHT + QUICK_BAR_CLEARANCE, GAME_WIDTH - COMBAT_LOG_SPAN - QUICK_BAR_CLEARANCE);
   private readonly partyBanner = new PartyBanner();
   private readonly lootRolls = new LootRollPanel();
@@ -203,6 +213,12 @@ export class HudPanel {
     value.position.set(x + BAR_W / 2, y + Math.round((BAR_H - 8) / 2));
     this.bars.push({ ...spec, fill, value });
     this.container.addChild(frame, fill, gems, value);
+    if (i > 0) return;
+    this.tempBar.position.set(x, y - TEMP_GAP - TEMP_H - 1);
+    this.tempBar.eventMode = 'none';
+    this.tempLabel.eventMode = 'none';
+    this.tempLabel.position.set(x + BAR_W + 3, y - TEMP_GAP - TEMP_H - 3);
+    this.container.addChild(this.tempBar, this.tempLabel);
   }
 
   /** A crimson gem in a gold setting, at (x, y). */
@@ -317,6 +333,7 @@ export class HudPanel {
     if (this.choiceMark.visible) this.breathe();
     this.pulse++;
     for (const bar of this.bars) this.drawBar(bar, player);
+    this.drawTemp(player);
     this.level.text = String(player.playerStats.level);
   }
 
@@ -343,6 +360,18 @@ export class HudPanel {
     bar.fill.clear();
     if (w > 0) this.drawBlood(bar.fill, w, h, current / max, w < BAR_W - 2 * BAR_INSET);
     bar.value.text = text('hud.bar.value', { current, max });
+  }
+
+  /** The temporary hit points over the health bar: a thin pale blue bar and their number (nothing while there are none). */
+  private drawTemp(player: Player): void {
+    const temp = Math.max(0, Math.round(player.tempHealth ?? 0));
+    const shown = temp > 0;
+    this.tempLabel.visible = shown;
+    this.tempBar.clear();
+    if (!shown) return;
+    const w = Math.max(2, Math.round(BAR_W * Math.min(1, temp / Math.max(1, player.health.max))));
+    this.tempBar.rect(0, 0, w, TEMP_H).fill({ color: TEMP_COLOR }).stroke({ color: TEMP_EDGE, width: 1, alignment: 0 });
+    this.tempLabel.text = text('hud.temp_hp', { amount: temp });
   }
 
   /** The blood in the bar, `w` wide: its gradient, its shine, its bright edge, and the heartbeat when low (nothing runs along it). */

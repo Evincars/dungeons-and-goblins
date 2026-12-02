@@ -27,7 +27,7 @@ import { SheetInfoPanel } from './SheetInfoPanel';
 import { text } from '../core/texts';
 import { PixelLabel } from './PixelText';
 import { THEME } from './Theme';
-import { INVENTORY_COLS, MAX_INVENTORY, TAKE_ALL, requestTake, bindingOfItem, carriedWeight, freeSquare, moveWorn, requestCoat, requestDrink, requestDrop, requestBind, requestGive, requestLoadout, requestRead } from '../game/PlayerActions';
+import { INVENTORY_COLS, MAX_INVENTORY, TAKE_ALL, requestTake, stackCount, bindingOfItem, carriedWeight, freeSquare, moveWorn, requestCoat, requestDrink, requestDrop, requestBind, requestGive, requestLoadout, requestRead } from '../game/PlayerActions';
 import { readyThrow } from '../game/ThrowAim';
 import { closeInventory } from '../systems/InventorySystem';
 import { coats, drinkable, isThrowableId, throwableIconKey } from '../rules/Throwables';
@@ -188,6 +188,8 @@ const ORNATE_PURSE_H = 31;
 const ORNATE_PURSE_TEXT_TOP = 6;
 const WEIGHT_ROW = 11;
 const HEAVY_SHARE = 0.9;
+/** Temporary hit points weigh this much in the mark that tells the sheet must be drawn again (far above any hit point total). */
+const TEMP_HP_MARK = 100000;
 const PURSE_COIN = { sheet: 'pickup_coin_gold_small_8', frame: 1 };
 const PURSE_ICON_W = 9;
 const PURSE_ICON_GAP = 4;
@@ -298,6 +300,8 @@ type Square = {
   coatTime: PixelLabel;
   /** The seconds shown (-1: to be shown afresh). */
   coatSeconds: number;
+  /** How many of it lie there (a stack of potions, flasks or scrolls), in the bottom right corner; blank for one. */
+  stack: PixelLabel;
 };
 
 /** A filter over the bag: the kinds of item it shows (null: everything, empty squares too). */
@@ -325,7 +329,7 @@ type Field = { field: SheetValue; def: FieldDef };
 const FIELDS: readonly FieldDef[] = [
   { caption: text('sheet.dmg.short'), accent: THEME.damage, value: (s) => damageFigure(s.attack), topic: damageTopic },
   { caption: text('sheet.ac.short'), accent: THEME.armorClass, value: (s) => String(s.armorClass.total), topic: armorClassTopic, shield: true },
-  { caption: text('sheet.hp.short'), accent: THEME.hitPoints, value: (s) => text('sheet.hp.value', { current: s.hitPoints.current, max: s.hitPoints.max }), topic: hitPointsTopic },
+  { caption: text('sheet.hp.short'), accent: THEME.hitPoints, value: (s) => (s.hitPoints.temp > 0 ? text('sheet.hp.value_temp', { current: s.hitPoints.current, max: s.hitPoints.max, temp: s.hitPoints.temp }) : text('sheet.hp.value', { current: s.hitPoints.current, max: s.hitPoints.max })), topic: hitPointsTopic },
 ];
 /** A tab: what stands out of the panels and slides (its frame, glow and title), its page, and where it stands open. */
 /**
@@ -672,7 +676,11 @@ function designRect(r: Rect): Rect {
  */
 function contentsMark(inventory: readonly BagSquare[], equipped: Partial<Record<EquipSlot, InventoryItem>>): number {
   let mark = 0;
-  for (let i = 0; i < inventory.length; i++) if (inventory[i]) mark += i + 1;
+  for (let i = 0; i < inventory.length; i++) {
+    const item = inventory[i];
+    // A stack growing or shrinking on its square changes the mark too.
+    if (item) mark += (i + 1) * (item.count ?? 1);
+  }
   return mark * 1000 + Object.keys(equipped).length * 100000;
 }
 
@@ -801,7 +809,7 @@ export class InventoryOverlay {
     // An overlay: while it is up, the pointer is the inventory's wherever it is (no swings, no picking things up).
     claimPointer(this, visible);
     if (visible) sound.playLocal('dialog');
-    if (visible) this.applyLook(settings.inventoryLook);
+    if (visible) this.applyLook('ornate');
     if (this.search) this.search.visible = visible;
     if (!visible) {
       this.search?.element.blur();
@@ -848,7 +856,7 @@ export class InventoryOverlay {
     if (this.activeTab === QUICK_BAR_TAB) this.quickBarPage?.update(player);
     // Alt held or let go: the tooltip up shows its whole story, or its short one again; an action's goes with Alt.
     this.infoTip.refresh();
-    if (!isAltHeld()) this.releaseActions();
+    if (!this.actionsOpen()) this.releaseActions();
     this.updateCoats(player);
     this.updateLoot();
     const inventory = player.inventory ?? [];
@@ -856,7 +864,9 @@ export class InventoryOverlay {
     const contents = contentsMark(inventory, equipped);
     const s = this.shown;
     const { gold, level, exp, hitDice } = player.playerStats;
-    const { current: hp, max: maxHp } = player.health;
+    const { current, max: maxHp } = player.health;
+    // Temporary hit points coming or going change what the HP field shows too.
+    const hp = current + Math.round(player.tempHealth ?? 0) * TEMP_HP_MARK;
     // Level, experience and hit dice change rarely; one key covers all three.
     const progress = `${level}/${exp}/${hitDice}/${player.playerName ?? ''}`;
     const same = s && s.inventory === inventory && s.equipped === equipped && s.contents === contents && s.gold === gold;
@@ -1346,9 +1356,11 @@ export class InventoryOverlay {
     coat.visible = false;
     const coatTime = new PixelLabel('', { color: COAT_TIME_COLOR, outline: true });
     coatTime.position.set(x + 2, y + height - GLYPH_H - 1);
-    (page ?? this.root).addChild(frame, aura, icon, coat, coatTime, mark, hover);
+    const stack = new PixelLabel('', { color: THEME.text, align: 'right', outline: true });
+    stack.position.set(x + size - 2, y + height - GLYPH_H - 1);
+    (page ?? this.root).addChild(frame, aura, icon, coat, coatTime, stack, mark, hover);
     const box = new Rectangle(x, y, size, height);
-    const square: Square = { place, box, zone: zone ?? box, icon, aura, mark, hover, page, coat, coatTime, coatSeconds: -1, frame, look };
+    const square: Square = { place, box, zone: zone ?? box, icon, aura, mark, hover, page, coat, coatTime, coatSeconds: -1, frame, look, stack };
     this.drawCell(square);
     this.squares.push(square);
     return square;
@@ -1451,6 +1463,7 @@ export class InventoryOverlay {
     for (const square of this.squares) {
       const item = this.itemIn(player, square.place);
       this.showIcon(square.icon, item, Math.min(square.box.width, square.box.height));
+      square.stack.text = item && stackCount(item) > 1 ? String(stackCount(item)) : '';
       square.coatSeconds = -1;
       this.showCoat(square, item);
       square.mark.visible = !!item && this.marked.has(placeKey(square.place));
@@ -1847,10 +1860,16 @@ export class InventoryOverlay {
     return true;
   }
 
-  /** Double-click: an item in the bag is put on, replacing whatever is worn there; a worn one goes back in the bag. */
+  /** Double-click: a potion or elixir is drunk; an item in the bag is put on, replacing whatever is worn there; a worn one goes back in the bag. */
   private quickMove(player: Player, place: ItemPlace): void {
     const item = this.itemIn(player, place);
     if (!item) return;
+    // A potion or elixir that does the drinker good is drunk.
+    if (item.type === 'consumable' && isThrowableId(item.kind) && drinkable(item.kind)) {
+      requestDrink(player, place);
+      this.clearMarks();
+      return;
+    }
     const slot = 'bag' in place ? slotFor(player.equipped ?? {}, item, true) : null;
     const free = freeSquare(player.inventory ?? []);
     const to: ItemPlace | null = 'bag' in place ? (slot ? { slot } : null) : (free >= 0 ? { bag: free } : null);
@@ -1976,7 +1995,7 @@ export class InventoryOverlay {
    */
   private pinnedForActions(e: FederatedPointerEvent): boolean {
     const player = localPlayer();
-    if (!isAltHeld() || !(this.tooltip.visible || this.compareTip.visible) || !player) {
+    if (!this.actionsOpen() || !(this.tooltip.visible || this.compareTip.visible) || !player) {
       this.releaseActions();
       return false;
     }
@@ -1990,6 +2009,14 @@ export class InventoryOverlay {
     }
     this.actionTip.showAt(actionTopic(weaponAction(at.id), player), box, { w: DESIGN_W, h: DESIGN_H }, 'beside');
     return true;
+  }
+
+  /**
+   * Whether the item tooltips stand still for the weapon actions they list: while Alt is held, or while two items are
+   * compared (the menu's Compare, or Ctrl+click), whose tooltips stay put anyway.
+   */
+  private actionsOpen(): boolean {
+    return isAltHeld() || this.comparing;
   }
 
   /** The weapon action under the pointer in either item tooltip (the item's, or the one it is compared with), and which. */
@@ -2014,7 +2041,7 @@ export class InventoryOverlay {
    * click was for an action.
    */
   private bindActionAt(e: FederatedPointerEvent): boolean {
-    if (!isAltHeld()) return false;
+    if (!this.actionsOpen()) return false;
     const at = this.actionUnder(e);
     if (!at) return false;
     const { tip, id } = at;
@@ -2052,10 +2079,17 @@ export class InventoryOverlay {
       this.infoTip.showAt(level.topic, level.clear, bounds, 'clear');
       return;
     }
+    this.lightField(this.dragging || skills ? null : this.sheetPoint(x, y));
     const badge = this.sheet && !this.dragging && this.levelBadge.hit.contains(x, y) ? experienceTopic(this.sheet) : null;
     const topic = badge ?? (this.dragging ? null : skills ? this.spells?.topicAt(x, y) ?? null : this.pageTopicAt(x, y));
     if (topic) this.infoTip.show(topic, x, y, bounds);
     else this.infoTip.hide();
+  }
+
+  /** The sheet's field under a point of its column (scrolled as it is) lies on a faint light; the others not. */
+  private lightField(at: { x: number; y: number } | null): void {
+    const onSheet = this.activeTab === CHARACTER_TAB && !this.lootShown;
+    for (const { field } of this.fields) field.light(onSheet && !!at && field.hit.contains(at.x, at.y));
   }
 
   /** What the open page (the character sheet, or the quick bar's) tells at a point, if anything. */

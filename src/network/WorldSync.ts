@@ -159,6 +159,9 @@ const SCHEMAS: Readonly<Record<string, Schema>> = {
   lever: { pulled: 'boolean', rest: 'number' },
   stash: { coins: 'number' },
   backpack: { owner: 'string', items: 'object', gold: 'number' },
+  classReactions: { dodge: 'number', luck: 'boolean', ward: 'boolean', escape: 'boolean', cutting: 'number', flourish: 'number', flare: 'number',
+    wrath: 'number', wrathful: 'number', guided: 'boolean' },
+  inspiration: { sides: 'number', damage: 'boolean' },
   spellFlash: { spell: 'string', ticks: 'number' },
   spikeTrap: { sprung: 'boolean', ticks: 'number' },
   lootRoll: { id: 'number', item: 'object', ticks: 'number', choices: 'object' },
@@ -274,7 +277,8 @@ function isDice(dice: unknown): boolean {
 function validHolds(holds: NonNullable<EntityState['spellHolds']>): boolean {
   return Object.entries(holds).every(([kind, hold]) => isHoldKind(kind) && isRecord(hold) && isSpellId(hold.spell)
     && isFiniteNumber(hold.ticks) && isFiniteNumber(hold.by) && isFiniteNumber(hold.dc) && isFiniteNumber(hold.pulse)
-    && (hold.curse === undefined || isCurse(hold.curse)) && (hold.lost === undefined || isFiniteNumber(hold.lost)));
+    && (hold.curse === undefined || isCurse(hold.curse)) && (hold.lost === undefined || isFiniteNumber(hold.lost))
+    && (hold.free === undefined || typeof hold.free === 'boolean'));
 }
 
 /** Rules beyond field types: known names and kinds, clean player names, well-formed lists. */

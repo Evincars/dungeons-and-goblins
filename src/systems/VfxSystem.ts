@@ -284,7 +284,7 @@ function followFires(gameLayer: Container): void {
     const kind = patch.surface.kind;
     spot.s = patch.surface.radius / SHEEN_RADIUS;
     spot.z = FLOOR_Z;
-    follow(patch, 'sheen', kind === 'grease' ? LASTING_VFX.grease : LASTING_VFX.water, (kind === 'grease' || kind === 'water') && !patch.removed, spot, gameLayer);
+    follow(patch, 'sheen', kind === 'grease' ? LASTING_VFX.grease : LASTING_VFX.water, (kind === 'grease' || kind === 'water' || kind === 'sleet') && !patch.removed, spot, gameLayer);
     spot.s = undefined;
   }
   for (const body of burningBodies) {

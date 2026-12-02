@@ -1,3 +1,4 @@
+import { savedWhen, themeName } from '../ui/SaveLabels';
 import { Container, Graphics } from 'pixi.js';
 import { text } from '../core/texts';
 import type { TextId } from '../core/texts';
@@ -43,14 +44,6 @@ const HEROES_COLOR = 0xffffff;
 const ERROR_COLOR = 0xff8888;
 const OK_COLOR = 0x9be08a;
 const SMALL = 0.75;
-
-const THEME_NAMES = {
-  catacomb: 'save.theme.catacomb', castle: 'save.theme.castle', castle2: 'save.theme.castle2', mines: 'save.theme.mines',
-} as const satisfies Record<LevelTheme, TextId>;
-
-function when(savedAt: number): string {
-  return new Date(savedAt).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' });
-}
 
 function heroesOf(entry: SaveEntry): string {
   const line = entry.heroes.map((hero) => `${hero.name} (${text('save.hero_short', { hero: heroName(hero.heroClass), level: hero.level })})`).join(', ');
@@ -137,7 +130,7 @@ export class LoadGameScene implements Scene {
     row.addChild(new Graphics().rect(SIDE, y, width, ROW_H).fill({ color: THEME.panel, alpha: 0.85 }).stroke({ color: THEME.panelBorder, width: 1 }));
     const name = makeText(entry.name, NAME_COLOR, 8);
     name.position.set(SIDE + ROW_PAD, y + ROW_PAD);
-    const info = new PixelLabel(text('save.row_info', { depth: entry.depth, dungeon: text(THEME_NAMES[entry.theme]), when: when(entry.savedAt) }),
+    const info = new PixelLabel(text('save.row_info', { depth: entry.depth, dungeon: themeName(entry.theme), when: savedWhen(entry.savedAt) }),
       { color: INFO_COLOR, scale: SMALL, shadow: true });
     info.position.set(SIDE + ROW_PAD, y + ROW_PAD + 13);
     const heroes = new PixelLabel(heroesOf(entry), { color: HEROES_COLOR, scale: SMALL, shadow: true });

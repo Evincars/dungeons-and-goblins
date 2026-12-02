@@ -218,6 +218,9 @@ function validCoating(value: unknown): boolean {
   return isRecord(value) && isThrowableId(value.kind) && Number.isInteger(value.ticks) && Number(value.ticks) >= 0 && Number(value.ticks) <= MAX_COAT_TICKS;
 }
 
+/** The most of a kind one square of the bag holds (game/PlayerActions.ts). */
+export const MAX_STACK = 99;
+
 export function isInventoryItem(value: unknown): value is InventoryItem {
   if (!isRecord(value) || !isItemType(value.type) || typeof value.name !== 'string' || value.name.length > MAX_ITEM_NAME) return false;
   if (!isFiniteNumber(value.value) || value.value < 0 || value.value > MAX_ITEM_VALUE) return false;
@@ -226,7 +229,8 @@ export function isInventoryItem(value: unknown): value is InventoryItem {
   const idOk = (value.id === undefined || isShortKey(value.id)) && (value.kind === undefined || isShortKey(value.kind));
   const weightOk = value.weight === undefined || (isFiniteNumber(value.weight) && Number(value.weight) >= 0 && Number(value.weight) <= MAX_ITEM_WEIGHT);
   const rulesOk = (value.base === undefined || isItemBase(value.base)) && (value.bonus === undefined || isMagicBonus(value.bonus));
-  return gearOk && iconOk && idOk && weightOk && rulesOk && validStats(value.stats) && validExtraDamage(value.extraDamage) && validCoating(value.coating);
+  const countOk = value.count === undefined || (Number.isInteger(value.count) && Number(value.count) >= 1 && Number(value.count) <= MAX_STACK);
+  return gearOk && iconOk && idOk && weightOk && rulesOk && countOk && validStats(value.stats) && validExtraDamage(value.extraDamage) && validCoating(value.coating);
 }
 
 function validEquipped(value: unknown): value is Partial<Record<EquipSlot, InventoryItem>> {

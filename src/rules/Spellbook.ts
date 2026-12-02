@@ -11,7 +11,8 @@ import { bindingFeatureId, featureBinding, featureOfClass, nthActiveFeature } fr
 import type { FeatureDef } from './ClassFeatures';
 import type { DndClass } from './Classes';
 import { KNIGHT_LIST, KNIGHT_SCHOOLS, KNIGHT_SLOT_LEVELS, knightSlotLevel } from './KnightSpells';
-import type { Picks } from './Archetypes';
+import type { ClericDomain, Picks, WarlockPatron } from './Archetypes';
+import { isClericDomain, patronOf } from './Archetypes';
 import { SPELLS, SPELL_IDS, TICKS_PER_SECOND, isSpellId } from './Spells';
 import { text } from '../core/texts';
 import { bindLimit, hasBindLimits } from './Schools';
@@ -212,11 +213,47 @@ export function isCatalogSpell(id: unknown): id is string {
 }
 
 /** A spell list: a class's, or the Eldritch Knight's (the wizard's, as a third of a caster casts it). */
-export type SpellList = DndClass | typeof KNIGHT_LIST;
+/** A subclass whose spells widen its class's list: a warlock's patron, a cleric's domain. */
+type ExpandedList = WarlockPatron | ClericDomain;
+export type SpellList = DndClass | typeof KNIGHT_LIST | ExpandedList;
+
+/**
+ * The spells a warlock's patron or a cleric's domain adds to the class's list (Baldur's Gate 3's expanded and domain spells,
+ * those the game casts), each learnt as the class's slots reach its level.
+ */
+const SUBCLASS_SPELLS = {
+  fiend: { cls: 'warlock', spells: ['burning_hands', 'blindness', 'scorching_ray', 'fireball', 'stinking_cloud'] },
+  great_old_one: { cls: 'warlock', spells: ['dissonant_whispers', 'tashas_hideous_laughter', 'slow'] },
+  archfey: { cls: 'warlock', spells: ['sleep', 'hypnotic_pattern'] },
+  life: { cls: 'cleric', spells: [] },
+  light: { cls: 'cleric', spells: ['burning_hands', 'flaming_sphere', 'scorching_ray', 'fireball'] },
+  war: { cls: 'cleric', spells: ['magic_weapon'] },
+  tempest: { cls: 'cleric', spells: ['thunderwave', 'fog_cloud', 'gust_of_wind', 'shatter', 'sleet_storm'] },
+} as const satisfies Record<ExpandedList, { cls: DndClass; spells: readonly SpellId[] }>;
+
+const isExpandedList = (list: SpellList): list is ExpandedList => hasKey(SUBCLASS_SPELLS, list);
+
+/** The class a list belongs to: an Eldritch Knight's the fighter's, a patron's the warlock's, a domain's the cleric's. */
+export function listClass(list: SpellList): DndClass {
+  if (list === KNIGHT_LIST) return 'fighter';
+  return isExpandedList(list) ? SUBCLASS_SPELLS[list].cls : list;
+}
+
+/** The hero level a class's slots reach a spell level (cantrips at once). */
+function slotLevelFor(cls: DndClass, spellLevel: number): number | undefined {
+  if (spellLevel === 0) return 1;
+  const kind = hasKey(spellbook.casterKinds, cls) ? spellbook.casterKinds[cls] : null;
+  if (!kind || !hasKey(spellbook.unlockLevels, kind)) return undefined;
+  const unlocks: readonly (number | null)[] = spellbook.unlockLevels[kind];
+  return unlocks[spellLevel - 1] ?? undefined;
+}
 
 /** The list a hero casts from: an Eldritch Knight's own, else their class's. */
 export function spellListOf(cls: DndClass, picks: Picks | undefined): SpellList {
-  return cls === 'fighter' && picks?.archetype === 'eldritch_knight' ? KNIGHT_LIST : cls;
+  if (cls === 'fighter' && picks?.archetype === 'eldritch_knight') return KNIGHT_LIST;
+  const patron = cls === 'warlock' ? patronOf(picks) : null;
+  const domain = cls === 'cleric' && isClericDomain(picks?.archetype) ? picks?.archetype : null;
+  return patron ?? domain ?? cls;
 }
 
 /** The highest spell level an Eldritch Knight can learn from the wizard list: 4th. */
@@ -258,6 +295,11 @@ function classSpells(list: SpellList): CatalogSpell[][] {
 
 /** The hero level a list learns a spell at (undefined: it never does). An Eldritch Knight's: when its slots reach the spell's level. */
 export function learnLevel(list: SpellList, spell: CatalogSpell): number | undefined {
+  if (isExpandedList(list)) {
+    const { cls, spells } = SUBCLASS_SPELLS[list];
+    const added: readonly string[] = spells;
+    return spell.classes[cls] ?? (added.includes(spell.id) ? slotLevelFor(cls, spell.level) : undefined);
+  }
   if (list !== KNIGHT_LIST) return spell.classes[list];
   if (!knightListed(spell.id)) return undefined;
   return spell.level === 0 ? KNIGHT_SLOT_LEVELS[0] : KNIGHT_SLOT_LEVELS[spell.level - 1];
@@ -281,8 +323,9 @@ export function learntSpells(list: SpellList, heroLevel: number, known?: readonl
 }
 
 /** The highest spell level a hero has slots for at this hero level (0: none yet, or not a caster). */
-export function highestSpellLevel(cls: SpellList, heroLevel: number): number {
-  if (cls === KNIGHT_LIST) return knightSlotLevel(heroLevel);
+export function highestSpellLevel(list: SpellList, heroLevel: number): number {
+  if (list === KNIGHT_LIST) return knightSlotLevel(heroLevel);
+  const cls = listClass(list);
   const kind = hasKey(spellbook.casterKinds, cls) ? spellbook.casterKinds[cls] : null;
   if (!kind || !hasKey(spellbook.unlockLevels, kind)) return 0;
   const unlocks: readonly (number | null)[] = spellbook.unlockLevels[kind];
@@ -310,7 +353,7 @@ export function castLevels(cls: SpellList, heroLevel: number, spell: CatalogSpel
 export function canBind(cls: SpellList, heroLevel: number, id: unknown, level: unknown, known?: readonly string[]): boolean {
   const feature = typeof id === 'string' ? bindingFeatureId(id) : null;
   if (feature !== null) {
-    const def = featureOfClass(cls === KNIGHT_LIST ? 'fighter' : cls, feature);
+    const def = featureOfClass(listClass(cls), feature);
     return level === 0 && !!def && def.kind === 'active' && def.level <= heroLevel;
   }
   if (!isCatalogSpell(id) || typeof level !== 'number') return false;

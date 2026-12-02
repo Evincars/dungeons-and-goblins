@@ -1,3 +1,4 @@
+import { updateClassReactions } from './ClassReactions';
 import { drawSpellFlashes, updateSpellFlashes } from './Counterspell';
 import { updateBackpacks } from './BackpackSystem';
 import type { Container } from 'pixi.js';
@@ -141,6 +142,7 @@ export const SIMULATION: readonly System[] = [
   () => updateShop(),
   () => updateBackpacks(),
   () => updateSpellFlashes(),
+  () => updateClassReactions(),
   ({ level }) => updateRest(level),
   ({ level }) => updateBuildLock(level),
   ({ level }) => updateSafeRooms(level),

@@ -1,3 +1,4 @@
+import { fleeing } from './SpellHolds';
 import { q } from '../world';
 import type { Mob } from '../world';
 import type { Level } from '../level/Level';
@@ -21,6 +22,22 @@ function holdStill(): void {
 }
 
 /** Whether the enemy gets to act this tick: alive and not stunned by a hit. It walks on steadily: its stride counts up. */
+/** A foe frightened by Fear (systems/SpellHolds.ts) runs straight away from whoever frightened it; returns whether it is. */
+function fleeFear(mob: Mob): boolean {
+  const from = fleeing(mob)?.position;
+  if (!from) return false;
+  const dx = mob.position.x - from.x;
+  const dy = mob.position.y - from.y;
+  const d = Math.hypot(dx, dy) || 1;
+  const speed = mob.speed ?? 0;
+  mob.velocity.x += (dx / d) * speed;
+  mob.velocity.y += (dy / d) * speed;
+  mob.aimVector ??= { x: 0, y: 1 };
+  mob.aimVector.x = dx / d;
+  mob.aimVector.y = dy / d;
+  return true;
+}
+
 function canAct(mob: Mob): boolean {
   if (mob.removed || mob.health.current <= 0 || (mob.freezeTime ?? 0) > 0) return false;
   // Prone (slipped on grease, tripped): it gets up before it does anything else.
@@ -48,6 +65,8 @@ export function updateAI(level: Level, tick: number): void {
   for (const squad of squads.values()) surround(squad, tick);
   for (const mob of q.walkingMobs) {
     if (!canAct(mob)) continue;
+    // A foe frightened by Fear runs from whoever frightened it.
+    if (fleeFear(mob)) continue;
     // A foe lured by an illusion goes for the dummy and thinks of nothing else.
     if (followLure(mob)) continue;
     // A foe drawn to Dancing Lights drifts over to stare at them.

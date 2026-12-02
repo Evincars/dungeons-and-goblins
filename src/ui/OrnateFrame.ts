@@ -20,9 +20,18 @@ const WOOD_SHINE = 0x8a7058;
 const GILT_DARK = 0x6e5530;
 const GILT = 0xa8864e;
 const GILT_LIGHT = 0xe0c07a;
-const GEM_DARK = 0x4a0a0a;
-const GEM = 0xa01c18;
-const GEM_LIGHT = 0xff6a50;
+/**
+ * The gems set in the frames: the inventory's rubies; the other panels' each their own (the hero's card emeralds, a
+ * victory's amber), so each reads as its own piece.
+ */
+export const JEWELS = {
+  ruby: { dark: 0x4a0a0a, mid: 0xa01c18, light: 0xff6a50 },
+  emerald: { dark: 0x0a3a1c, mid: 0x1c8a48, light: 0x8af0a8 },
+  amber: { dark: 0x5a3008, mid: 0xc07a18, light: 0xffd870 },
+} as const;
+export type Jewel = keyof typeof JEWELS;
+/** The jewel the frame being drawn is set with. */
+let jewel: (typeof JEWELS)[Jewel] = JEWELS.ruby;
 const INNER_LINE = 0x3a2f26;
 /** The face: its colour, how much the grain varies it, and how much darker it grows at its edges. */
 const FACE_RGB = [24, 21, 19] as const;
@@ -140,10 +149,10 @@ function drawGem(ctx: Ctx, cx: number, cy: number, r: number): void {
   for (let dy = -r; dy <= r; dy++) {
     const half = r - Math.abs(dy);
     dot(ctx, cx - half, cy + dy, OUTLINE, 2 * half + 1, 1);
-    if (half > 0) dot(ctx, cx - half + 1, cy + dy, dy < 0 ? GEM : GEM_DARK, 2 * half - 1, 1);
+    if (half > 0) dot(ctx, cx - half + 1, cy + dy, dy < 0 ? jewel.mid : jewel.dark, 2 * half - 1, 1);
   }
-  dot(ctx, cx, cy, GEM_LIGHT);
-  dot(ctx, cx - 1, cy - 1, GEM_LIGHT);
+  dot(ctx, cx, cy, jewel.light);
+  dot(ctx, cx - 1, cy - 1, jewel.light);
 }
 
 /** A corner piece: a gilded plate, bevelled, a dark well inside it and a gem in its middle, a rivet in each corner of the well. */
@@ -227,10 +236,11 @@ const panels = new Map<string, Texture>();
  * A panel's ornate face and frame, `w` by `h` design pixels; with its `crest` (the bag's), the crest reaches CREST_RISE above
  * its top, which is why the texture is then that much taller than the panel (draw it that much higher).
  */
-export function ornatePanelTexture(w: number, h: number, crest = true): Texture {
-  const key = `${w}x${h}${crest ? '' : ':plain'}`;
+export function ornatePanelTexture(w: number, h: number, crest = true, set: Jewel = 'ruby'): Texture {
+  const key = `${w}x${h}${crest ? '' : ':plain'}:${set}`;
   const made = panels.get(key);
   if (made) return made;
+  jewel = JEWELS[set];
   const rise = crest ? CREST_RISE : 0;
   const canvas = createCanvas(w, h + rise);
   const ctx = context2d(canvas);
@@ -242,6 +252,7 @@ export function ornatePanelTexture(w: number, h: number, crest = true): Texture 
   for (const [x, y] of [[Math.floor(w / 2), h - 4], [3, Math.floor(h / 2)], [w - 4, Math.floor(h / 2)]]) drawStud(ctx, x, y);
   ctx.translate(0, -rise);
   if (crest) drawCrest(ctx, w);
+  jewel = JEWELS.ruby;
   const texture = Texture.from(canvas);
   texture.source.scaleMode = 'nearest';
   panels.set(key, texture);
@@ -305,7 +316,7 @@ function drawPlateCorner(ctx: Ctx, x: number, y: number): void {
   dot(ctx, x + 1, y + 1, GILT, s - 2, s - 2);
   dot(ctx, x + 1, y + 1, GILT_LIGHT, s - 2, 1);
   dot(ctx, x + 1, y + 1, GILT_LIGHT, 1, s - 2);
-  dot(ctx, x + 2, y + 2, GEM);
+  dot(ctx, x + 2, y + 2, jewel.mid);
 }
 
 /** The plate `w` by `h` design pixels, made once for each size it is asked in and kept. */
@@ -391,7 +402,7 @@ function gildedDiamond(g: Graphics, cx: number, cy: number, r: number, gem: bool
   g.poly([cx, cy - r - 1, cx + r + 1, cy, cx, cy + r + 1, cx - r - 1, cy]).fill({ color: OUTLINE });
   g.poly([cx, cy - r, cx + r, cy, cx - r, cy]).fill({ color: GILT_LIGHT });
   g.poly([cx - r, cy, cx + r, cy, cx, cy + r]).fill({ color: GILT_DARK });
-  if (gem) g.poly([cx, cy - r + 2, cx + r - 2, cy, cx, cy + r - 2, cx - r + 2, cy]).fill({ color: GEM });
+  if (gem) g.poly([cx, cy - r + 2, cx + r - 2, cy, cx, cy + r - 2, cx - r + 2, cy]).fill({ color: JEWELS.ruby.mid });
 }
 
 /** An upright divider at x from `top` to `bottom`. */

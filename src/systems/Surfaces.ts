@@ -1,3 +1,4 @@
+import { inTentacles } from './LastingSpells';
 import { world, q, isActivePlayer, isMob, isPlayer, PUDDLE_ART_RADIUS, PUDDLE_FRAMES } from '../world';
 import type { Entity, Player, SurfaceKind } from '../world';
 import { text } from '../core/texts';
@@ -72,17 +73,19 @@ let tickCount = 0;
  * Grease or fire on the floor at (x, y), `radius` wide, lasting `ticks` (0: for good). Grease asks a save of everyone it
  * appears under at once; fire set on grease takes it instead of lying beside it.
  */
-export function spreadSurface(kind: Extract<SurfaceKind, 'grease' | 'fire' | 'web'>, x: number, y: number, radius: number, owner: number, ticks: number, dc = DEFAULT_GREASE_DC): Entity {
+export function spreadSurface(kind: Extract<SurfaceKind, 'grease' | 'fire' | 'web' | 'sleet'>, x: number, y: number, radius: number, owner: number, ticks: number, dc = DEFAULT_GREASE_DC): Entity {
   if (kind === 'fire') igniteGrease(x, y, radius, owner);
+  // Sleet puts out the fire it falls on, on the floor and on whoever burns there.
+  if (kind === 'sleet') douse(x, y, radius);
   const surface = world.add({
     position: { x, y }, flat: true,
     surface: { kind, radius, owner, pulse: TURN_TICKS, ...(ticks > 0 ? { ticks } : {}), dc },
-    visual: { sheet: 'puddle', col: PUDDLE_FRAMES[kind], scale: radius / PUDDLE_ART_RADIUS },
+    visual: { sheet: 'puddle', col: PUDDLE_FRAMES[kind], scale: radius / PUDDLE_ART_RADIUS, ...(kind === 'sleet' ? { tint: SLEET_TINT } : {}) },
     ...(kind === 'fire' ? { glow: { radius: radius + FIRE_LIGHT, flicker: FIRE_FLICKER } } : {}),
   });
   if (kind === 'fire' || !isSurface(surface)) return surface;
   // Grease or webs spilt into fire go up at once.
-  if (fireNear(x, y, radius)) {
+  if (kind !== 'sleet' && fireNear(x, y, radius)) {
     kindle(surface, owner);
     return surface;
   }
@@ -91,6 +94,24 @@ export function spreadSurface(kind: Extract<SurfaceKind, 'grease' | 'fire' | 'we
 }
 
 const isSurface = (e: Entity): e is Surface => !!e.surface && !!e.position;
+
+/** Sleet Storm's ice is drawn as water, frosted pale blue. */
+const SLEET_TINT = 0xd6ecff;
+
+/** Fire on the floor within `radius` of (x, y) goes out, and so does everyone burning there (Sleet Storm). */
+function douse(x: number, y: number, radius: number): void {
+  for (const patch of q.surfaces) {
+    if (patch.surface.kind !== 'fire' || patch.removed) continue;
+    if (Math.hypot(patch.position.x - x, patch.position.y - y) <= radius + patch.surface.radius) world.addComponent(patch, 'removed', true);
+  }
+  for (let i = burningBodies.entities.length - 1; i >= 0; i--) {
+    const body = burningBodies.entities[i];
+    if (body.position && Math.hypot(body.position.x - x, body.position.y - y) <= radius) world.removeComponent(body, 'burning');
+  }
+}
+
+/** Whether a patch is slick (a save on stepping in and every round, or down): grease, and Sleet Storm's ice. */
+const slick = (surface: Surface): boolean => surface.surface.kind === 'grease' || surface.surface.kind === 'sleet';
 
 /** Whether a patch burns when fire touches it: grease and webs. */
 const flammable = (surface: Surface): boolean => surface.surface.kind === 'grease' || surface.surface.kind === 'web';
@@ -202,9 +223,10 @@ export function isDown(body: Entity): boolean {
 /** The share of its pace a body at (x, y) moves at: half in grease, else all of it. */
 export function terrainPace(x: number, y: number): number {
   for (const surface of q.surfaces) {
-    if (flammable(surface) && covers(surface, x, y)) return GREASE_PACE;
+    if ((flammable(surface) || slick(surface)) && covers(surface, x, y)) return GREASE_PACE;
   }
-  return 1;
+  // Evard's Black Tentacles are difficult terrain too.
+  return inTentacles(x, y) ? GREASE_PACE : 1;
 }
 
 /** Whether the body stepped into this patch since last tick (it was in no patch, or another, a tick ago); notes it there now. */
@@ -227,7 +249,7 @@ function steppedIn(body: Entity, surface: Surface): boolean {
  */
 function tread(surface: Surface, body: Entity): void {
   if (!steppedIn(body, surface)) return;
-  if (surface.surface.kind === 'grease') slipOrNot(body, surface);
+  if (slick(surface)) slipOrNot(body, surface);
   else if (surface.surface.kind === 'web') caughtOrNot(body, surface);
   else if (!dexSave(body, surface.surface.dc ?? DEFAULT_GREASE_DC)) setAlight(body, surface.surface.owner);
 }
@@ -308,7 +330,7 @@ const downHeroes = world.with('knockedDown');
 /** A patch's tick: its time runs down; fire and grease ask their save of everyone in them every round; feet that step in are tested. */
 function updateSurface(surface: Surface): void {
   const s = surface.surface;
-  if (s.kind !== 'grease' && s.kind !== 'fire' && s.kind !== 'web') return;
+  if (s.kind !== 'grease' && s.kind !== 'fire' && s.kind !== 'web' && s.kind !== 'sleet') return;
   if (s.ticks !== undefined && --s.ticks <= 0) {
     world.addComponent(surface, 'removed', true);
     return;

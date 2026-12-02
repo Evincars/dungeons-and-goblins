@@ -1,3 +1,4 @@
+import { stackedBag } from './PlayerActions';
 import { q } from '../world';
 import type { LevelTheme } from '../level/Theme';
 import { LEVEL_THEMES } from '../level/Theme';
@@ -58,7 +59,8 @@ export function giveStartingKit(player: Entity): void {
     kit.push(item);
     kg += weight;
   }
-  player.inventory = kit;
+  // Potions, flasks and scrolls of a kind share a square.
+  player.inventory = stackedBag(kit);
 }
 
 /** One trip into the dungeon: how deep the party has gone. A new run starts from the title screen. */

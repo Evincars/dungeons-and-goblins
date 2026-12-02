@@ -6,10 +6,12 @@ import { createLog } from '../core/log';
 import { text } from '../core/texts';
 import { DEFAULT_CLASS, isHeroClassId } from '../rules/Classes';
 import type { HeroClassId } from '../rules/Classes';
+import { validScores } from '../rules/Build';
+import type { StatName } from '../world';
 
 const log = createLog('settings');
 
-export const ACTIONS = ['up', 'down', 'left', 'right', 'sprint', 'attack', 'cast', 'swap', 'use', 'inventory', 'console'] as const;
+export const ACTIONS = ['up', 'down', 'left', 'right', 'sprint', 'attack', 'cast', 'swap', 'use', 'inventory', 'quick_save', 'console'] as const;
 export type ActionName = (typeof ACTIONS)[number];
 
 /** How the key bindings screen names an action. */
@@ -28,6 +30,8 @@ const DEFAULT_BINDINGS = {
   swap: 'KeyG',
   use: 'KeyE',
   inventory: 'Tab',
+  // Keeps the game at once (in the browser F5 would reload the page: the game takes it first).
+  quick_save: 'F5',
   // The classic ~ key.
   console: 'Backquote',
 } as const satisfies Record<ActionName, string>;
@@ -42,10 +46,12 @@ export function isQuickKey(code: string): boolean {
   return QUICK_KEYS.some((key) => key === code);
 }
 
-/** How the inventory is drawn: the ornate pixel-art frame (ui/OrnateFrame.ts) or the classic leather and cloth art. */
+/**
+ * How the inventory can be drawn: the ornate pixel-art frame (ui/OrnateFrame.ts), as it always is now, or the classic
+ * leather and cloth art underneath it (kept in the code, no longer offered).
+ */
 export const INVENTORY_LOOKS = ['ornate', 'classic'] as const;
 export type InventoryLook = (typeof INVENTORY_LOOKS)[number];
-const isInventoryLook = (value: unknown): value is InventoryLook => INVENTORY_LOOKS.some((look) => look === value);
 
 export type Settings = {
   bindings: Record<ActionName, string>;
@@ -58,10 +64,10 @@ export type Settings = {
   playerName: string;
   /** How large the combat log is drawn: a step of ui/CombatLogPanel.ts `LOG_SIZES`. */
   combatLogSize: number;
-  /** How the inventory is drawn. */
-  inventoryLook: InventoryLook;
-  /** Whether the quick bar stands in the ornate frame (ui/OrnateFrame.ts) or its squares stand bare. */
-  quickBarFrame: boolean;
+  /** For testing: a new game goes straight into the dungeon, without the intro film. */
+  skipIntro: boolean;
+  /** The ability scores bought for each hero on the character select (point buy, rules/PointBuy.ts); a new hero sets out with them. */
+  heroScores: Partial<Record<HeroClassId, Record<StatName, number>>>;
 };
 
 export const NAME_MAX = 12;
@@ -79,8 +85,18 @@ export function cleanName(text: unknown): string {
 
 const STORAGE_KEY = 'dungeons-and-goblins-settings';
 
-function defaults(): Settings {
-  return { bindings: { ...DEFAULT_BINDINGS }, heroClass: DEFAULT_CLASS, sfxVolume: DEFAULT_SFX_VOLUME, musicVolume: DEFAULT_MUSIC_VOLUME, fullscreen: false, playerName: '', combatLogSize: DEFAULT_COMBAT_LOG_SIZE, inventoryLook: 'ornate', quickBarFrame: true };
+export function defaults(): Settings {
+  return { bindings: { ...DEFAULT_BINDINGS }, heroClass: DEFAULT_CLASS, sfxVolume: DEFAULT_SFX_VOLUME, musicVolume: DEFAULT_MUSIC_VOLUME, fullscreen: false, playerName: '', combatLogSize: DEFAULT_COMBAT_LOG_SIZE, skipIntro: false, heroScores: {} };
+}
+
+/** Saved bought scores: each known hero's six, if a point buy allows them; anything else dropped. */
+function readHeroScores(value: unknown): Settings['heroScores'] {
+  const out: Settings['heroScores'] = {};
+  if (!isRecord(value)) return out;
+  for (const [hero, scores] of Object.entries(value)) {
+    if (isHeroClassId(hero) && validScores(scores)) out[hero] = { ...scores };
+  }
+  return out;
 }
 
 function isActionName(key: string): key is ActionName {
@@ -122,7 +138,7 @@ function takeDefaultKey(bindings: Record<ActionName, string>, action: ActionName
 }
 
 /** Takes what is valid from stored settings, keeping the default for anything missing or damaged. */
-function parseSettings(value: unknown, base: Settings): Settings {
+export function parseSettings(value: unknown, base: Settings): Settings {
   if (!isRecord(value)) return base;
   return {
     bindings: mergeBindings(readBindings(value.bindings)),
@@ -133,8 +149,8 @@ function parseSettings(value: unknown, base: Settings): Settings {
     playerName: cleanName(value.playerName),
     combatLogSize: Number.isInteger(value.combatLogSize) && isFiniteNumber(value.combatLogSize)
       ? MathUtils.clamp(value.combatLogSize, 0, COMBAT_LOG_SIZES - 1) : base.combatLogSize,
-    inventoryLook: isInventoryLook(value.inventoryLook) ? value.inventoryLook : base.inventoryLook,
-    quickBarFrame: typeof value.quickBarFrame === 'boolean' ? value.quickBarFrame : base.quickBarFrame,
+    skipIntro: typeof value.skipIntro === 'boolean' ? value.skipIntro : base.skipIntro,
+    heroScores: readHeroScores(value.heroScores),
   };
 }
 

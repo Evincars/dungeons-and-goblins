@@ -1,12 +1,12 @@
-import { world, q, isActivePlayer, QUICK_SLOTS } from '../world';
+import { world, q, isActivePlayer, isMob, QUICK_SLOTS } from '../world';
 import type { Container } from 'pixi.js';
 import { Sprite, Texture } from 'pixi.js';
 import type { Entity, Player } from '../world';
 import { SPELLS } from '../rules/Spells';
 import type { SpellDef, SpellId } from '../rules/Spells';
-import { quickBinding, spellIconKey } from '../rules/Spellbook';
+import { castDef, quickBinding, spellIconKey } from '../rules/Spellbook';
 import { characterSheet, spellcastingFor } from '../rules/CharacterSheet';
-import { rollD20 } from '../rules/Dice';
+import { rollCheck, rollD20, rollDice } from '../rules/Dice';
 import { lazyTexture } from '../assets/LazyArt';
 import { playEffect } from '../assets/Effects';
 import { AIM_HEIGHT } from '../entities/ProjectileFactory';
@@ -14,6 +14,9 @@ import { text } from '../core/texts';
 import { logLine } from './RollLogSystem';
 import { recordSpell } from './CombatLogSystem';
 import { hiddenHere } from './Invisibility';
+import { logAbilitySave } from './RollLogSystem';
+import { foeSaveModifier } from './SpellHolds';
+import { hitMob } from './Hits';
 
 /**
  * Counterspell, never cast by hand: a hero who has it on their quick bar, recovered, stops a spell an enemy casts within its
@@ -32,15 +35,17 @@ const FLASH_OVER = 8;
 const FLASH_RISE = 10;
 const FLASH_FALLBACK = -44;
 
-/** The quick-bar square where the hero keeps a recovered Counterspell, or -1. */
-function readyCounter(hero: Player): number {
+/** The quick-bar square where the hero keeps this reaction spell recovered (Counterspell, Hellish Rebuke), or -1. */
+function readySquare(hero: Player, spell: SpellId): number {
   const book = hero.spellbook;
   if (!book) return -1;
   for (let slot = 0; slot < QUICK_SLOTS; slot++) {
-    if (quickBinding(hero, slot)?.spell === 'counterspell' && (book.recovery[slot] ?? 0) <= 0) return slot;
+    if (quickBinding(hero, slot)?.spell === spell && (book.recovery[slot] ?? 0) <= 0) return slot;
   }
   return -1;
 }
+
+const readyCounter = (hero: Player): number => readySquare(hero, 'counterspell');
 
 /** Whether the hero stands within Counterspell's reach of the caster. */
 function inReach(hero: Player, caster: Entity): boolean {
@@ -84,6 +89,34 @@ export function counterspelled(caster: Entity, def: SpellDef): boolean {
   logLine(caster, text(stopped ? 'roll.countered' : 'roll.counter_failed'), stopped ? 'miss' : 'hit');
   recordSpell(hero, 'counterspell', stopped ? 'auto' : 'saved', 0, 0);
   return stopped;
+}
+
+/**
+ * Hellish Rebuke, never cast by hand: a foe that hurts a hero who has it ready on the quick bar, within its reach, is wreathed
+ * in hellish flames — 2d10 fire (1d10 more a level above the 1st), half on a Dexterity save against the hero's spell DC — and
+ * the spell recovers. Its icon rises over the hero's head.
+ */
+export function hellishRebuke(hero: Player, attacker: Entity): void {
+  if (!isMob(attacker) || attacker.health.current <= 0 || !isActivePlayer(hero)) return;
+  const slot = readySquare(hero, 'hellish_rebuke');
+  if (slot < 0 || !inReachOf(hero, attacker, SPELLS.hellish_rebuke.range)) return;
+  const level = Math.max(SPELLS.hellish_rebuke.level, quickBinding(hero, slot)?.level ?? 0);
+  const def = castDef(SPELLS.hellish_rebuke, level, hero.playerStats.level);
+  if (hero.spellbook) hero.spellbook.recovery[slot] = def.recoveryTicks;
+  flashSpell(hero, 'hellish_rebuke');
+  const dc = spellcastingFor(characterSheet(hero), 'hellish_rebuke').dc;
+  const save = rollCheck(foeSaveModifier(attacker, 'dexterity'), dc, 'normal');
+  logAbilitySave(attacker, 'dexterity', save.total, save.success);
+  const rolled = Math.max(1, rollDice(def.damage));
+  const damage = save.success ? Math.floor(rolled / 2) : rolled;
+  playEffect(def.effect.shape, def.effect.colour, attacker.position.x, attacker.position.y, AIM_HEIGHT, def.effect.scale);
+  recordSpell(hero, 'hellish_rebuke', save.success ? 'saved' : 'auto', damage, save.total);
+  if (damage > 0) hitMob(attacker, hero, damage, true, 'fire');
+}
+
+/** Whether the hero stands within `range` of the body. */
+function inReachOf(hero: Player, body: Entity, range: number): boolean {
+  return !!body.position && Math.hypot(hero.position.x - body.position.x, hero.position.y - body.position.y) <= range;
 }
 
 /** A spell's icon rises over the body's head for a moment (every screen draws it, systems/Counterspell.ts `drawSpellFlashes`). */

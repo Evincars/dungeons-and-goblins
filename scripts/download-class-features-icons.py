@@ -36,7 +36,7 @@ from bs4 import BeautifulSoup
 from PIL import Image
 
 BASE_URL = "https://bg3.wiki"
-CLASSES = ["Fighter", "Wizard", "Rogue", "Cleric", "Sorcerer", "Barbarian"]
+CLASSES = ["Fighter", "Wizard", "Rogue", "Warlock", "Bard", "Cleric", "Sorcerer", "Barbarian"]
 PAGES = {name: f"{BASE_URL}/wiki/{name}" for name in CLASSES}
 
 OUTPUT_DIR = Path(__file__).resolve().parent / "bg3_class_features"

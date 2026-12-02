@@ -60,26 +60,15 @@ export class SettingsScene implements Scene {
     this.container.addChild(fullscreen);
     y += CHECK_ROW_H;
 
-    // The inventory's ornate pixel-art frame, or its classic leather and cloth.
-    const ornate = new PixelCheckbox(text('settings.ornate_inventory'), settings.inventoryLook === 'ornate');
-    ornate.x = COL_X;
-    ornate.y = y;
-    ornate.onToggle = (on) => {
-      settings.inventoryLook = on ? 'ornate' : 'classic';
+    // For testing: new games skip the intro film.
+    const skip = new PixelCheckbox(text('settings.skip_intro'), settings.skipIntro);
+    skip.x = COL_X;
+    skip.y = y;
+    skip.onToggle = (on) => {
+      settings.skipIntro = on;
       saveSettings();
     };
-    this.container.addChild(ornate);
-    y += CHECK_ROW_H;
-
-    // The quick bar in the same ornate frame, or its squares bare.
-    const barFrame = new PixelCheckbox(text('settings.quick_bar_frame'), settings.quickBarFrame);
-    barFrame.x = COL_X;
-    barFrame.y = y;
-    barFrame.onToggle = (on) => {
-      settings.quickBarFrame = on;
-      saveSettings();
-    };
-    this.container.addChild(barFrame);
+    this.container.addChild(skip);
     y += CHECK_ROW_H + CHECK_TO_SLIDER;
 
     const volume = new PixelSlider(text('settings.sound'), settings.sfxVolume, COL_W);

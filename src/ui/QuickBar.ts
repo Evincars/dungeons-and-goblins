@@ -50,7 +50,7 @@ const SLOT_FILL_ALPHA = 0.55;
 const SLOT_EDGE = 0xb4a488;
 const SLOT_EDGE_ALPHA = 0.6;
 /**
- * In the ornate frame (settings.quickBarFrame) the inner edge round the squares glows in gold while the bar waits for a
+ * In the ornate frame the inner edge round the squares glows in gold while the bar waits for a
  * square — breathing with the squares while a spell from the inventory waits, steady while an item dragged from it is over
  * a square — this bright at most, this far in from the frame's edge.
  */
@@ -302,7 +302,7 @@ export class QuickBar {
     this.row.scale.set(this.scale);
     this.glow.visible = false;
     this.row.addChild(this.frame, this.glow);
-    this.framed = settings.quickBarFrame;
+    this.framed = true;
     for (let i = 0; i < QUICK_ROW; i++) this.addSlot(i);
     this.prompt.visible = false;
     this.placeRow(QUICK_ROW);
@@ -361,14 +361,6 @@ export class QuickBar {
     this.frame.position.set(-pad, -pad);
     const inset = GLOW_INSET;
     this.glow.rect(-pad + inset, -pad + inset, w - 2 * inset, h - 2 * inset).stroke({ color: ORNATE_GLOW, width: 1, alignment: 1 });
-  }
-
-  /** The settings switched the frame on or off: the frame and every square drawn the new way. */
-  private followSettings(): void {
-    if (settings.quickBarFrame === this.framed) return;
-    this.framed = settings.quickBarFrame;
-    this.drawBarFrame();
-    for (const view of this.slots) this.drawFrame(view);
   }
 
   /** The frame's inner edge glows while the bar waits for a square: breathing (`phase`) for a spell, steady under a dragged item. */
@@ -580,7 +572,6 @@ export class QuickBar {
   update(player: Player | undefined): void {
     this.player = player;
     if (!player) return;
-    this.followSettings();
     const count = shownSquares(player.heroClass);
     if (count !== this.shownCount) this.placeRow(count);
     this.updateRow();

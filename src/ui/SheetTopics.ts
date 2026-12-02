@@ -11,6 +11,9 @@ import { handNotes, handTable } from './WeaponFigures';
 import { THEME } from './Theme';
 import type { DamageType } from '../rules/DamageTypes';
 
+/** Temporary hit points are told in the pale ice blue the HUD shows them in. */
+const TEMP_HP_COLOR = 0x8fd8ff;
+
 /** The note under an off-hand weapon that makes no blow. */
 const BLOCKED_COLOR = 0xe85a4f;
 
@@ -20,9 +23,8 @@ const typeList = (types: readonly DamageType[]): string => (types.length ? types
 /** The character sheet's tooltips: what each value means, and how the player's own one adds up. */
 
 export function statTopic(stat: StatName, sheet: CharacterSheet): TipTopic {
-  const score = sheet.scores[stat];
-  const base = sheet.baseScores[stat];
-  const detail = text('stat.score_detail', { score, base, gear: formatModifier(score - base), modifier: formatModifier(sheet.modifiers[stat]) }).split('\n');
+  // The score and the modifier it gives, lit, under the description ("16 → +3").
+  const detail: TipDetail[] = [{ text: text('stat.score_detail', { score: sheet.scores[stat], modifier: formatModifier(sheet.modifiers[stat]) }), color: THEME.title }];
   // Why it is framed in gold: the class leans on it, or casts its spells with it.
   if (keyAbilities(sheet).has(stat)) detail.push(sheet.spell.trained && sheet.spell.ability === stat ? text('stat.key_spellcasting') : text('stat.key_primary'));
   return { title: statName(stat), body: statDescription(stat), detail };
@@ -48,10 +50,10 @@ export function armorClassTopic(sheet: CharacterSheet): TipTopic {
 }
 
 export function hitPointsTopic(sheet: CharacterSheet): TipTopic {
-  const detail = [
-    text('sheet.hp.detail', { current: sheet.hitPoints.current, max: sheet.hitPoints.max }),
-    text('sheet.hp.hit_die', { die: sheet.heroClass.hitDie }),
-  ];
+  const detail: TipDetail[] = [text('sheet.hp.detail', { current: sheet.hitPoints.current, max: sheet.hitPoints.max })];
+  // Temporary hit points go first when the hero is hurt, and are not healed back.
+  if (sheet.hitPoints.temp > 0) detail.push({ text: text('sheet.hp.temp', { temp: sheet.hitPoints.temp }), color: TEMP_HP_COLOR });
+  detail.push(text('sheet.hp.hit_die', { die: sheet.heroClass.hitDie }));
   return { title: text('sheet.hp.name'), body: text('sheet.hp.description'), detail };
 }
 

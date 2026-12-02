@@ -29,6 +29,7 @@
       "savingThrows": ["dexterity", "intelligence"], "spellcasting": null,
       "progression": {
         "1": [{ "feature": "sneak_attack" }],
+        "3": [{ "choice": "archetype" }],
         "4": [{ "asi": true }], "8": [{ "asi": true }], "10": [{ "asi": true }], "12": [{ "asi": true }],
         "16": [{ "asi": true }], "19": [{ "asi": true }]
       }
@@ -38,7 +39,7 @@
       "armor": ["light"], "weapons": ["simple"], "weaponBases": [],
       "savingThrows": ["wisdom", "charisma"], "spellcasting": "charisma",
       "progression": {
-        "1": [{ "spell": "eldritch_blast" }, { "spell": "chill_touch" }],
+        "1": [{ "spell": "eldritch_blast" }, { "spell": "chill_touch" }, { "choice": "archetype" }],
         "2": [{ "feature": "agonizing_blast" }],
         "4": [{ "asi": true }], "8": [{ "asi": true }], "12": [{ "asi": true }], "16": [{ "asi": true }], "19": [{ "asi": true }]
       }
@@ -50,6 +51,7 @@
       "progression": {
         "1": [{ "spell": "vicious_mockery" }, { "spell": "healing_word" }, { "spell": "thunderwave" }, { "spell": "cure_wounds" }],
         "2": [{ "feature": "jack_of_all_trades" }],
+        "3": [{ "choice": "archetype" }],
         "4": [{ "asi": true }], "8": [{ "asi": true }], "12": [{ "asi": true }], "16": [{ "asi": true }], "19": [{ "asi": true }]
       }
     },
@@ -58,7 +60,7 @@
       "armor": ["light", "medium", "heavy", "shield"], "weapons": ["simple"], "weaponBases": [],
       "savingThrows": ["wisdom", "charisma"], "spellcasting": "wisdom",
       "progression": {
-        "1": [{ "feature": "disciple_of_life" }, { "spell": "sacred_flame" }, { "spell": "guiding_bolt" }, { "spell": "cure_wounds" }, { "spell": "healing_word" }],
+        "1": [{ "spell": "sacred_flame" }, { "spell": "guiding_bolt" }, { "spell": "cure_wounds" }, { "spell": "healing_word" }, { "choice": "archetype" }],
         "4": [{ "asi": true }], "8": [{ "asi": true }], "12": [{ "asi": true }], "16": [{ "asi": true }], "19": [{ "asi": true }]
       }
     }
@@ -73,11 +75,11 @@
       "abilities": { "strength": 9, "dexterity": 14, "constitution": 15, "intelligence": 16, "wisdom": 13, "charisma": 11 }
     },
     "rogue": {
-      "character": "malthus", "class": "rogue",
+      "character": "vesper", "class": "rogue",
       "abilities": { "strength": 9, "dexterity": 16, "constitution": 15, "intelligence": 14, "wisdom": 13, "charisma": 11 }
     },
     "warlock": {
-      "character": "vesper", "class": "warlock",
+      "character": "malthus", "class": "warlock",
       "abilities": { "strength": 9, "dexterity": 14, "constitution": 15, "intelligence": 11, "wisdom": 13, "charisma": 16 }
     },
     "bard": {

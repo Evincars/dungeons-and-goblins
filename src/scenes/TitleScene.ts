@@ -15,8 +15,9 @@ import { music } from '../audio/MusicPlayer';
 import { ambience } from '../audio/AmbiencePlayer';
 
 const BUTTON_W = 220;
-const BUTTON_H = 24;
-const BUTTON_GAP = 4;
+/** Seven buttons fit between the logo and the tagline. */
+const BUTTON_H = 22;
+const BUTTON_GAP = 3;
 const MENU_TOP = 156;
 /** The logo fills the space above the buttons: this far from the top, and this tall. */
 const LOGO_TOP = 10;
@@ -66,6 +67,8 @@ export class TitleScene implements Scene {
       // A saved game, taken up alone or hosted for the party (scenes/LoadGameScene.ts).
       { label: text('menu.title.load'), action: () => manager.goto('load_game') },
       { label: text('menu.title.settings'), action: () => manager.goto('settings') },
+      // Tips for new heroes (scenes/HelpScene.ts).
+      { label: text('menu.title.help'), action: () => manager.goto('help') },
       { label: text('menu.title.exit'), action: () => this.exit() },
     ];
     entries.forEach(({ label, action }, i) => {

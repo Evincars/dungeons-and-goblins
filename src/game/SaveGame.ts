@@ -78,8 +78,17 @@ function heroOf(player: Player): SavedHero {
 /** The level being played, as it stands. */
 export type SaveSource = { level: Level; layout: DungeonLayout; seed: number; depth: number; theme: LevelTheme };
 
-/** The game as it stands now, as a save. */
-export function captureSave(from: SaveSource, savedAt = Date.now()): SaveFile {
+/** A save's name is at most this long. */
+export const SAVE_NAME_MAX = 24;
+
+/** A save's name as kept: letters, digits, spaces and a few separators, trimmed to SAVE_NAME_MAX. */
+export function cleanSaveName(name: unknown): string {
+  return typeof name === 'string'
+    ? name.replace(/[^\p{L}\p{N} _.:-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, SAVE_NAME_MAX) : '';
+}
+
+/** The game as it stands now, as a save, named `name` (else after the host's hero). */
+export function captureSave(from: SaveSource, savedAt = Date.now(), name = ''): SaveFile {
   const heroes: SavedHero[] = [];
   for (const player of q.players) heroes.push(heroOf(player));
   heroes.sort((a, b) => PLAYER_SLOTS.indexOf(a.slot) - PLAYER_SLOTS.indexOf(b.slot));
@@ -88,7 +97,7 @@ export function captureSave(from: SaveSource, savedAt = Date.now()): SaveFile {
     format: SAVE_FORMAT,
     version: SAVE_VERSION,
     savedAt,
-    name: host?.name ?? text('save.untitled'),
+    name: cleanSaveName(name) || host?.name || text('save.untitled'),
     run: { depth: from.depth, theme: from.theme, seed: from.seed },
     heroes,
     map: encodeLevelMap(from.layout),
@@ -118,7 +127,7 @@ export function validSavedHeroes(value: unknown): value is SavedHero[] {
 export function validateSave(value: unknown): asserts value is SaveFile {
   ensure(isRecord(value) && value.format === SAVE_FORMAT, 'This is not a saved game of Dungeons & Goblins');
   ensure(value.version === SAVE_VERSION, 'This save was made by another version of the game', { version: String(value.version) });
-  ensure(isFiniteNumber(value.savedAt) && typeof value.name === 'string' && cleanName(value.name) === value.name, 'Invalid save header');
+  ensure(isFiniteNumber(value.savedAt) && typeof value.name === 'string' && cleanSaveName(value.name) === value.name, 'Invalid save header');
   const run = value.run;
   ensure(isRecord(run) && inRange(run.depth, 1, MAX_SAVED_DEPTH) && isLevelTheme(run.theme) && Number.isInteger(run.seed), 'Invalid run in save');
   ensure(validSavedHeroes(value.heroes), 'Invalid heroes in save');

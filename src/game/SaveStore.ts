@@ -64,15 +64,22 @@ function newId(savedAt: number): string {
   return `${savedAt.toString(ID_RADIX)}-${random}`;
 }
 
-/** Keeps a save in the browser (dropping the oldest past MAX_SAVES). Fails when storage is full or unavailable. */
-export async function storeSave(save: SaveFile): Promise<Result<SaveEntry>> {
+/** The quick save's own place: each quick save writes over the last. */
+export const QUICK_SAVE_ID = 'quicksave';
+
+/**
+ * Keeps a save in the browser (dropping the oldest past MAX_SAVES): in a place of its own, or over the save `replace`
+ * names (the save dialog's overwrite, the quick save). Fails when storage is full or unavailable.
+ */
+export async function storeSave(save: SaveFile, replace?: string): Promise<Result<SaveEntry>> {
   return attemptAsync(async () => {
     const store = storage();
     if (!store) throw new StateError('This browser keeps no saved games');
     const packed = bytesToBase64(await gzipText(JSON.stringify(save)));
-    const entry = entryOf(newId(save.savedAt), save);
+    const id = replace !== undefined && ID_PATTERN.test(replace) ? replace : newId(save.savedAt);
+    const entry = entryOf(id, save);
     store.setItem(SAVE_KEY_PREFIX + entry.id, packed);
-    const entries = [entry, ...listSaves()];
+    const entries = [entry, ...listSaves().filter((old) => old.id !== id)];
     for (const old of entries.splice(MAX_SAVES)) store.removeItem(SAVE_KEY_PREFIX + old.id);
     writeIndex(entries);
     return entry;

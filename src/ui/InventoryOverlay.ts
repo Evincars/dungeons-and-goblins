@@ -809,7 +809,7 @@ export class InventoryOverlay {
     // An overlay: while it is up, the pointer is the inventory's wherever it is (no swings, no picking things up).
     claimPointer(this, visible);
     if (visible) sound.playLocal('dialog');
-    if (visible) this.applyLook(settings.inventoryLook);
+    if (visible) this.applyLook('ornate');
     if (this.search) this.search.visible = visible;
     if (!visible) {
       this.search?.element.blur();

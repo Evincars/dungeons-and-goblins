@@ -8507,3 +8507,56 @@ test('the Bard\'s colleges and the Cleric\'s domains are chosen as the others ar
   assert.equal(sheetOf(tempest).attack.elemental?.type, 'thunder', 'a tempest cleric\'s thunder');
   assert.equal(sheetOf(classHero('bard', 6, 'swords')).attacks, 2, 'a swords bard attacks twice from level 6');
 });
+
+test('settings keep the scores bought on the character select (only a valid point buy) and the skip-intro switch; quick save is on F5', async () => {
+  const { parseSettings, defaults } = await load('game/Settings');
+  const { newBuild } = await load('rules/Build');
+  const { CLASSES } = await load('rules/Classes');
+  const bought = { strength: 15, dexterity: 15, constitution: 15, intelligence: 8, wisdom: 8, charisma: 8 };
+  const parsed = parseSettings({ skipIntro: true, heroScores: { rogue: bought, wizard: { ...bought, wisdom: 15 }, nobody: bought } }, defaults());
+  assert.equal(parsed.skipIntro, true);
+  assert.deepEqual(parsed.heroScores.rogue, bought, 'a point buy within its 27 points is kept');
+  assert.equal(parsed.heroScores.wizard, undefined, 'one over the budget is dropped');
+  assert.equal(parsed.heroScores.nobody, undefined, 'and one for no hero');
+  assert.equal(parsed.bindings.quick_save, 'F5', 'older settings get the quick save on its default key');
+  assert.ok(Object.values(newBuild(CLASSES.fighter).scores).every((s) => s >= 8 && s <= 15), 'the class scores the card starts from are a point buy');
+});
+
+test('a save is kept under the name given, written over in its own place, and the quick save always goes to one', async () => {
+  const { captureSave, cleanSaveName, SAVE_NAME_MAX } = await load('game/SaveGame');
+  const { storeSave, listSaves, QUICK_SAVE_ID } = await load('game/SaveStore');
+  const kept = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k),
+  };
+  try {
+    world.clear();
+    const { level, layout, spawns } = buildDungeon(77, true);
+    const hero = createPlayer(spawns.playerSpawn.x, spawns.playerSpawn.y, 'fighter');
+    world.addComponent(hero, 'playerSlot', 'host');
+    const source = { level, layout, seed: 77, depth: 2, theme: 'catacomb' };
+    const first = await storeSave(captureSave(source, 1000, 'Before the boss!'));
+    assert.ok(first.ok);
+    assert.equal(first.value.name, 'Before the boss', 'the name as typed, cleaned');
+    const over = await storeSave(captureSave(source, 2000, 'After the boss'), first.value.id);
+    assert.ok(over.ok);
+    assert.equal(over.value.id, first.value.id, 'written over in the same place');
+    assert.deepEqual(listSaves().map((e) => e.name), ['After the boss'], 'and listed once');
+    await storeSave(captureSave(source, 3000, 'Quick save'), QUICK_SAVE_ID);
+    await storeSave(captureSave(source, 4000, 'Quick save'), QUICK_SAVE_ID);
+    assert.equal(listSaves().filter((e) => e.id === QUICK_SAVE_ID).length, 1, 'every quick save writes over the last');
+    assert.equal(listSaves().length, 2);
+    assert.equal(cleanSaveName('x'.repeat(40)).length, SAVE_NAME_MAX);
+    assert.ok(captureSave(source, 5000, '').name.length > 0, 'no name given: named after the host\'s hero');
+  } finally {
+    delete globalThis.localStorage;
+    world.clear();
+  }
+});
+
+test('the tips menu shows every tip once, a page holding as many whole tips as fit', async () => {
+  const { HELP_TIPS, pageTips } = await load('scenes/HelpScene');
+  const pages = pageTips(() => 50, 120);
+  assert.deepEqual(pages.flat(), [...HELP_TIPS]);
+  assert.ok(pages.every((page) => page.length >= 1 && page.length * 50 <= 120));
+});

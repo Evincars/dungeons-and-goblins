@@ -75,11 +75,11 @@
       "abilities": { "strength": 9, "dexterity": 14, "constitution": 15, "intelligence": 16, "wisdom": 13, "charisma": 11 }
     },
     "rogue": {
-      "character": "malthus", "class": "rogue",
+      "character": "vesper", "class": "rogue",
       "abilities": { "strength": 9, "dexterity": 16, "constitution": 15, "intelligence": 14, "wisdom": 13, "charisma": 11 }
     },
     "warlock": {
-      "character": "vesper", "class": "warlock",
+      "character": "malthus", "class": "warlock",
       "abilities": { "strength": 9, "dexterity": 14, "constitution": 15, "intelligence": 11, "wisdom": 13, "charisma": 16 }
     },
     "bard": {

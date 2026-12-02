@@ -646,12 +646,20 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   `captureWorld` sends it, the run's depth and theme, and the heroes listed for show; `validateSave` checks it all;
   `SaveStore.ts`: kept gzipped in localStorage, the newest `MAX_SAVES`, downloaded and imported as JSON files;
   `SaveRestore.ts`: the world made again from it, every entity id inside components remapped and the host's own
-  bookkeeping, `trail` and `mobCaster`, given back). The host or a player alone saves from the pause menu; the title's Load
+  bookkeeping, `trail` and `mobCaster`, given back). The host or a player alone saves from the pause menu's save dialog
+  (`ui/SaveDialog.ts`: a box for the save's name, `cleanSaveName`, over the list of saves with a New save row at its top; a
+  click picks a save and Save writes over it in its own place, `storeSave(save, replace)`, a double click or Load takes it up
+  alone, Delete asks twice) or with the quick-save key (F5 by default, `quick_save` in Key bindings: always over the one
+  `QUICK_SAVE_ID`, said over the hero's head); the title's Load
   game lists the saves (`scenes/LoadGameScene.ts`): Play takes one up alone, Host opens the lobby, where each player is
   shown the saved hero they will take up (`seatsFor`: the host's own, a guest's by name, else by seat; the roster's
   `saved` line) and the level starts from the save. After the first level each level is a dungeon of any theme at random
-  (`Run.ts` `nextTheme`). `src/scenes/` — title, settings,
-  key bindings, character select (`PLAYABLE_HEROES`: the second fighter is kept for old saves but not offered; the hero's card in
+  (`Run.ts` `nextTheme`). `src/scenes/` — title, settings (`settings.skipIntro`, for testing: the intro is not played),
+  key bindings (the actions left; right, how the quick bar's own keys work: Shift's row, held for the aim guide, let go to cast,
+  tapped to drink), tips (`HelpScene.ts`: the title's Tips, `HELP_TIPS` with their texts `help.<id>` in `texts.json`, a page
+  of whole tips at a time), character select (`PLAYABLE_HEROES`: the second fighter is kept for old saves but not offered; the
+  abilities bought on the card by point buy, `rules/PointBuy.ts`, kept for each class as `settings.heroScores` and given to a
+  new run's hero on its first level, `requestScores`, while the level panel may still change them; the hero's card in
   the ornate frame set with emeralds, `ornatePanelTexture`'s `JEWELS`; the result panel's with rubies, a victory's with amber in a
   gold glow), co-op lobby, the load screen and the level itself. `src/ui/` — buttons, HUD (health bar, round
   buttons — the sword opens and shuts the inventory as Tab does; while the inventory is open they and the combat log step aside, so the eye goes to the quick bar —, `HudDialog`, `MinimapView`, `QuickBar`, `RestMenu`, `PartyBanner`, `LootRollPanel`), `PopupMenu`, `HeroPicker`,
@@ -689,10 +697,10 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   input's is and place a click between the bitmap letters; the sheet's fields light under the pointer; items compared
   (Compare, Ctrl+click) open their weapon actions without Alt; the gold and the
   weight over the bag follow a coin and a weight, on a plate of the bag panel's look; both panels' tops in line; the bag's panel drawn in the ornate
-  look (`settings.inventoryLook`, a checkbox in Settings; `ui/OrnateFrame.ts`: a pixel-art frame of carved dark wood and gilt,
-  black wells for cells, laid over the classic art) or the classic art; the gear panel in the same frame (no crest; its slots wells with an even 1 px rim, as the quick bar's squares); the quick bar
+  look (`ui/OrnateFrame.ts`: a pixel-art frame of carved dark wood and gilt,
+  black wells for cells, laid over the classic art); the gear panel in the same frame (no crest; its slots wells with an even 1 px rim, as the quick bar's squares); the quick bar
   in a frame of the same wood sized to the
-  squares shown, its inner edge glowing gold while it waits for a square (`settings.quickBarFrame`, a checkbox too); while the
+  squares shown, its inner edge glowing gold while it waits for a square; while the
   inventory is open the quick bar stands over it (`HudPanel.front`), its tooltips too, but under an item dragged out of it
   (`setItemDragged`); the lists' scrollbars (`ScrollBar`), panels, pause menu. The game
   draws its own pointer over every scene (`ui/Pointer.ts`, from `public/ui/pointer.png`, made from `public/dng-pointer.png` by

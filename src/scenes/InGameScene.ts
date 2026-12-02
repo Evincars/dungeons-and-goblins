@@ -17,6 +17,7 @@ import { LightRenderer } from '../level/LightRenderer';
 import type { LightSource } from '../level/LightRenderer';
 import { createPlayer } from '../entities/PlayerFactory';
 import { bindingFor, cleanName, settings } from '../game/Settings';
+import { requestScores } from '../game/Customize';
 import { camera, GAME_HEIGHT, GAME_WIDTH, viewHeight, viewWidth, zoomBy } from '../render/Camera';
 import { TILE_WIDTH, TILE_HEIGHT, FOG_REVEAL_TILES } from '../level/TileType';
 import { cancelThrow } from '../game/ThrowAim';
@@ -54,9 +55,11 @@ import { exposeForDebugging } from '../core/debugHooks';
 import { coop } from '../network/CoopSession';
 import { GuestGame, HostGame, pauserName } from '../network/CoopGame';
 import { carriedPartyLevel, descend, nextTheme, rebuildLevelAs, restorePlayer, resumeRun, run, startRun } from '../game/Run';
-import { captureSave, savedLayout, savedPartyLevel, seatsFor, takeChosenSave } from '../game/SaveGame';
+import { captureSave, chooseSave, savedLayout, savedPartyLevel, seatsFor, takeChosenSave } from '../game/SaveGame';
+import { SaveDialog } from '../ui/SaveDialog';
 import type { SaveFile, SaveSource } from '../game/SaveGame';
-import { storeSave } from '../game/SaveStore';
+import { QUICK_SAVE_ID, storeSave } from '../game/SaveStore';
+import { logLine } from '../systems/RollLogSystem';
 import { restoreSavedWorld } from '../game/SaveRestore';
 import { setDifficulty } from '../game/Difficulty';
 import { ResultPanel } from '../ui/ResultPanel';
@@ -105,9 +108,6 @@ const SUMMARY_COLUMNS = [
   'game.level_complete.col.hero', 'game.level_complete.col.kills', 'game.level_complete.col.xp', 'game.level_complete.col.damage',
   'game.level_complete.col.crits', 'game.level_complete.col.fumbles',
 ] as const;
-
-/** The note in the pause menu that the game was saved. */
-const SAVED_COLOR = 0x9be08a;
 
 /** A new hero for this screen's player, at the level's start (with what they carried, or the starting kit). */
 function freshHero(spawn: { x: number; y: number }): Entity {
@@ -194,6 +194,9 @@ export class InGameScene implements Scene {
   private readonly host: HostGame | null = null;
   private readonly guest: GuestGame | null = null;
   private readonly onKeyDown: (e: KeyboardEvent) => void;
+  private readonly saveDialog: SaveDialog | null;
+  /** Set until this screen's hero has been given the abilities bought on the character select (a new run's first level only). */
+  private scoresToApply = false;
   /** The ~ console, for testing: alone only (in co-op its commands say so). */
   private readonly console = new ConsoleView((line) => runCommand(line, {
     player: localPlayer(), allowed: this.mode === 'solo', rebuild: (theme) => this.rebuildAs(theme),
@@ -216,6 +219,8 @@ export class InGameScene implements Scene {
 
     // A saved game picked on the load screen is taken up (alone or hosting): its depth, its kind of dungeon, its map.
     const loaded = this.mode === 'guest' ? null : takeChosenSave();
+    // A new run's hero starts with the abilities bought on the character select (a saved hero keeps their own).
+    this.scoresToApply = !loaded && (this.mode === 'guest' ? coop.level?.depth ?? 1 : run.depth) === 1;
     if (loaded) resumeRun(loaded.run.depth, loaded.run.theme, loaded.run.seed);
     // A guest builds the level the host announced; alone or hosting, a fresh one (or the saved one).
     const seed = this.mode === 'guest' ? coop.level?.seed ?? 0 : run.nextSeed ?? randomSeed();
@@ -271,13 +276,18 @@ export class InGameScene implements Scene {
       resume: () => this.setPaused(false),
       settings: () => manager.pushOverlay('settings'),
       // Whoever runs the game keeps it: the host (for the whole party) or a player alone.
-      saveGame: this.mode === 'guest' ? undefined : () => this.saveGame(),
+      saveGame: this.mode === 'guest' ? undefined : () => this.saveDialog?.show(),
       mainMenu: () => manager.goto('title'),
       exitGame: () => this.exitGame(),
     }, this.mode === 'guest'
       ? text('menu.pause.warning_guest')
       : this.mode === 'host' ? text('menu.pause.warning_host') : text('menu.pause.warning_solo'));
-    this.uiLayer.addChild(this.console.container, this.pause.container, this.result.container, this.loading, this.fadeIn);
+    // The save dialog over the pause menu: whoever runs the game names a save, writes over one or (alone) takes one up.
+    this.saveDialog = this.mode === 'guest' ? null : new SaveDialog(manager.canvas, {
+      save: (name, replace) => this.saveGame(name, replace),
+      load: this.mode === 'solo' ? (save) => this.takeUpSave(save) : undefined,
+    });
+    this.uiLayer.addChild(this.console.container, this.pause.container, ...(this.saveDialog ? [this.saveDialog.container] : []), this.result.container, this.loading, this.fadeIn);
     this.buildLoadingOverlay();
     setPointerAim(this.aim);
     initInput(manager.canvas);
@@ -300,6 +310,12 @@ export class InGameScene implements Scene {
    */
   private handleKey(e: KeyboardEvent): void {
     if (this.consoleKey(e)) return;
+    if (e.code === bindingFor('quick_save')) {
+      // F5 would reload the page: here it is the quick save.
+      e.preventDefault();
+      this.quickSave();
+      return;
+    }
     if (e.code === 'Enter' && this.prompt === 'ask') {
       requestDeparture('next');
       return;
@@ -313,6 +329,10 @@ export class InGameScene implements Scene {
     if (cancelThrow()) return;
     if (this.manager.hasOverlay) {
       this.manager.escapeOverlay();
+      return;
+    }
+    if (this.saveDialog?.open) {
+      this.saveDialog.hide();
       return;
     }
     if (this.pause.open) {
@@ -391,14 +411,39 @@ export class InGameScene implements Scene {
     return restoreSavedWorld(save, this.level, seatsFor(save, [{ slot: 'host', name: '' }, ...guests]));
   }
 
-  /** Keeps the game as it stands in the browser (the load screen lists it, and downloads it as a file). */
-  private saveGame(): void {
-    const save = captureSave(this.saveSource);
-    reportRejection(storeSave(save).then((stored) => {
-      if (!this.pause.open) return;
-      if (stored.ok) this.pause.show(text('menu.pause.saved', { name: stored.value.name }), SAVED_COLOR);
-      else this.pause.show(report(stored.error, text('menu.pause.save_failed'), 'save').message);
+  /**
+   * Once this screen's hero is in the world: the scores bought on the character select become theirs (through the host in
+   * co-op), as long as the point buy is still open to them (a new hero, before the first safe room is left).
+   */
+  private applyChosenScores(player: Player): void {
+    this.scoresToApply = false;
+    const scores = player.heroClass ? settings.heroScores[player.heroClass] : undefined;
+    if (scores && player.build && !player.build.locked) requestScores(player, { ...scores });
+  }
+
+  /**
+   * Keeps the game as it stands in the browser under `name` (the load screen lists it, and downloads it as a file), over
+   * the save `replace` names when given. Resolves to whether it was kept.
+   */
+  private async saveGame(name: string, replace?: string): Promise<boolean> {
+    const stored = await storeSave(captureSave(this.saveSource, Date.now(), name), replace);
+    if (!stored.ok) report(stored.error, text('menu.pause.save_failed'), 'save');
+    return stored.ok;
+  }
+
+  /** The quick-save key: the game kept in the quick save's own place, said over the hero's head. Only whoever runs the game saves. */
+  private quickSave(): void {
+    const me = localPlayer();
+    if (!me || this.mode === 'guest' || run.over) return;
+    reportRejection(this.saveGame(text('save.quick_name'), QUICK_SAVE_ID).then((saved) => {
+      logLine(me, saved ? text('save.quick_saved') : text('menu.pause.save_failed'), saved ? 'heal' : 'miss');
     }), text('menu.pause.save_failed'), 'save');
+  }
+
+  /** A save picked in the save dialog (alone): this level gives way to it. */
+  private takeUpSave(save: SaveFile): void {
+    chooseSave(save);
+    this.manager.goto('in_game');
   }
 
   private exitGame(): void {
@@ -439,6 +484,7 @@ export class InGameScene implements Scene {
     if (!frozen) runSystems(PRESENTATION, this.ctx);
 
     const player = localPlayer();
+    if (player && this.scoresToApply) this.applyChosenScores(player);
     this.baseline ??= player ? totalsOf(player.playerStats) : null;
     for (const hero of q.players) if (!this.levelStart.has(seatOf(hero))) this.levelStart.set(seatOf(hero), tallyOf(hero.playerStats));
     if (this.mode !== 'solo') updateNameTags(this.gameLayer, player);
@@ -795,6 +841,7 @@ export class InGameScene implements Scene {
     this.combatLog.destroy();
     this.inv.destroy();
     this.pause.destroy();
+    this.saveDialog?.destroy();
     this.result.destroy();
     // The next scene is built before this one goes and owns the world by now (a new level has already
     // cleared it and filled it): only this scene's display objects go, the entities' sprites with them.

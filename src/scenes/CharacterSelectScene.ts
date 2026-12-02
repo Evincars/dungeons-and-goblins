@@ -10,6 +10,10 @@ import { InfoTooltip } from '../ui/InfoTooltip';
 import { featureTopic } from '../ui/SpellTopics';
 import { drawOrnateWell } from '../ui/OrnateFrame';
 import { STAT_NAMES } from '../world';
+import type { StatName } from '../world';
+import { newBuild } from '../rules/Build';
+import { HUMAN_BONUS, POINT_BUY_BUDGET, canLower, canRaise, pointsLeft, validPointBuy } from '../rules/PointBuy';
+import { startingHitPoints } from '../rules/HitPoints';
 import type { Scene, SceneManager, SceneName } from '../game/SceneManager';
 import { settings, saveSettings } from '../game/Settings';
 import { text } from '../core/texts';
@@ -57,19 +61,35 @@ const FEATURE_GAP = 3;
 const FEATURES_GAP = 4;
 const UNWORKED_ALPHA = 0.45;
 
-type Line = { text: string; color: number };
+/** A line of the card; `abilities` marks where the point buy stands (it takes `ABILITY_LINES` lines). */
+type Line = { text: string; color: number; abilities?: true };
+/** The point buy: a header, then each ability's cell (its name between − and +, its score and modifier under it), this wide. */
+const ABILITY_LINES = 3;
+const ABILITY_CELL = 46;
+/** Cells keep this much apart. */
+const CELL_GAP = 4;
+const STEP_COLOR = 0xffdd88;
+const STEP_OFF = 0x5a5048;
+const STEP_HOVER = 0xffffff;
+/** A − or + takes clicks this far round its glyph. */
+const STEP_HIT = { w: 9, h: 10 };
+
+type Scores = Record<StatName, number>;
+
+/** The scores bought for this class: as last bought on this screen, else the class's own (the standard array placed for it). */
+export function chosenScores(cls: HeroClass): Scores {
+  const kept = settings.heroScores[cls.id];
+  return kept ? { ...kept } : { ...newBuild(cls).scores };
+}
 
 /** What the card says about a hero: class, hit die and hit points, abilities, training, saves, spells and features. */
-function cardLines(cls: HeroClass, width: number): Line[] {
-  const scores = STAT_NAMES.map((stat) => text('select.ability', {
-    stat: statShort(stat), score: cls.abilities[stat], modifier: formatModifier(abilityModifier(cls.abilities[stat])),
-  }));
+function cardLines(cls: HeroClass, width: number, scores: Scores): Line[] {
   const weapons = [...cls.weapons.map(trainingName), ...cls.weaponBases.map(weaponName)];
+  const hp = startingHitPoints(cls.hitDie, scores.constitution + HUMAN_BONUS);
   const lines: Line[] = [
     ...wrapLines(heroBlurb(cls.id), width).map((line) => ({ text: line, color: THEME.muted })),
-    { text: text('select.hit_points', { die: cls.hitDie, hp: cls.hitPoints }), color: THEME.hitPoints },
-    { text: scores.slice(0, 3).join('  '), color: THEME.text },
-    { text: scores.slice(3).join('  '), color: THEME.text },
+    { text: text('select.hit_points', { die: cls.hitDie, hp }), color: THEME.hitPoints },
+    { text: '', color: THEME.text, abilities: true },
     { text: text('select.armor', { list: cls.armor.map(trainingName).join(', ') || '-' }), color: THEME.armorClass },
     ...wrapLines(text('select.weapons', { list: weapons.join(', ') }), width).map((line) => ({ text: line, color: THEME.damage })),
     { text: text('select.saves', { list: cls.savingThrows.map(statShort).join(', ') }), color: THEME.text },
@@ -102,6 +122,8 @@ export class CharacterSelectScene implements Scene {
   private readonly thumbs: HeroPicker;
   private picked: HeroClassId = PLAYABLE_HEROES.includes(settings.heroClass) ? settings.heroClass : PLAYABLE_HEROES[0];
   private preview: Preview | null = null;
+  /** The abilities bought for the hero picked (before the human's +1). */
+  private scores: Scores = chosenScores(CLASSES[this.picked]);
   private tick = 0;
   private readonly nameField: NameField;
   private readonly onKeyDown = (e: KeyboardEvent) => this.handleKey(e);
@@ -154,14 +176,74 @@ export class CharacterSelectScene implements Scene {
     name.position.set(PORTRAIT_W, CARD.pad);
     this.card.addChild(frame, this.preview.sprite, name);
     const width = CARD.w - PORTRAIT_W - CARD.pad;
-    const lines = cardLines(cls, width);
-    lines.forEach((line, i) => {
+    let y = CARD.pad + 22;
+    for (const line of cardLines(cls, width, this.scores)) {
+      if (line.abilities) {
+        this.addPointBuy(y);
+        y += ABILITY_LINES * LINE_H + 2;
+        continue;
+      }
       const label = new PixelLabel(line.text, { color: line.color, shadow: true });
-      label.position.set(PORTRAIT_W, CARD.pad + 22 + i * LINE_H);
+      label.position.set(PORTRAIT_W, y);
       this.card.addChild(label);
-    });
-    this.addFeatureIcons(cls.dndClass, CARD.pad + 22 + lines.length * LINE_H + FEATURES_GAP, width);
+      y += LINE_H;
+    }
+    this.addFeatureIcons(cls.dndClass, y + FEATURES_GAP, width);
     this.thumbs.picked = this.picked;
+  }
+
+  /**
+   * The point buy (SRD): "Abilities: 3 of 27 points left", then the six abilities, each bought between 8 and 15 with its − and +
+   * and shown with the human's +1 and its modifier. What is bought is kept for the class (settings) and given to the hero
+   * as the game starts (scenes/InGameScene.ts); the level panel can still change it until the first safe room is left.
+   */
+  private addPointBuy(top: number): void {
+    const header = new PixelLabel(text('select.point_buy', { left: pointsLeft(this.scores), budget: POINT_BUY_BUDGET }), { color: THEME.title, shadow: true });
+    header.position.set(PORTRAIT_W, top);
+    const reset = this.stepGlyph(text('select.point_buy_reset'), true, () => this.setScores({ ...newBuild(CLASSES[this.picked]).scores }));
+    reset.position.set(PORTRAIT_W + header.textWidth + 8, top);
+    this.card.addChild(header, reset);
+    STAT_NAMES.forEach((stat, i) => this.addAbilityCell(stat, PORTRAIT_W + i * ABILITY_CELL, top + LINE_H + 1));
+  }
+
+  /** One ability: "STR +3" over "- 16 +" (the score with the human's +1, bought down and up with its − and +). */
+  private addAbilityCell(stat: StatName, x: number, y: number): void {
+    const score = this.scores[stat] + HUMAN_BONUS;
+    const middle = x + Math.floor((ABILITY_CELL - CELL_GAP) / 2);
+    const name = new PixelLabel(text('select.ability_name', { stat: statShort(stat), modifier: formatModifier(abilityModifier(score)) }), { color: THEME.muted, align: 'center', shadow: true });
+    name.position.set(middle, y);
+    const value = new PixelLabel(String(score), { color: THEME.text, align: 'center', shadow: true });
+    value.position.set(middle, y + LINE_H);
+    const lower = this.stepGlyph('-', canLower(this.scores, stat), () => this.setScores({ ...this.scores, [stat]: this.scores[stat] - 1 }));
+    lower.position.set(middle - 15, y + LINE_H);
+    const raise = this.stepGlyph('+', canRaise(this.scores, stat), () => this.setScores({ ...this.scores, [stat]: this.scores[stat] + 1 }));
+    raise.position.set(middle + 10, y + LINE_H);
+    this.card.addChild(name, value, lower, raise);
+  }
+
+  /** A clickable glyph: gold, white under the pointer, dark when it cannot be used. */
+  private stepGlyph(glyph: string, usable: boolean, act: () => void): PixelLabel {
+    const label = new PixelLabel(glyph, { color: usable ? STEP_COLOR : STEP_OFF, shadow: true });
+    if (!usable) return label;
+    label.eventMode = 'static';
+    label.cursor = 'pointer';
+    label.hitArea = new Rectangle(-2, -1, Math.max(STEP_HIT.w, label.textWidth + 4), STEP_HIT.h);
+    label.on('pointerover', () => { label.fill = STEP_HOVER; });
+    label.on('pointerout', () => { label.fill = STEP_COLOR; });
+    label.on('pointertap', () => {
+      sound.playLocal('click');
+      act();
+    });
+    return label;
+  }
+
+  /** New scores bought: kept for the class, the card drawn again. */
+  private setScores(scores: Scores): void {
+    if (!validPointBuy(scores)) return;
+    this.scores = scores;
+    settings.heroScores[this.picked] = { ...scores };
+    saveSettings();
+    this.showCard();
   }
 
   /**
@@ -254,6 +336,7 @@ export class CharacterSelectScene implements Scene {
   private pick(id: HeroClassId): void {
     if (id === this.picked) return;
     this.picked = id;
+    this.scores = chosenScores(CLASSES[id]);
     this.showCard();
   }
 

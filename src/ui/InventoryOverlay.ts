@@ -2086,10 +2086,11 @@ export class InventoryOverlay {
     else this.infoTip.hide();
   }
 
-  /** The sheet's field under a point of its column (scrolled as it is) lies on a faint light; the others not. */
+  /** The sheet's field or fact whose value is under a point of its column (scrolled as it is) lies on a faint light; the others not. */
   private lightField(at: { x: number; y: number } | null): void {
     const onSheet = this.activeTab === CHARACTER_TAB && !this.lootShown;
     for (const { field } of this.fields) field.light(onSheet && !!at && field.hit.contains(at.x, at.y));
+    this.info?.light(onSheet ? at : null);
   }
 
   /** What the open page (the character sheet, or the quick bar's) tells at a point, if anything. */

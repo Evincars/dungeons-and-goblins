@@ -348,11 +348,15 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   Constitution save on every hurt ends (DC 10 or half the damage, whichever is higher, `keepConcentration`); what lasts until a long rest also
   ends on a fall, `endUntilRest`) have no slots but a
   recovery each (`spellbook.recovery`), sit on the quick bar (two rows of ten at most — the player picks how many squares show, for each hero class, and Shift's row shows as many; the keys past them do nothing —: Q R T 1–5 X C cast the first row's squares — held, the key shows the spell's aim guide, let go, it casts —
-  Shift with them the second, whose squares hold the active class features until bound; `playerInput.spellSlot`) and are cast by
+  Shift with them the second, whose squares hold the active class features until bound — told apart only by colour, its key
+  tags blue and the frame tinted, no mark on the keys —; `playerInput.spellSlot`) and are cast by
   `systems/SpellSystem.ts` with effects from the library (`assets/Effects.ts`). `Spellbook.ts` reads the whole list: a class opens
   spell levels as the tabletop does, a cantrip's dice grow at hero levels 5/11/17, and a spell cast above its own level
   (the Skills tab of the inventory offers a box per level, `ui/SpellsPanel.ts`) rolls more and recovers more slowly. A click (the inventory stays open, shaded, the quick bar brought in front of it, `HudPanel.front`) binds it
-  to a quick-bar square (`game/SpellBinding.ts`, `spellbook.bound`, the `bind_spell` command), and a right click on a square empties
+  to a quick-bar square (`game/SpellBinding.ts`, `spellbook.bound`, the `bind_spell` command), a double click puts it straight on
+  the first empty square shown (`appendBinding`, `freeQuickSlot`: the first row, then Shift's; at the lowest level with room, its
+  kind of damage or effect still asked); a spell that can go on no square now (none empty, or every level it could be bound at
+  full) is veiled in the Skills tab, its tooltip kept, as is a full level's box (`Box.disabled`); a right click on a square empties
   it (`UNBOUND`, the `unbind_spell` command; nothing comes back in its place); only a spell with its numbers in `spells.json`
   is bound and goes off (`castable`; a heal with a `radius` mends every hero within it). Damage reaching a hero carries its
   type (`hurtPlayer`): resistances halve it and immunities take it all (`rules/Resistances.ts`, listed in the Armor Class
@@ -361,7 +365,9 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   laid out as Baldur's Gate's: the title, a quiet `subtitle` (what kind of thing), a large `headline` ("3-18 Damage" over
   "3d6 Acid", each damage type in its colour), the text with its dice, saves and distances lit (`ui/TipText.ts`), and
   short facts in framed `chips` ("60 ft", "DEX save"; never pixels). The inventory stands at the top of the screen, clear
-  of the quick bar's strip (`QUICK_BAR_HEIGHT`); the HUD's buttons say what they are under the pointer. Class features (`rules/ClassFeatures.ts`) fill the Skills tab above the cantrips: a worked passive is on from its
+  of the quick bar's strip (`QUICK_BAR_HEIGHT`); the HUD's buttons tell only their name and key under the pointer (what they do is
+  the title's Tips, `help.hud`); the level button wears the class features' breathing gold and comet (`ui/Comet.ts`) while a
+  choice waits. Class features (`rules/ClassFeatures.ts`) fill the Skills tab above the cantrips: a worked passive is on from its
   level and a click switches it off and on (`featuresOff`, the `toggle_feature` command; `featureOn` is what effects ask, and the
   HUD's top left shows the ones on, `ui/PassiveHud.ts`: icons only, stacked down a column, what is the hero's for good
   (passives, Passive Feats, the ward, a Battle Master's dice) at the top and what comes and goes (boosts, buffs, a companion's
@@ -445,7 +451,8 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
 - The picture is 16:9 (`render/Camera.ts`), wider (up to 21:9) only on an ultrawide monitor, by the monitor's shape, not the
   window's; the window shows it as large as fits, with bars. In a level the mouse wheel zooms the world (not the HUD) in and
   out between the picture as made and twice as close (`camera.zoom`, `zoomBy`; `screenToWorld` follows it); the game layer
-  and the light overlay are scaled, the camera follows the hero over the smaller stretch of world in view.
+  and the light overlay are scaled, the camera follows the hero over the smaller stretch of world in view — exactly while they
+  walk, gliding after a jump (a teleport, an Arcane Gate) rather than snapping there (`render/CameraGlide.ts`).
 - While the hero aims, a faint guide (`systems/AimGuideSystem.ts`, drawn over the light and fog, `overLayer`) shows where
   it goes, for the spell being cast or whose quick-bar key is held, else the bow or crossbow in hand: a shot that flies
   straight (a bolt, darts, an arrow) is a dotted straight line from the hands (AIM_HEIGHT, where shots leave) through the crosshair, as far as it flies (where
@@ -539,13 +546,14 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   (any creature but the undead), Hex (`hexed`, no save: the hexer's hits 1d6 more), Armour of Agathys (temporary hit points; a
   foe striking in hand-to-hand takes their cold while they last, `agathysRetort`), Hellish Rebuke (`kind: rebuke`, ready on the
   quick bar it burns a foe that hurts the hero), Dimension Door (a far Misty Step) and Evard's Black Tentacles (a zone that
-  `grips`: half pace, a failed save restrains). Temporary hit points show as a thin pale blue bar over the health bar and in the
-  sheet's HP field.
+  `grips`: half pace, a failed save restrains). Temporary hit points show in a thin bar over the health bar, always there (empty
+  with none; filled pale blue by the share left of the most had; "Additional HP 5/8" under the pointer) and in the sheet's HP field.
 - The warlock's Pact Magic (`rules/PactMagic.ts`, `systems/PactMagic.ts`, `pactSlots`): its spells of the 1st to the 5th level
   have no recovery of their own but spend a pact slot (the SRD's 1, 2, 3, 4) and always go off at the highest slot level
   (`castLevels`, `pactCastLevel`); a slot comes back every `PACT_RECHARGE_SECONDS`, at once on a kill, and on a weapon hit from
   within 5 feet (at most once every `PACT_HIT_GAP_SECONDS`); a rest fills them. Cantrips keep their recovery, a Mystic Arcanum
-  (6th level) its own. Its quick bar is narrow (`pactBindLimit`: cantrips, pact spells and arcanum counted apart, the Skills
+  (6th level) its own. Its quick bar is narrow (`pactBindLimit`: 2 cantrips (3 from 10th level), 2 pact spells (3 from 7th), one
+  arcanum from 11th — no wizard's full bar —, counted apart, the Skills
   tab's counters; `bindGroups`/`bindGroupOf` in `rules/Schools.ts`). The slots show on the HUD's Pact Magic icon and on each
   pact spell's square (its count; shaded until the next comes back while none is left). Hex's harvest: a hexed foe the warlock
   brings down gives a slot back and heals them their level + CHA (`pactKill`). Pact of the Blade: a melee weapon strikes with
@@ -711,7 +719,9 @@ All three must pass. `npm run lint:style` (`scripts/check-style.mjs`) enforces r
   hit's damage are made of, `ui/WeaponFigures.ts` `handTable`); the hero's level, class and a bar of the experience to the
   next level stand beside their name over the bag (`ui/LevelBadge.ts`, the experience in its tooltip); an ability's tooltip shows its score → modifier; tooltips at the pointer
   turn away from it rather than cover it (`InfoTooltip.show`); the text boxes (`ui/TextBox.ts`) draw their caret where the
-  input's is and place a click between the bitmap letters; the sheet's fields light under the pointer; items compared
+  input's is and place a click between the bitmap letters; the sheet's fields and facts (DMG, HP, proficiency, initiative, speed,
+  spells, heal dice) light and show their tooltip only with the pointer on their value, not their caption or well (the heal dice'
+  count gold on a faint light while some are left to spend); items compared
   (Compare, Ctrl+click) open their weapon actions without Alt; the gold and the
   weight over the bag follow a coin and a weight, on a plate of the bag panel's look; both panels' tops in line; the bag's panel drawn in the ornate
   look (`ui/OrnateFrame.ts`: a pixel-art frame of carved dark wood and gilt,

@@ -17,19 +17,35 @@ export type SheetValue = { readonly view: Container; readonly hit: Rectangle; se
 const LIGHT = { color: 0xe8c66a, alpha: 0.16, edge: 0.35, padX: 4, padY: 2, radius: 2 };
 
 /**
+ * The light behind a value `w` wide whose glyphs' top left is (x, y), `strength` of its full brightness (a value that is
+ * always lit faintly, the heal dice, uses less); returns the area it covers, where the value answers the pointer.
+ */
+export function drawValueLight(g: Graphics, x: number, y: number, w: number, strength = 1): Rectangle {
+  const { color, alpha, edge, padX, padY, radius } = LIGHT;
+  const area = new Rectangle(Math.round(x - padX), y - padY, Math.round(w + 2 * padX), GLYPH_H + 2 * padY);
+  g.clear().roundRect(area.x, area.y, area.width, area.height, radius)
+    .fill({ color, alpha: alpha * strength }).stroke({ color, alpha: edge * strength, width: 1, alignment: 1 });
+  return area;
+}
+
+/**
  * A read-only field of the character sheet (hit points, damage): a black well with no rim, its short name at the
- * top in the field's accent colour over a hairline of it, and its value underneath in the accent.
+ * top in the field's accent colour over a hairline of it, and its value underneath in the accent. Only its value answers
+ * the pointer (lit, with its tooltip), not the whole well.
  */
 export class SheetField implements SheetValue {
   readonly view = new Container();
-  /** The area that shows the field's tooltip. */
-  readonly hit: Rectangle;
+  /** The area that shows the field's tooltip: its value and the light round it (in the page's space, kept up to date in `set`). */
+  readonly hit = new Rectangle();
+  private readonly x: number;
+  private readonly y: number;
   private readonly value: PixelLabel;
   private readonly glow = new Graphics();
   private lit = false;
 
   constructor(caption: string, x: number, y: number, w: number, h: number, accent: number) {
-    this.hit = new Rectangle(x, y, w, h);
+    this.x = x;
+    this.y = y;
     this.glow.visible = false;
     const frame = drawOrnateWell(new Graphics(), 0, 0, w, h, null)
       .rect(ACCENT_INSET, ACCENT_Y, w - 2 * ACCENT_INSET, 1).fill({ color: accent, alpha: ACCENT_ALPHA });
@@ -47,12 +63,13 @@ export class SheetField implements SheetValue {
     this.drawGlow();
   }
 
-  /** The light behind the value, sized to it. */
+  /** The light behind the value, sized to it; the value's area answers the pointer. */
   private drawGlow(): void {
-    const { color, alpha, edge, padX, padY, radius } = LIGHT;
-    const w = this.value.textWidth + 2 * padX;
-    this.glow.clear().roundRect(Math.round(this.value.x - w / 2), this.value.y - padY, Math.round(w), GLYPH_H + 2 * padY, radius)
-      .fill({ color, alpha }).stroke({ color, alpha: edge, width: 1, alignment: 1 });
+    const w = this.value.textWidth;
+    const area = drawValueLight(this.glow, this.value.x - w / 2, this.value.y, w);
+    this.hit.copyFrom(area);
+    this.hit.x += this.x;
+    this.hit.y += this.y;
   }
 
   light(on: boolean): void {

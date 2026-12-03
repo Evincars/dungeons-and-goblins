@@ -34,12 +34,13 @@ export function isPactLevel(spellLevel: number): boolean {
 }
 
 /**
- * What a warlock's quick bar holds at most, by group: cantrips (the SRD's cantrips known: 2, 3 from 4th level, 4 from 10th),
- * pact spells (the 1st to the 5th level together: 2, 3 from 3rd level, 4 from 5th) and Mystic Arcanum spells (one from 11th).
+ * What a warlock's quick bar holds at most, by group: cantrips (2, 3 from 10th level), pact spells (the 1st to the 5th level
+ * together: 2, 3 from 7th) and Mystic Arcanum spells (one from 11th) — at most seven spells: a narrow arsenal, short of the
+ * SRD's spells known, so a warlock casting at their highest slot level without end is no wizard with a full bar.
  */
 export const PACT_GROUPS = { cantrips: 0, pact: 1, arcanum: 6 } as const;
-const CANTRIP_BINDS = [{ from: 1, count: 2 }, { from: 4, count: 3 }, { from: 10, count: 4 }] as const;
-const PACT_BINDS = [{ from: 1, count: 2 }, { from: 3, count: 3 }, { from: 5, count: 4 }] as const;
+const CANTRIP_BINDS = [{ from: 1, count: 2 }, { from: 10, count: 3 }] as const;
+const PACT_BINDS = [{ from: 1, count: 2 }, { from: 7, count: 3 }] as const;
 const ARCANUM_BINDS = [{ from: 11, count: 1 }] as const;
 
 function byLevel(table: readonly { from: number; count: number }[], heroLevel: number): number {

@@ -3,7 +3,7 @@ import type { Player } from '../world';
 import { text } from '../core/texts';
 import { heroClass } from '../rules/Classes';
 import type { DndClass } from '../rules/Classes';
-import { CATALOG, boundAtLevel, castLevels, isCaster, isCatalogSpell, learnLevel, listedSpells, roomSomewhere, spellIconKey, spellListOf } from '../rules/Spellbook';
+import { CATALOG, boundAtLevel, castLevels, isCaster, isCatalogSpell, learnLevel, listedSpells, roomToBind, spellIconKey, spellListOf } from '../rules/Spellbook';
 import type { CatalogSpell, SpellList } from '../rules/Spellbook';
 import type { Build } from '../rules/Build';
 import { CLASS_FEATURE_LIST, featureBinding, featuresAt } from '../rules/ClassFeatures';
@@ -14,7 +14,8 @@ import { PACT_GROUPS } from '../rules/PactMagic';
 import { bindKind } from '../game/SpellBinding';
 import { wrapLines } from './InfoTooltip';
 import type { FeatureDef } from '../rules/ClassFeatures';
-import { beginBinding } from '../game/SpellBinding';
+import { appendBinding, beginBinding, cancelBinding, freeQuickSlot } from '../game/SpellBinding';
+import { shownSquares } from '../game/profile/QuickBarProfile';
 import { lazyTexture, requestArt } from '../assets/LazyArt';
 import { reportRejection } from '../core/errors';
 import { preparesSpells, requestToggleFeature } from '../game/PlayerActions';
@@ -27,6 +28,7 @@ import type { FeatId } from '../rules/Feats';
 import { passiveFeats } from '../rules/Build';
 import { featureCharges } from '../systems/SchoolSystem';
 import { THEME } from './Theme';
+import { COMET_SPEED, drawComet } from './Comet';
 import { DAMAGE_COLORS } from './TipText';
 import { damageChoices } from '../rules/DamageChoice';
 import { DAMAGE_TYPES } from '../rules/DamageTypes';
@@ -39,9 +41,14 @@ import { VARIANT_COLOURS } from '../rules/SpellVariants';
 type Rect = { x: number; y: number; w: number; h: number };
 /**
  * A box in the list (before scrolling): a spell, a class feature or a Passive Feat; `locked` (greyed out) until the hero's
- * level reaches it. `taught`: a spell a feat taught, bound at its own level.
+ * level reaches it. `taught`: a spell a feat taught, bound at its own level. A spell's `levels`: those it can be bound at;
+ * `disabled` (veiled, its tooltip still there) while it can go on no empty square: none is left, or the hero keeps all the
+ * spells of every level it could be bound at.
  */
-type Box = { spell: CatalogSpell | null; feature: FeatureDef | null; feat: FeatId | null; locked: boolean; taught: boolean; rect: Rectangle };
+type Box = {
+  spell: CatalogSpell | null; feature: FeatureDef | null; feat: FeatId | null; locked: boolean; taught: boolean; rect: Rectangle;
+  levels: readonly number[]; disabled: boolean;
+};
 /** What a section lists: a spell, a feature or a feat, greyed out while locked. */
 type Item = { spell?: CatalogSpell; feature?: FeatureDef; feat?: FeatId; locked?: boolean; taught?: boolean };
 /** A wizard's bind counter at the top right: the spell level it counts (0: cantrips) and its line. */
@@ -54,7 +61,7 @@ type Option = { level: number; damageType?: DamageType; variant?: SpellVariant; 
  * The boxes that open under a clicked spell: one per kind of damage when its caster picks one (rules/DamageChoice.ts), then
  * one per level it can be cast at; `damageType`: the kind already picked, which the level boxes bind it with.
  */
-type Choice = { spell: CatalogSpell; options: Option[]; box: Box; damageType?: DamageType; variant?: SpellVariant };
+type Choice = { spell: CatalogSpell; options: Option[]; box: Box; damageType?: DamageType; variant?: SpellVariant; append?: boolean };
 
 /** A spell's box and the gap between boxes; space round the list; the height of a heading and the space after a section. */
 const BOX = 20;
@@ -80,24 +87,19 @@ const VARIANT_KEY_BASE = 2000;
 const SCROLLBAR_W = 2;
 const SCROLLBAR_MIN_H = 8;
 const LIT_LABEL = 'lit';
-/**
- * A switched-on passive (or toggle feat) is framed in gold that breathes softly, with a short bright comet running round it:
- * so many beads in its tail, this far apart and this big, moving this many px an update; the frame's alpha swings between
- * ON_EDGE_ALPHA ± ON_PULSE over one lap of the comet.
- */
-const BEADS = 6;
-const BEAD_GAP = 1.5;
-const BEAD_SIZE = 2;
-const BEAD_SPEED = 0.5;
-const ON_EDGE = 0xd9a441;
-const ON_COMET = 0xfff0c0;
-const ON_EDGE_ALPHA = 0.75;
-const ON_PULSE = 0.2;
+/** A switched-on passive (or toggle feat) is framed in gold that breathes, with a comet running round it (ui/Comet.ts). */
+const RECT_CORNERS = [0, 0, 0, 0, 0, 0, 0, 0];
 /** The hint at the top turns this colour outside a safe room, where spells can't be prepared. */
 const UNSAFE_HINT = 0xff9a6a;
 /** A box greyed out (a spell or feature above the hero's level): its picture this faint, under a veil this dark. */
 const LOCKED_ICON_ALPHA = 0.3;
 const LOCKED_VEIL_ALPHA = 0.45;
+/** A spell that can go on no square now (`Box.disabled`) lies under a veil this dark. */
+const DISABLED_VEIL_ALPHA = 0.6;
+/** Two presses on one spell this close together (ms) are a double click: it goes straight on the first empty square. */
+const DOUBLE_CLICK_MS = 500;
+/** What `disabled` was last worked out for before any: worked out on the first update. */
+const NOT_YET = Symbol('not yet');
 /** A bind counter's colour: room left, full, or (after a level's limit fell short of what was bound) over. */
 const COUNTER_FREE = THEME.buttonText;
 const COUNTER_FULL = THEME.title;
@@ -125,6 +127,10 @@ const REFUSAL_UPDATES = 180;
  * The order is: class features, the school, the Passive Feats and the spells feats taught, then cantrips and each level. At
  * the top right, counters tell how many cantrips and spells of each level are bound and how many may be
  * (src/rules/Schools.ts); with a level full, the hint says so instead of starting to bind.
+ *
+ * A double click on a spell puts it straight on the first empty square shown (the first row, then Shift's), at the lowest
+ * level with room. A spell that can go on no square now — no square shown is empty, or every level it could be bound at is
+ * full — is veiled (disabled; its tooltip still shows), and so is a full level's box in a spell's row of levels.
  */
 /** A bind counter: "Cantrips 2/3", a wizard's "Level 1 1/2", a warlock's "Pact spells 2/3" and "Mystic Arcanum 0/1". */
 function counterText(warlock: boolean, group: number, used: number, limit: number): string {
@@ -163,6 +169,11 @@ export class SpellsPanel {
   private scrollY = 0;
   private contentH = 0;
   private key = '';
+  /** The last press on a spell, to tell a double click. */
+  private lastPress: { box: Box; at: number } | null = null;
+  /** The quick bar's bindings and squares shown that `disabled` was worked out for (worked out again when either changes). */
+  private disabledFor: unknown = NOT_YET;
+  private disabledShown = -1;
 
   constructor(private readonly area: Rect) {
     const mask = new Graphics().rect(area.x, area.y, area.w, area.h).fill({ color: 0xffffff });
@@ -188,6 +199,8 @@ export class SpellsPanel {
 
   private clearContent(): void {
     this.boxes = [];
+    this.lastPress = null;
+    this.disabledFor = NOT_YET;
     this.counters = [];
     this.chargeTags = [];
     this.hovered = null;
@@ -215,7 +228,9 @@ export class SpellsPanel {
     items.forEach((item, i) => {
       const rect = new Rectangle(this.area.x + PAD + (i % cols) * (BOX + GAP), first + Math.floor(i / cols) * (BOX + GAP), BOX, BOX);
       const locked = item.locked ?? false;
-      this.boxes.push({ spell: item.spell ?? null, feature: item.feature ?? null, feat: item.feat ?? null, locked, taught: item.taught ?? false, rect });
+      const taught = item.taught ?? false;
+      const levels = item.spell ? this.levelsFor(item.spell, taught) : [];
+      this.boxes.push({ spell: item.spell ?? null, feature: item.feature ?? null, feat: item.feat ?? null, locked, taught, rect, levels, disabled: false });
       if (item.spell) this.addIcon(spellIconKey(item.spell.id), rect, locked);
       if (item.feature) this.addIcon(item.feature.icon, rect, locked);
       if (item.feat) this.addInitials(item.feat, rect);
@@ -323,10 +338,47 @@ export class SpellsPanel {
   /** Draws the boxes (a veil over the locked ones) and puts the list back at the top. */
   private finishLayout(): void {
     for (const { rect } of this.boxes) this.drawBox(this.frames, rect);
-    for (const { rect, locked } of this.boxes) if (locked) this.veils.rect(rect.x, rect.y, rect.width, rect.height).fill({ color: 0x000000, alpha: LOCKED_VEIL_ALPHA });
+    this.drawVeils();
     this.scrollY = 0;
     this.content.y = 0;
     this.drawScrollbar();
+  }
+
+  /** A veil over each box greyed out (locked) or that can go on no square now (disabled). */
+  private drawVeils(): void {
+    const g = this.veils.clear();
+    for (const { rect, locked, disabled } of this.boxes) {
+      if (locked || disabled) g.rect(rect.x, rect.y, rect.width, rect.height).fill({ color: 0x000000, alpha: locked ? LOCKED_VEIL_ALPHA : DISABLED_VEIL_ALPHA });
+    }
+  }
+
+  /**
+   * Which spells can go on no square now (`disabled`), worked out again only when the bindings or the squares shown change: a
+   * spell is disabled while no square shown is empty, or while the hero keeps all they may of every level it could be bound at.
+   */
+  private updateDisabled(): void {
+    const player = this.player;
+    if (!player) return;
+    const bound = player.spellbook?.bound;
+    const shown = shownSquares(player.heroClass);
+    if (bound === this.disabledFor && shown === this.disabledShown) return;
+    this.disabledFor = bound;
+    this.disabledShown = shown;
+    const free = freeQuickSlot(player) >= 0;
+    let changed = false;
+    for (const box of this.boxes) {
+      const disabled = !!box.spell && !box.locked && !(free && this.roomFor(player, box));
+      changed ||= disabled !== box.disabled;
+      box.disabled = disabled;
+    }
+    if (changed) this.drawVeils();
+  }
+
+  /** Whether the hero keeps fewer spells than they may of some level this box's spell could be bound at. */
+  private roomFor(player: Player, box: Box): boolean {
+    if (!box.spell) return false;
+    for (const level of box.levels) if (roomToBind(player, box.spell.id, level, -1)) return true;
+    return false;
   }
 
   private drawBox(g: Graphics, rect: Rectangle): void {
@@ -406,35 +458,83 @@ export class SpellsPanel {
 
   /** The hint says for a while that no room is left to bind another spell of this kind (a cantrip, a level 2 spell). */
   private refuse(what: string): void {
-    this.refusal = text('skills.bind_full', { what });
+    this.refuseWith(text('skills.bind_full', { what }));
+  }
+
+  /** The hint says for a while that every square shown holds something. */
+  private refuseFullBar(): void {
+    this.refuseWith(text('skills.bar_full'));
+  }
+
+  private refuseWith(line: string): void {
+    this.refusal = line;
     this.refusalLeft = REFUSAL_UPDATES;
     this.hintSafe = null;
   }
 
-  /** Starts binding the spell at this level (with the kind of damage picked for it), if a square can take it; else the hint says why not. */
-  private bind(spell: CatalogSpell, level: number, damageType?: DamageType, variant?: SpellVariant): void {
-    if (this.player && !roomSomewhere(this.player, spell.id, level)) {
-      this.refuse(bindKind({ spell: spell.id, level }, heroClass(this.player.heroClass).dndClass === 'warlock'));
+  /** A disabled spell pressed: the hint says why it can go on no square. */
+  private refuseDisabled(box: Box): void {
+    const player = this.player;
+    if (!player || !box.spell) return;
+    if (freeQuickSlot(player) < 0) {
+      this.refuseFullBar();
       return;
     }
-    beginBinding({ spell: spell.id, level, ...(damageType ? { damageType } : {}), ...(variant ? { variant } : {}) });
+    this.refuse(bindKind({ spell: box.spell.id, level: box.levels[0] ?? box.spell.level }, heroClass(player.heroClass).dndClass === 'warlock'));
+  }
+
+  /** Whether this press on `box` is the second of a double click on it (a third starts over). */
+  private doubleClicked(box: Box): boolean {
+    const now = performance.now();
+    const last = this.lastPress;
+    const twice = !!last && last.box === box && now - last.at <= DOUBLE_CLICK_MS;
+    this.lastPress = twice ? null : { box, at: now };
+    return twice;
+  }
+
+  /**
+   * Binds the spell at this level (with the kind of damage or the effect picked for it): straight onto the first empty square
+   * (`append`, a double click), else it waits for a square to be clicked. With no room for it, the hint says why not.
+   */
+  private bind(spell: CatalogSpell, level: number, damageType?: DamageType, variant?: SpellVariant, append = false): void {
+    const binding = { spell: spell.id, level, ...(damageType ? { damageType } : {}), ...(variant ? { variant } : {}) };
+    const player = this.player;
+    if (player && !roomToBind(player, spell.id, level, -1)) {
+      this.refuse(bindKind(binding, heroClass(player.heroClass).dndClass === 'warlock'));
+      return;
+    }
+    if (!append) beginBinding(binding);
+    else if (player && !appendBinding(player, binding)) this.refuseFullBar();
   }
 
   /** The levels a spell can be bound at: a spell a feat taught only at its own. */
-  private levelsOf(box: Box, spell: CatalogSpell): readonly number[] {
-    return box.taught || !this.list ? [spell.level] : castLevels(this.list, this.heroLevel, spell);
+  private levelsFor(spell: CatalogSpell, taught: boolean): readonly number[] {
+    return taught || !this.list ? [spell.level] : castLevels(this.list, this.heroLevel, spell);
   }
 
-  /** A box of the open choice was pressed: a kind of damage goes on to the levels (or binds, with one level), a level binds. */
+  /** The lowest level a double-clicked spell has room at (it goes straight on the bar, no level asked), or its first. */
+  private appendLevel(box: Box): number {
+    const player = this.player;
+    const spell = box.spell;
+    if (!player || !spell) return box.levels[0] ?? 0;
+    for (const level of box.levels) if (roomToBind(player, spell.id, level, -1)) return level;
+    return box.levels[0] ?? spell.level;
+  }
+
+  /**
+   * A box of the open choice was pressed: a kind of damage goes on to the levels (or binds, with one level), a level binds.
+   * Opened by a double click, the choice binds straight onto the bar at the lowest level with room, no level asked.
+   */
   private pickOption(option: Option, choice: Choice): void {
     this.closeChoice();
+    const append = !!choice.append;
     if (!option.damageType && !option.variant) {
-      this.bind(choice.spell, option.level, choice.damageType, choice.variant);
+      this.bind(choice.spell, option.level, choice.damageType, choice.variant, append);
       return;
     }
     // A kind of damage (Chromatic Orb) or what the spell does (Blindness or Deafness) picked: the levels next.
-    const levels = this.levelsOf(choice.box, choice.spell);
-    if (levels.length === 1) this.bind(choice.spell, levels[0], option.damageType, option.variant);
+    const levels = choice.box.levels;
+    if (append || levels.length === 1) this.bind(choice.spell, append ? this.appendLevel(choice.box) : levels[0], option.damageType, option.variant, append);
     else this.openChoice(choice.box, levels, option.damageType, option.variant);
   }
 
@@ -465,7 +565,11 @@ export class SpellsPanel {
     return box.spell ? spellTopic(box.spell, box.spell.level, this.heroLevel, learnLevel(this.list, box.spell)) : null;
   }
 
-  /** A press on the tab: a level box binds that level; a spell box binds it, or opens its level boxes. Returns whether it was used. */
+  /**
+   * A press on the tab: a level box binds that level; a spell box binds it, or opens its level boxes. A double click on a spell
+   * puts it straight on the first empty square (asking only for its kind of damage or effect, if it has a choice). A disabled
+   * spell binds nowhere: the hint says why. Returns whether the press was used.
+   */
   press(x: number, y: number): boolean {
     const option = this.optionAt(x, y);
     if (option && this.choice) {
@@ -476,32 +580,38 @@ export class SpellsPanel {
     this.closeChoice();
     const box = this.boxAt(x, y);
     if (!box || !this.list) return wasOpen;
+    const twice = this.doubleClicked(box);
     // Greyed out: nothing to do yet (its tooltip tells the level it comes at).
     if (box.locked) return true;
     if (box.feature) return this.pressFeature(box.feature);
     if (box.feat) return this.pressFeat(box.feat);
     // Outside a safe room a spell can't be prepared: the hint at the top already says so.
     if (!box.spell || !this.preparing) return true;
-    // A spell whose caster picks its kind of damage (Chromatic Orb): the kinds first.
-    const types = damageChoices(box.spell.id);
-    if (types.length > 0) {
-      this.openTypeChoice(box, types);
+    if (box.disabled) {
+      this.refuseDisabled(box);
       return true;
     }
-    // A spell whose caster picks what it does (Blindness/Deafness): the choices first.
-    const variants = variantChoices(box.spell.id);
-    if (variants.length > 0) {
-      this.openVariantChoice(box, variants);
-      return true;
-    }
-    if (box.taught) {
-      this.bind(box.spell, box.spell.level);
-      return true;
-    }
-    const levels = castLevels(this.list, this.heroLevel, box.spell);
-    if (levels.length === 1) this.bind(box.spell, levels[0]);
-    else this.openChoice(box, levels);
+    if (twice) cancelBinding();
+    this.pressSpell(box, box.spell, twice);
     return true;
+  }
+
+  /** A spell pressed (`append`: double-clicked): its choices first, if it has any; then its levels, or it binds. */
+  private pressSpell(box: Box, spell: CatalogSpell, append: boolean): void {
+    // A spell whose caster picks its kind of damage (Chromatic Orb), or what it does (Blindness/Deafness): the choices first.
+    const types = damageChoices(spell.id);
+    if (types.length > 0) {
+      this.openTypeChoice(box, types, append);
+      return;
+    }
+    const variants = variantChoices(spell.id);
+    if (variants.length > 0) {
+      this.openVariantChoice(box, variants, append);
+      return;
+    }
+    if (append) this.bind(spell, this.appendLevel(box), undefined, undefined, true);
+    else if (box.levels.length === 1) this.bind(spell, box.levels[0]);
+    else this.openChoice(box, box.levels);
   }
 
   /** A toggle or used Passive Feat waits for a quick-bar square (its key switches or uses it); one that works by itself has nothing to bind. */
@@ -553,30 +663,26 @@ export class SpellsPanel {
 
   /** Every update: the hint follows whether the hero is in a safe room, and each switched-on passive's gold frame breathes, a comet running round it. */
   animate(): void {
+    this.updateDisabled();
     this.updateHint();
     this.updateCounters();
     this.updateChargeTags();
     const g = this.beads.clear();
-    this.bead = (this.bead + BEAD_SPEED) % (4 * BOX);
+    this.bead += COMET_SPEED;
     for (const { feature, rect, locked } of this.boxes) {
       if (!locked && feature?.kind === 'passive' && feature.worked && !this.isOff(feature)) this.drawBeads(g, rect);
     }
     for (const { feat, rect } of this.boxes) if (feat && this.featOn(feat)) this.drawBeads(g, rect);
   }
 
+  /** A box's breathing gold frame and its comet (its corners written into one scratch array). */
   private drawBeads(g: Graphics, rect: Rectangle): void {
-    const perimeter = 4 * BOX;
-    const pulse = ON_EDGE_ALPHA + ON_PULSE * Math.sin((this.bead / perimeter) * Math.PI * 2);
-    g.rect(rect.x, rect.y, rect.width, rect.height).stroke({ color: ON_EDGE, alpha: pulse, width: 1, alignment: 1 });
-    for (let i = 0; i < BEADS; i++) {
-      const t = (this.bead - i * BEAD_GAP + perimeter) % perimeter;
-      const side = Math.floor(t / BOX);
-      const along = t - side * BOX;
-      const x = side === 0 ? along : side === 1 ? BOX : side === 2 ? BOX - along : 0;
-      const y = side === 0 ? 0 : side === 1 ? along : side === 2 ? BOX : BOX - along;
-      // The comet's head is brightest, its tail fading out behind it.
-      g.rect(rect.x + x - BEAD_SIZE / 2, rect.y + y - BEAD_SIZE / 2, BEAD_SIZE, BEAD_SIZE).fill({ color: ON_COMET, alpha: 1 - i / BEADS });
-    }
+    const c = RECT_CORNERS;
+    c[0] = rect.x; c[1] = rect.y;
+    c[2] = rect.x + rect.width; c[3] = rect.y;
+    c[4] = rect.x + rect.width; c[5] = rect.y + rect.height;
+    c[6] = rect.x; c[7] = rect.y + rect.height;
+    drawComet(g, c, this.bead);
   }
 
   scroll(delta: number): void {
@@ -596,15 +702,17 @@ export class SpellsPanel {
   }
 
   /** A box for each thing the spell can be bound to do (Blindness or Deafness). */
-  private openVariantChoice(box: Box, variants: readonly SpellVariant[]): void {
+  private openVariantChoice(box: Box, variants: readonly SpellVariant[], append: boolean): void {
     const level = box.spell?.level ?? 0;
     this.openRow(box, variants.length, (i, rect) => ({ level, variant: variants[i], rect }));
+    if (this.choice) this.choice.append = append;
   }
 
   /** A box for each kind of damage the spell can deal, each in its colour. */
-  private openTypeChoice(box: Box, types: readonly DamageType[]): void {
+  private openTypeChoice(box: Box, types: readonly DamageType[], append: boolean): void {
     const level = box.spell?.level ?? 0;
     this.openRow(box, types.length, (i, rect) => ({ level, damageType: types[i], rect }));
+    if (this.choice) this.choice.append = append;
   }
 
   /** `count` boxes in a row under the spell's box (above it where there is no room), made by `option`. */
@@ -641,6 +749,10 @@ export class SpellsPanel {
     const label = new PixelLabel(caption, { color: type ? DAMAGE_COLORS[type] : THEME.buttonText, align: 'center', shadow: true });
     label.position.set(Math.round(r.x + r.width / 2), Math.round(r.y + (r.height - 8) / 2));
     this.popup.addChild(g, label);
+    // A level the hero keeps all the spells of they may is veiled (its tooltip still tells it; a press says why it can't).
+    const spell = this.choice?.spell;
+    if (type || !spell || !this.player || roomToBind(this.player, spell.id, option.level, -1)) return;
+    this.popup.addChild(new Graphics().rect(r.x, r.y, r.width, r.height).fill({ color: 0x000000, alpha: DISABLED_VEIL_ALPHA }));
   }
 
   /** A box of what the spell can be bound to do: tinted in its condition's ring colour, with a short word ("BLND", "DEAF"). */

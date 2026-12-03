@@ -1,7 +1,8 @@
-import { QUICK_SLOTS } from '../world';
+import { QUICK_ROW, QUICK_SLOTS } from '../world';
 import type { Player } from '../world';
 import { requestBind } from './PlayerActions';
-import { roomToBind } from '../rules/Spellbook';
+import { quickBinding, roomToBind } from '../rules/Spellbook';
+import { shownSquares } from './profile/QuickBarProfile';
 import type { QuickBinding } from '../rules/Spellbook';
 import { text } from '../core/texts';
 import { heroClass } from '../rules/Classes';
@@ -95,6 +96,28 @@ export function finishBinding(player: Player, slot: number): void {
   }
   requestBind(player, slot, pending.spell, pending.level, pending.damageType, pending.variant);
   end();
+}
+
+/** The first empty square the quick bar shows (along the first row, then along Shift's), or -1 when every one holds something. */
+export function freeQuickSlot(player: Player): number {
+  const shown = shownSquares(player.heroClass);
+  for (let i = 0; i < 2 * shown; i++) {
+    const slot = i < shown ? i : QUICK_ROW + i - shown;
+    if (!quickBinding(player, slot)) return slot;
+  }
+  return -1;
+}
+
+/**
+ * Puts a spell straight on the first empty square shown (a double click in the Skills tab), giving up any binding waiting for
+ * a square; false (nothing bound) when no square is empty or the hero keeps all the spells of its kind they may.
+ */
+export function appendBinding(player: Player, binding: QuickBinding): boolean {
+  const slot = freeQuickSlot(player);
+  if (slot < 0 || !roomToBind(player, binding.spell, binding.level, slot)) return false;
+  end();
+  requestBind(player, slot, binding.spell, binding.level, binding.damageType, binding.variant);
+  return true;
 }
 
 /**

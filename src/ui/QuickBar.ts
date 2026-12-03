@@ -79,8 +79,12 @@ const PROMPT_GAP = 14;
 const CHARGES_TAG_Y = 2;
 /** The corner that shows the kind of damage chosen for a spell (Chromatic Orb), this long on each side. */
 const TYPE_MARK = 7;
-/** A square of the second row names its key with this before it ("sQ": Shift and Q). */
-const SHIFT_MARK = 's';
+/**
+ * The second row (Shift held) is told apart by colour alone, not by a mark on its keys (the squares' corners hold their counts
+ * and their middles the time left): its key tags this cold blue, and the bar's frame tinted towards it.
+ */
+const SHIFT_KEY_COLOR = 0x7fc8ff;
+const SHIFT_FRAME_TINT = 0xa8c8ff;
 /**
  * A potion or scroll used from a square: its picture flares and fades, swelling, over this many updates (the last of its kind
  * gone, the square empties under it), this much bigger at the end.
@@ -96,7 +100,7 @@ type SlotView = {
   /** The initials of a spell that has no effect to show, and the level it is cast at (when above its own). */
   initials: PixelLabel;
   levelTag: PixelLabel;
-  /** The key that casts it ("Q", or "sQ" in the second row), bottom right. */
+  /** The key that casts it ("Q"; blue in the second row), bottom right. */
   keyTag: PixelLabel;
   /** A feature used by charges (Bladesong): how many are left, top right. */
   chargesTag: PixelLabel;
@@ -605,13 +609,17 @@ export class QuickBar {
     this.hovered = -1;
   }
 
-  /** Shift held or let go: the squares show the other row, their key tags saying so ("sQ"). */
+  /** Shift held or let go: the squares show the other row, their key tags and the frame coloured so (blue for Shift's). */
   private updateRow(): void {
     const row = quickRow();
     if (row === this.shownRow) return;
     this.shownRow = row;
-    const mark = row > 0 ? SHIFT_MARK : '';
-    this.slots.forEach((view, i) => { view.keyTag.text = mark + codeLabel(QUICK_KEYS[i]); });
+    const shifted = row > 0;
+    this.frame.tint = shifted ? SHIFT_FRAME_TINT : 0xffffff;
+    this.slots.forEach((view, i) => {
+      view.keyTag.text = codeLabel(QUICK_KEYS[i]);
+      view.keyTag.fill = shifted ? SHIFT_KEY_COLOR : THEME.buttonText;
+    });
   }
 
   /** While a spell waits for a square the squares breathe and a line says what to do; the inventory shutting ends the wait. */

@@ -266,6 +266,11 @@ export class InfoTooltip {
     const width = this.widthFor(topic, bounds);
     const content = new Container();
     const top = drawTop(content, topic);
+    // Only a name (a HUD button's): no rule under it, nothing below.
+    if (isBare(topic)) {
+      this.view.addChild(drawFrame(top.w + 2 * PAD, top.rule - RULE_GAP + PAD, -1), content);
+      return;
+    }
     let y = top.y;
     const lines = wrapRuns(markRuns(topic.body, THEME.text), width);
     const bodyW = drawRichLines(content, lines, PAD, y);
@@ -311,8 +316,14 @@ export class InfoTooltip {
   }
 }
 
+/** Whether a topic is only its top (a title, maybe a subtitle): no text, chips, table, details or more under it. */
+function isBare(topic: TipTopic): boolean {
+  return !topic.body && !topic.chips?.length && !topic.table?.length && !topic.detail?.length && !topic.more && !topic.icon;
+}
+
 /** The height a topic's tooltip comes to at this width (to widen a long one until it fits). */
 function measureHeight(topic: TipTopic, width: number): number {
+  if (isBare(topic)) return topHeight(topic) - RULE_GAP - 1 + PAD;
   const lines = wrapRuns(markRuns(topic.body, THEME.text), width).length;
   const details = wrapDetails(topic.detail ?? [], width).length;
   const chips = topic.chips?.length ? CHIP_H + CHIP_GAP : 0;
@@ -420,12 +431,13 @@ function drawTable(into: Container, rows: readonly TipRow[], top: number): { y: 
 }
 
 /** The frame: a dark face with a steel rim, a gold line along the top, and a rule under the title and headline. */
+/** The tooltip's frame, `w` × `h`, with its rule at `rule` (none when below 0). */
 function drawFrame(w: number, h: number, rule: number): Graphics {
-  return new Graphics()
+  const g = new Graphics()
     .rect(0, 0, w, h).fill({ color: FACE, alpha: BG_ALPHA })
     .stroke({ color: THEME.panelBorder, width: 1, alignment: 1 })
-    .rect(0, 0, w, 1).fill({ color: TOP_LINE })
-    .rect(PAD, rule, w - 2 * PAD, 1).fill({ color: RULE });
+    .rect(0, 0, w, 1).fill({ color: TOP_LINE });
+  return rule < 0 ? g : g.rect(PAD, rule, w - 2 * PAD, 1).fill({ color: RULE });
 }
 
 /** The details broken into lines no wider than `width`, each keeping its entry's colour. */

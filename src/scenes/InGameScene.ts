@@ -19,6 +19,7 @@ import { createPlayer } from '../entities/PlayerFactory';
 import { bindingFor, cleanName, settings } from '../game/Settings';
 import { requestScores } from '../game/Customize';
 import { camera, GAME_HEIGHT, GAME_WIDTH, viewHeight, viewWidth, zoomBy } from '../render/Camera';
+import { CameraGlide } from '../render/CameraGlide';
 import { TILE_WIDTH, TILE_HEIGHT, FOG_REVEAL_TILES } from '../level/TileType';
 import { cancelThrow } from '../game/ThrowAim';
 import { initInput, pointerFree, resetInput, setInputCaptured, setPanelsOpen } from '../systems/InputSystem';
@@ -161,6 +162,8 @@ export class InGameScene implements Scene {
   private readonly aim: PointerAim = () => (this.pointerOnUi() ? 'ui' : crosshairTarget());
   private readonly result = new ResultPanel();
   private readonly fallen = new FallenBanner();
+  /** The point the camera centres on: the hero followed, glided to after a teleport. */
+  private readonly glide = new CameraGlide();
   /** The companion this screen's fallen hero is watching (null: their own body). */
   private watched: Player | null = null;
   private readonly onPointerDown: (e: MouseEvent) => void;
@@ -523,14 +526,15 @@ export class InGameScene implements Scene {
     this.host?.afterTick(frozen);
   }
 
-  /** The camera and listener follow this screen's player. */
+  /** The camera and listener follow this screen's player (the camera gliding after a teleport rather than jumping, `CameraGlide`). */
   private follow(player: Player): void {
     const pos = player.position;
     sound.setListener(pos.x, pos.y);
+    this.glide.follow(pos.x, pos.y);
     const w = viewWidth();
     const h = viewHeight();
-    camera.x = Math.max(0, Math.min(this.level.width * TILE_WIDTH - w, Math.round(pos.x - w / 2)));
-    camera.y = Math.max(0, Math.min(this.level.height * TILE_HEIGHT - h, Math.round(pos.y - h / 2)));
+    camera.x = Math.max(0, Math.min(this.level.width * TILE_WIDTH - w, Math.round(this.glide.x - w / 2)));
+    camera.y = Math.max(0, Math.min(this.level.height * TILE_HEIGHT - h, Math.round(this.glide.y - h / 2)));
   }
 
   /**

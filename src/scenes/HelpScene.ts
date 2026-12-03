@@ -12,7 +12,7 @@ import { sound } from '../audio/SoundPlayer';
 /** The tips, in the order they are told (texts.json `help.<id>.title` and `help.<id>.text`). */
 export const HELP_TIPS = [
   'dice', 'quick_bar', 'spells', 'potions', 'safe_gate', 'exit_gate', 'fallen', 'rests', 'concentration', 'alt',
-  'trader', 'weight', 'saving',
+  'trader', 'weight', 'saving', 'hud',
 ] as const;
 type Tip = (typeof HELP_TIPS)[number];
 

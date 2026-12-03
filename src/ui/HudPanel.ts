@@ -1,4 +1,4 @@
-import { Container, FillGradient, Graphics, Polygon } from 'pixi.js';
+import { Container, FillGradient, Graphics, Polygon, Rectangle } from 'pixi.js';
 import { localPlayer } from '../world';
 import type { Player } from '../world';
 import { GAME_HEIGHT, GAME_WIDTH } from '../render/Camera';
@@ -25,17 +25,20 @@ import { heroClass } from '../rules/Classes';
 import { heroName } from '../rules/Names';
 import type { Level } from '../level/Level';
 import { ConditionTip } from './ConditionTip';
+import { COMET_SPEED, drawComet } from './Comet';
 
 /** The health bar, bottom left: how thick, its corner rounding and the margin to the screen's edge. */
 const BAR_H = 12;
 /**
- * Temporary hit points (False Life, Armour of Agathys, Dark One's Blessing) show as a thinner bar of pale ice blue just over
- * the health bar, as long against it as they are against the hero's most hit points, their number at its end.
+ * Temporary hit points (False Life, Armour of Agathys, Dark One's Blessing) show in a thin bar just over the health bar,
+ * always there as a dark well: pale ice blue fills it by the share left of the most the hero has had since they last had
+ * none, their number at its end; under the pointer it says "Additional HP 5/8". The pointer catches it this far round it.
  */
 const TEMP_H = 3;
 const TEMP_GAP = 2;
 const TEMP_COLOR = 0x8fd8ff;
 const TEMP_EDGE = 0x2a4a66;
+const TEMP_HIT_PAD = 1;
 const BAR_GAP = 3;
 const BAR_RADIUS = 5;
 /** The fill sits this far inside the bar's frame; a faint streak along its top gives it some shine. */
@@ -72,7 +75,8 @@ const BEAT_COLOR = 0xff3040;
  */
 const BUTTON_R = 12;
 const BUTTON_GAP = 12;
-const BUTTON_LIFT = 4;
+/** Above the bar of temporary hit points, whose hover the buttons' points must not take. */
+const BUTTON_LIFT = 8;
 /** The three buttons over the bar span it exactly: the bar is as long as their row. */
 const BAR_W = 3 * 2 * BUTTON_R + 2 * BUTTON_GAP;
 const HOVER_ALPHA = 0.14;
@@ -83,6 +87,13 @@ const MARK_SCALE = 2;
 const BREATH_PERIOD = 100;
 const BREATH_SWELL = 0.3;
 const BREATH_FAINT = 0.45;
+/**
+ * While a choice waits, the level button wears the class features' breathing gold and comet (ui/Comet.ts), on a diamond this
+ * far outside its own gold rim, so the two do not run together.
+ */
+const COMET_OUT = 2;
+const COMET_R = BUTTON_R + COMET_OUT;
+const LEVEL_COMET = [0, -COMET_R, COMET_R, 0, 0, COMET_R, -COMET_R, 0];
 /** The open map is redrawn this often (ticks). */
 const MAP_REFRESH_TICKS = 20;
 
@@ -157,6 +168,14 @@ export class HudPanel {
   private readonly bars: Bar[] = [];
   private readonly tempBar = new Graphics();
   private readonly tempLabel = new PixelLabel('', { color: TEMP_COLOR, scale: 0.75, outline: true });
+  /** The most temporary hit points the hero has had since they last had none (what the bar fills against), and what was drawn. */
+  private tempPeak = 0;
+  private tempShown = -1;
+  private tempHovered = false;
+  private tempAnchor = { x: 0, y: 0, w: BAR_W, h: TEMP_H };
+  /** The level button's comet while a choice waits, and how far round it has run. */
+  private readonly levelComet = new Graphics();
+  private comet = 0;
   private readonly quickBar = new QuickBar(BUTTONS_RIGHT + QUICK_BAR_CLEARANCE, GAME_WIDTH - COMBAT_LOG_SPAN - QUICK_BAR_CLEARANCE);
   private readonly partyBanner = new PartyBanner();
   private readonly lootRolls = new LootRollPanel();
@@ -213,12 +232,34 @@ export class HudPanel {
     value.position.set(x + BAR_W / 2, y + Math.round((BAR_H - 8) / 2));
     this.bars.push({ ...spec, fill, value });
     this.container.addChild(frame, fill, gems, value);
-    if (i > 0) return;
-    this.tempBar.position.set(x, y - TEMP_GAP - TEMP_H - 1);
-    this.tempBar.eventMode = 'none';
+    if (i === 0) this.addTempBar(x, y - TEMP_GAP - TEMP_H);
+  }
+
+  /** The bar of temporary hit points over the health bar (its top left at x, y), which tells their count under the pointer. */
+  private addTempBar(x: number, y: number): void {
+    this.tempBar.position.set(x, y);
+    this.tempBar.eventMode = 'static';
+    this.tempBar.hitArea = new Rectangle(-TEMP_HIT_PAD, -TEMP_HIT_PAD, BAR_W + 2 * TEMP_HIT_PAD, TEMP_H + 2 * TEMP_HIT_PAD);
+    this.tempAnchor = { x, y, w: BAR_W, h: TEMP_H };
+    this.tempBar.on('pointerover', () => {
+      this.tempHovered = true;
+      claimPointer(this.tempBar, true);
+      this.showTempTip();
+    });
+    this.tempBar.on('pointerout', () => { this.tempHovered = false; claimPointer(this.tempBar, false); this.tip.hide(); });
     this.tempLabel.eventMode = 'none';
-    this.tempLabel.position.set(x + BAR_W + 3, y - TEMP_GAP - TEMP_H - 3);
+    this.tempLabel.position.set(x + BAR_W + 3, y - 2);
     this.container.addChild(this.tempBar, this.tempLabel);
+  }
+
+  private showTempTip(): void {
+    this.tip.showAt(this.tempTopic(), this.tempAnchor, { w: GAME_WIDTH, h: GAME_HEIGHT }, 'above');
+  }
+
+  /** "Additional HP" and how many are left of the most had: "5/8" ("0/0" with none). */
+  private tempTopic(): TipTopic {
+    const temp = Math.max(0, Math.round(localPlayer()?.tempHealth ?? 0));
+    return { title: text('hud.temp.title'), body: text('hud.temp.value', { current: temp, max: this.tempPeak }) };
   }
 
   /** A crimson gem in a gold setting, at (x, y). */
@@ -244,6 +285,8 @@ export class HudPanel {
     glow.visible = false;
     button.addChild(art, icon, glow);
     if (def.id === 'level') {
+      this.levelComet.eventMode = 'none';
+      button.addChild(this.levelComet);
       this.level.position.set(0, -4);
       this.choiceMark.pivot.set(0, this.choiceMark.textHeight / 2);
       this.choiceMark.position.set(r - 1, -r + 3);
@@ -266,16 +309,11 @@ export class HudPanel {
     this.container.addChild(button);
   }
 
-  /** What a button is and does, for its tooltip (the level button's says whether a choice is waiting). */
+  /** What a button is, for its tooltip: its name and the key that does the same, if any (what they do is told in the title's Tips). */
   private buttonTopic(def: ButtonDef): TipTopic {
-    const player = localPlayer();
-    if (def.id === 'character') return { title: text('hud.tip.character.title'), subtitle: text('hud.tip.key', { key: codeLabel(bindingFor('inventory')) }), body: text('hud.tip.character.body') };
-    if (def.id === 'rest') return { title: text('hud.tip.rest.title'), body: text('hud.tip.rest.body') };
-    if (def.id === 'map') return { title: text('hud.button.map'), body: text('hud.tip.map.body') };
-    const level = player?.playerStats.level ?? 1;
-    const waiting = !!player && hasChoices(heroClass(player.heroClass), level, player.build);
-    const detail = waiting ? [{ text: text('hud.tip.level.waiting'), color: THEME.hitPoints }] : [];
-    return { title: text('hud.tip.level.title', { level }), body: text('hud.tip.level.body'), detail };
+    if (def.id === 'character') return { title: def.title, subtitle: text('hud.tip.key', { key: codeLabel(bindingFor('inventory')) }), body: '' };
+    if (def.id !== 'level') return { title: def.title, body: '' };
+    return { title: text('hud.tip.level.title', { level: localPlayer()?.playerStats.level ?? 1 }), body: '' };
   }
 
   /** The character button opens and shuts the inventory (as Tab does), rest opens its drop-down, the map shows the explored dungeon. */
@@ -331,6 +369,7 @@ export class HudPanel {
     if (this.dialog.showing(this.levelPanel.view)) this.levelPanel.update(player);
     this.choiceMark.visible = hasChoices(heroClass(player.heroClass), player.playerStats.level, player.build);
     if (this.choiceMark.visible) this.breathe();
+    this.drawLevelComet(this.choiceMark.visible);
     this.pulse++;
     for (const bar of this.bars) this.drawBar(bar, player);
     this.drawTemp(player);
@@ -342,6 +381,14 @@ export class HudPanel {
     const phase = (Math.sin((this.breath++ / BREATH_PERIOD) * 2 * Math.PI) + 1) / 2;
     this.choiceMark.scale.set(1 + BREATH_SWELL * phase);
     this.choiceMark.alpha = 1 - BREATH_FAINT * (1 - phase);
+  }
+
+  /** While a choice waits, the level button is framed in breathing gold with a comet running round it, as a switched-on class feature. */
+  private drawLevelComet(waiting: boolean): void {
+    const g = this.levelComet.clear();
+    if (!waiting) return;
+    this.comet += COMET_SPEED;
+    drawComet(g, LEVEL_COMET, this.comet);
   }
 
   /** While the map is open, it is drawn again now and then, so newly explored ground appears on it. */
@@ -362,16 +409,21 @@ export class HudPanel {
     bar.value.text = text('hud.bar.value', { current, max });
   }
 
-  /** The temporary hit points over the health bar: a thin pale blue bar and their number (nothing while there are none). */
+  /**
+   * The temporary hit points over the health bar: a thin dark well, filled pale blue by the share left of the most had, their
+   * number at its end while there are some (drawn again only when they change).
+   */
   private drawTemp(player: Player): void {
     const temp = Math.max(0, Math.round(player.tempHealth ?? 0));
-    const shown = temp > 0;
-    this.tempLabel.visible = shown;
-    this.tempBar.clear();
-    if (!shown) return;
-    const w = Math.max(2, Math.round(BAR_W * Math.min(1, temp / Math.max(1, player.health.max))));
-    this.tempBar.rect(0, 0, w, TEMP_H).fill({ color: TEMP_COLOR }).stroke({ color: TEMP_EDGE, width: 1, alignment: 0 });
+    this.tempPeak = temp > 0 ? Math.max(this.tempPeak, temp) : 0;
+    if (temp === this.tempShown) return;
+    this.tempShown = temp;
+    this.tempLabel.visible = temp > 0;
     this.tempLabel.text = text('hud.temp_hp', { amount: temp });
+    const g = this.tempBar.clear().rect(0, 0, BAR_W, TEMP_H).fill({ color: WELL }).stroke({ color: TEMP_EDGE, width: 1, alignment: 0 });
+    const w = this.tempPeak > 0 ? Math.max(1, Math.round(BAR_W * (temp / this.tempPeak))) : 0;
+    if (w > 0) g.rect(0, 0, w, TEMP_H).fill({ color: TEMP_COLOR });
+    if (this.tempHovered) this.showTempTip();
   }
 
   /** The blood in the bar, `w` wide: its gradient, its shine, its bright edge, and the heartbeat when low (nothing runs along it). */

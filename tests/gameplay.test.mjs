@@ -3106,6 +3106,55 @@ test('binding a spell from the inventory: it stays open while a square is chosen
   setInventoryOpen(false);
 });
 
+test('a double click in the Skills tab puts a spell on the first empty square shown, while there is room for it', async () => {
+  const Binding = await load('game/SpellBinding');
+  const Profile = await load('game/profile/QuickBarProfile');
+  const Store = await load('game/profile/ProfileStore');
+  const { QUICK_ROW } = await load('world');
+  Store.useProfileStore(new Store.MemoryProfileStore());
+  Profile.resetQuickBarProfile();
+  Profile.setShownSquares('wizard', 4);
+  const wizard = createPlayer(0, 0, 'wizard');
+  wizard.inSafeRoom = true;
+  assert.equal(Binding.freeQuickSlot(wizard), 0, 'a wizard starts with an empty bar');
+  assert.equal(Binding.appendBinding(wizard, { spell: 'fire_bolt', level: 0 }), true);
+  assert.deepEqual(Spellbook.quickBinding(wizard, 0), { spell: 'fire_bolt', level: 0 });
+  assert.equal(Binding.freeQuickSlot(wizard), 1, 'the next goes on the next square');
+  let added = 0;
+  for (const spell of ['magic_missile', 'burning_hands', 'thunderwave']) if (Binding.appendBinding(wizard, { spell, level: 1 })) added++;
+  assert.ok(added >= 1 && added < 3, 'only as many level 1 spells as a 1st-level wizard keeps');
+  assert.equal(Spellbook.roomToBind(wizard, 'sleep', 1, -1), false, 'the level is full: its spells are disabled');
+  for (let slot = 0; slot < 4; slot++) if (!Spellbook.quickBinding(wizard, slot)) boundOn(wizard, slot, 'fire_bolt', 0);
+  const next = Binding.freeQuickSlot(wizard);
+  assert.ok(next > QUICK_ROW && next < QUICK_ROW + 4, 'the first row full, Shift\'s row comes next (past Arcane Recovery on its first square)');
+  for (let slot = QUICK_ROW; slot < QUICK_ROW + 4; slot++) boundOn(wizard, slot, 'fire_bolt', 0);
+  assert.equal(Binding.freeQuickSlot(wizard), -1, 'every square shown holds something');
+  assert.equal(Binding.appendBinding(wizard, { spell: 'ray_of_frost', level: 0 }), false, 'nothing more goes on');
+  Profile.resetQuickBarProfile();
+});
+
+test('the camera follows a walk exactly and glides after a teleport instead of jumping', async () => {
+  const { CameraGlide } = await load('render/CameraGlide');
+  const glide = new CameraGlide();
+  glide.follow(100, 100);
+  assert.deepEqual([glide.x, glide.y], [100, 100], 'placed at once');
+  glide.follow(103, 100);
+  assert.equal(glide.x, 103, 'a step is followed exactly');
+  glide.follow(403, 100);
+  assert.ok(glide.x > 103 && glide.x < 403, 'a jump is glided');
+  let frames = 1;
+  while (glide.x !== 403 && frames < 120) {
+    glide.follow(403, 100);
+    frames++;
+  }
+  assert.equal(glide.x, 403, 'and settles on the hero');
+  assert.ok(frames > 5, 'over several frames');
+  let x = 900;
+  glide.follow(x, 100);
+  for (let i = 0; i < 120; i++) glide.follow((x += 3), 100);
+  assert.equal(glide.x, x, 'it catches a hero who runs on after the jump');
+});
+
 test('quick bar presets: saved per class, loaded only in a safe room, the stored profile checked', async () => {
   const Profile = await load('game/profile/QuickBarProfile');
   const Store = await load('game/profile/ProfileStore');
@@ -8655,7 +8704,9 @@ test('a warlock keeps a narrow arsenal: few cantrips and pact spells on the bar,
   world.clear();
   const warlock = classHero('warlock', 1, 'fiend');
   assert.equal(PactRules.pactBindLimit(1, PactRules.PACT_GROUPS.pact), 2);
-  assert.equal(PactRules.pactBindLimit(5, PactRules.PACT_GROUPS.pact), 4);
+  assert.equal(PactRules.pactBindLimit(5, PactRules.PACT_GROUPS.pact), 2);
+  assert.equal(PactRules.pactBindLimit(12, PactRules.PACT_GROUPS.pact), 3, 'three pact spells at most');
+  assert.equal(PactRules.pactBindLimit(12, PactRules.PACT_GROUPS.cantrips), 3, 'three cantrips at most');
   assert.equal(PactRules.pactBindLimit(11, PactRules.PACT_GROUPS.arcanum), 1);
   boundOn(warlock, 2, 'hex');
   boundOn(warlock, 3, 'armor_of_agathys');
